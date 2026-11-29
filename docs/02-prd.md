@@ -148,8 +148,10 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 |----|-------------|-----|
 | SEC-01 | Protected video streaming (MVP: AES-128 encrypted HLS with short-lived keys; upgrade: DRM — ADR-002) with dynamic watermark (student name + phone/ID). | P0 |
 | SEC-02 | PDFs viewed in-app only via short-lived signed URLs; watermark overlay on every page; no download/print UI. | P0 |
-| SEC-03 | Mobile apps block screenshots/screen recording (Android `FLAG_SECURE`; iOS capture detection + blur). | P0 |
+| SEC-03 | Mobile apps block screenshots/screen recording for signed-in **students** across the whole app (Android `FLAG_SECURE`; iOS secure-layer trick so screenshots render black, content blurred while the screen is being recorded). Teachers and signed-out screens are unprotected. | P0 |
 | SEC-04 | Suspicious activity flags: many devices, abnormal concurrent sessions, many countries. | P1 |
+| SEC-05 | Web deterrents for signed-in students (browsers cannot block capture): content screens (video, notes, every `QuestionView`) blur on focus loss; print, copy and right-click disabled on content; PrintScreen detected (clipboard cleared, brief blur); faint tiled watermark (`name · short_id`) on every `QuestionView`. | P1 |
+| SEC-06 | Capture-event log: screenshot / recording / PrintScreen events reported by the client are stored server-side (`capture_events`, rate limited). No penalty in beta; teacher view is a later story. | P1 |
 
 ## Module NTF — Notifications
 

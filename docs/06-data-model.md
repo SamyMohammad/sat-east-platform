@@ -254,6 +254,8 @@ private.rate_limits(key text, window_start timestamptz, count int,
   primary key(key, window_start))                -- anti-scraping / AI cost caps (16 §5)
 audit_log(id bigserial, actor uuid, action text, entity text, entity_id uuid,
   diff jsonb, created_at)
+capture_events(id uuid pk, user_id fk, kind text check in (screenshot, recording, printscreen),
+  platform text check in (android, ios, web), route text ≤ 200 chars, created_at)  -- SEC-06
 ```
 
 ## 4. RLS policy matrix
@@ -286,6 +288,7 @@ dashboard or an Edge Function. Agreed in row 3 (docs/15 §1, 2026-10-07).
 | notifications | — | select own; update `read_at` only |
 | push_tokens | — | select + insert + delete own |
 | settings | — | select |
+| capture_events | — | **none** for students (written by `log_capture_event`); teacher select policy, no API grant yet (read story later) |
 | questions, question_choices, question_courses, question_skills, attempt_questions, question_exposure, mock_templates, mock_forms, coupons, activation_codes, device_changes, audit_log | — | **none** — RPC / EF only |
 | private.* | — | **none** (schema not exposed) |
 
@@ -338,6 +341,8 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `ai_daily_cap` | 20 | 07 §6 | AI tutor messages per day |
 | `device_limit` | 2 | Q-14 | `register-device` (07 §8) |
 | `device_changes_30d` | 2 | Q-14 | `remove_device` |
+| `capture_event_rate_limit` | 20 | SEC-06 | `log_capture_event` calls per user per window (hidden, not teacher-editable) |
+| `capture_event_rate_window_s` | 60 | SEC-06 | `log_capture_event` window length in seconds |
 | `currency_by_country` | `{"EG":"EGP","default":"USD"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create-checkout` (07 §7) |
 | `device_header_required` | false | 07 §8 | `has_access`: missing `x-device-id` denied when true (flip after A-1) |
 
