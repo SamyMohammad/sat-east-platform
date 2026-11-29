@@ -301,4 +301,4 @@ the Supabase usage emails.
 
 ## 9. Go-live checklist (replace before go-live)
 
-- [ ] Replace the placeholder privacy contact `privacy@example.com` (one constant per app: landing and client) with the real address. Student deletion requests arrive there and the teacher completes them with `admin_delete_student` (Settings, "Delete a student").
+- [x] Privacy contact set to `menshawy.math.support@gmail.com` (`CONTACT_EMAIL` in `apps/landing/main.js`). Student deletion requests arrive there and the teacher completes them with `admin_delete_student` (Settings, "Delete a student").
