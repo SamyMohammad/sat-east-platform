@@ -17,6 +17,7 @@ import 'package:sat_east_client/features/notes/presentation/widgets/notes_page_w
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 
 class NotesViewerScreen extends StatefulWidget {
   const NotesViewerScreen({
@@ -120,23 +121,25 @@ class _ReadyNotes extends StatelessWidget {
             : const SizedBox.shrink(),
       ),
       Expanded(
-        child:
-            BlocSelector<
-              NotesViewerCubit,
-              NotesViewerState,
-              (Uint8List?, String?)
-            >(
-              selector: (state) => state is NotesViewerReady
-                  ? (state.bytes, state.watermark)
-                  : (null, null),
-              builder: (context, data) => data.$1 == null
-                  ? const SizedBox.shrink()
-                  : documentBuilder(
-                      context,
-                      data.$1!,
-                      () => NotesPageWatermark(text: data.$2!),
-                    ),
-            ),
+        child: ProtectedContent(
+          child:
+              BlocSelector<
+                NotesViewerCubit,
+                NotesViewerState,
+                (Uint8List?, String?)
+              >(
+                selector: (state) => state is NotesViewerReady
+                    ? (state.bytes, state.watermark)
+                    : (null, null),
+                builder: (context, data) => data.$1 == null
+                    ? const SizedBox.shrink()
+                    : documentBuilder(
+                        context,
+                        data.$1!,
+                        () => NotesPageWatermark(text: data.$2!),
+                      ),
+              ),
+        ),
       ),
     ],
   );

@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:sat_east_client/shared/widgets/question_view/answer_state.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/exam_bar.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/feedback_dock.dart';
@@ -74,38 +75,41 @@ class QuestionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final layout = AppLayout.forWidth(constraints.maxWidth);
-        return QuestionShortcuts(
-          labels: switch (question.kind) {
-            McqKind(:final choices) => [for (final c in choices) c.label],
-            SprKind() => const <String>[],
-          },
-          choicesInteractive: mode.choicesInteractive,
-          onSelect: onSelect,
-          onEliminate: onEliminate,
-          onMark: mode.markAction(onMark),
-          onPrev: mode.backAction(onPrev),
-          onNext: mode.forwardAction(onNext),
-          child: Column(
-            children: [
-              if (showNavigation) _header(context, layout),
-              if (mode is PracticeMode && showNavigation)
-                Expanded(
-                  child: PracticeQuestionLayout(
-                    body: _animatedBody(context, layout),
-                    dock: _footer(context, layout),
-                  ),
-                )
-              else ...[
-                Expanded(child: _animatedBody(context, layout)),
-                if (showNavigation) _footer(context, layout),
+    return ProtectedContent(
+      watermark: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final layout = AppLayout.forWidth(constraints.maxWidth);
+          return QuestionShortcuts(
+            labels: switch (question.kind) {
+              McqKind(:final choices) => [for (final c in choices) c.label],
+              SprKind() => const <String>[],
+            },
+            choicesInteractive: mode.choicesInteractive,
+            onSelect: onSelect,
+            onEliminate: onEliminate,
+            onMark: mode.markAction(onMark),
+            onPrev: mode.backAction(onPrev),
+            onNext: mode.forwardAction(onNext),
+            child: Column(
+              children: [
+                if (showNavigation) _header(context, layout),
+                if (mode is PracticeMode && showNavigation)
+                  Expanded(
+                    child: PracticeQuestionLayout(
+                      body: _animatedBody(context, layout),
+                      dock: _footer(context, layout),
+                    ),
+                  )
+                else ...[
+                  Expanded(child: _animatedBody(context, layout)),
+                  if (showNavigation) _footer(context, layout),
+                ],
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
