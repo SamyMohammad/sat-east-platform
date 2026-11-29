@@ -11,6 +11,12 @@ import 'package:sat_east_client/core/captcha/turnstile_captcha.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/links/external_link_launcher.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
+import 'package:sat_east_client/core/secure_screen/data/capture_event_remote_data_source.dart';
+import 'package:sat_east_client/core/secure_screen/data/capture_event_repository_impl.dart';
+import 'package:sat_east_client/core/secure_screen/data/secure_screen_factory.dart';
+import 'package:sat_east_client/core/secure_screen/domain/capture_event_repository.dart';
+import 'package:sat_east_client/core/secure_screen/domain/secure_screen.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/supabase/edge_caller.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
@@ -346,6 +352,28 @@ void configureDependencies({
         getIt<AuthRepository>(),
         getIt<DeviceRepository>(),
         getIt<ErrorReporter>(),
+      ),
+    )
+    // Capture protection (SEC-03/05/06). Ruled exception to "cubits are
+    // factories", like AuthCubit: it mirrors app-wide session state and every
+    // protected screen must read the same instance.
+    ..registerLazySingleton<SecureScreen>(createSecureScreen)
+    ..registerLazySingleton<CaptureEventRepository>(
+      () => CaptureEventRepositoryImpl(
+        CaptureEventRemoteDataSource(
+          getIt<RpcCaller>(),
+          getIt<SecureScreen>().platform,
+        ),
+      ),
+    )
+    ..registerLazySingleton<SecureScreenCubit>(
+      () => SecureScreenCubit(
+        screen: getIt<SecureScreen>(),
+        events: getIt<CaptureEventRepository>(),
+        auth: getIt<AuthRepository>(),
+        authChanges: getIt<AuthCubit>().stream,
+        currentAuth: () => getIt<AuthCubit>().state,
+        reporter: getIt<ErrorReporter>(),
       ),
     )
     ..registerFactory<AccountCubit>(
