@@ -1,7 +1,7 @@
 -- LRN-01 / LRN-03 — get_course_map (docs/07 §1.1, §2). Spec: docs/superpowers/specs/2026-10-17-p1-course-map-design.md §1.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(40);
 
 -- courses.code is an enum (SAT/EST) with a unique constraint; this fixture needs three courses,
 -- so drop the constraint for this transaction only (rolled back at the end).
@@ -125,6 +125,29 @@ select is(pg_temp.tp('a') ->> 'status', 'completed', 'L-1: passed quiz -> comple
 select is(pg_temp.tp('b') ->> 'status', 'open',      'L-1: topic after a passed quiz is open');
 select is(public.get_course_map('cm-course') #>> '{continue,slug}', 'b', 'L-1: continue moves to the next open topic');
 select is(pg_temp.tp('a') -> 'locked_reason', 'null'::jsonb, 'L-1: completed topic has a JSON-null locked_reason');
+
+-- Best quiz score per topic (LRN-01).
+select tests.clear_authentication();
+reset role;
+insert into public.topic_progress (user_id, topic_id, quiz_best_score)
+  values (tests.get_supabase_uid('a'), '00000000-0000-0000-0000-0000000000d2', 66.67);
+insert into public.topic_progress (user_id, topic_id, quiz_best_score)
+  values (tests.get_supabase_uid('b'), '00000000-0000-0000-0000-0000000000d1', 12);
+update public.topic_progress set quiz_best_score = 90
+  where user_id = tests.get_supabase_uid('a') and topic_id = '00000000-0000-0000-0000-0000000000d1';
+select tests.authenticate_as('a');
+select is(pg_temp.tp('a') -> 'best_score_pct', '90'::jsonb, 'LRN-01: best_score_pct is the quiz best score of a passed topic');
+select is(pg_temp.tp('b') -> 'best_score_pct', '67'::jsonb, 'LRN-01: best_score_pct is present for a failed topic (rounded)');
+select is(pg_temp.tp('d') -> 'best_score_pct', 'null'::jsonb, 'LRN-01: best_score_pct is JSON null for an untouched topic');
+select tests.authenticate_as('b');
+select is(pg_temp.tp('a') -> 'best_score_pct', '12'::jsonb, 'LRN-01: best_score_pct is the caller own score only');
+select tests.clear_authentication();
+reset role;
+insert into public.topic_progress (user_id, topic_id, quiz_best_score)
+  values (tests.get_supabase_uid('d'), '00000000-0000-0000-0000-0000000000d5', 80);
+select tests.authenticate_as('d');
+select is(pg_temp.tp('d') -> 'best_score_pct', 'null'::jsonb, 'LRN-01: best_score_pct is null for every topic under preview');
+select tests.authenticate_as('a');
 
 -- Another student's progress has no effect.
 select tests.authenticate_as('b');

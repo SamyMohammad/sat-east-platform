@@ -93,6 +93,7 @@ class MapTopic extends Equatable {
     required this.isFreePreview,
     required this.status,
     required this.lockReason,
+    this.bestScorePct,
   });
 
   final String id;
@@ -103,6 +104,9 @@ class MapTopic extends Equatable {
   final TopicStatus status;
   final LockReason? lockReason;
 
+  /// Best quiz score in percent; null when the topic has no score yet.
+  final int? bestScorePct;
+
   @override
   List<Object?> get props => [
     id,
@@ -112,5 +116,6 @@ class MapTopic extends Equatable {
     isFreePreview,
     status,
     lockReason,
+    bestScorePct,
   ];
 }

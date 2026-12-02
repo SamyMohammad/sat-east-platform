@@ -14,6 +14,50 @@ void main() {
       expect(overview.topics.last.unitTitle, isNull);
     });
 
+    test('ANL-01: parses_recent_window_pass_mark_and_skill_correct', () {
+      final overview = skillsOverviewFromJson(
+        skillsPayloadWith({
+          'summary': {
+            'solved': 12,
+            'total': 40,
+            'graded_answers': 31,
+            'trend_min_answers': 10,
+            'recent_answers': 9,
+            'recent_correct': 6,
+            'recent_window_days': 7,
+            'pass_mark': 75,
+          },
+          'skills': [
+            {
+              'code': 'X',
+              'name': 'X',
+              'domain': 'D',
+              'mastery': 70,
+              'attempts': 9,
+              'band': 'building',
+              'correct': 6,
+            },
+          ],
+        }),
+      );
+
+      expect(overview.summary.recentAnswers, 9);
+      expect(overview.summary.recentCorrect, 6);
+      expect(overview.summary.recentWindowDays, 7);
+      expect(overview.summary.passMark, 75);
+      expect(overview.skills.single.correct, 6);
+    });
+
+    test('ANL-01: missing_recent_fields_default_for_older_servers', () {
+      final overview = skillsOverviewFromJson(skillsPayload);
+
+      expect(overview.summary.recentAnswers, 0);
+      expect(overview.summary.recentCorrect, 0);
+      expect(overview.summary.recentWindowDays, 0);
+      expect(overview.summary.passMark, isNull);
+      expect(overview.skills.map((s) => s.correct), everyElement(0));
+    });
+
     test('ANL-01: unknown_band_is_thin', () {
       final overview = skillsOverviewFromJson(
         skillsPayloadWith({
