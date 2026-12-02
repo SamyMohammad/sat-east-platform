@@ -164,10 +164,11 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
 
   Future<void> _log(CaptureEvent event) async {
     final result = await _events.log(event, route: _currentRoute());
-    // rate_limited is the server throttle working as designed.
-    if (result case Failure(
-      :final error,
-    ) when error.code != ErrorCodes.rateLimited) {
+    // rate_limited is the server throttle working as designed;
+    // not_authenticated is a sign-out racing the capture event.
+    if (result case Failure(:final error)
+        when error.code != ErrorCodes.rateLimited &&
+            error.code != ErrorCodes.notAuthenticated) {
       unawaited(_reporter.captureError(error, null, hint: 'log capture event'));
     }
   }

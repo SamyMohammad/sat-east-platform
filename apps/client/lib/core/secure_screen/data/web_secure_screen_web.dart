@@ -7,6 +7,8 @@ import 'package:sat_east_client/core/secure_screen/domain/capture_event.dart';
 import 'package:sat_east_client/core/secure_screen/domain/secure_screen.dart';
 import 'package:web/web.dart' as web;
 
+const _protectedClass = 'capture-protected';
+
 SecureScreen createWebSecureScreen() => _WebSecureScreen();
 
 /// Browser deterrents: browsers cannot block capture, so this reports window
@@ -40,6 +42,8 @@ final class _WebSecureScreen implements SecureScreen {
   Future<void> enable() async {
     if (_enabled) return;
     _enabled = true;
+    // Scopes the print-blanking CSS in index.html to protected sessions.
+    web.document.documentElement?.classList.add(_protectedClass);
     web.window
       ..addEventListener('blur', _onBlur)
       ..addEventListener('focus', _onFocus)
@@ -53,6 +57,7 @@ final class _WebSecureScreen implements SecureScreen {
   Future<void> disable() async {
     if (!_enabled) return;
     _enabled = false;
+    web.document.documentElement?.classList.remove(_protectedClass);
     web.window
       ..removeEventListener('blur', _onBlur)
       ..removeEventListener('focus', _onFocus)

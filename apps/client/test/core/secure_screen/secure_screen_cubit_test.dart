@@ -400,6 +400,22 @@ void main() {
     );
   });
 
+  test('SEC-06: not_authenticated (sign-out race) is not reported', () async {
+    when(() => events.log(any(), route: any(named: 'route'))).thenAnswer(
+      (_) async => const Failure(AppError(ErrorCodes.notAuthenticated)),
+    );
+    current = const AuthSignedIn(_student);
+    cubit.start();
+    await settle();
+
+    screen.events.add(const CaptureEvent(CaptureKind.recording));
+    await settle();
+
+    verifyNever(
+      () => reporter.captureError(any(), any(), hint: any(named: 'hint')),
+    );
+  });
+
   test('SEC-06: bindRoute changes the logged route', () async {
     current = const AuthSignedIn(_student);
     cubit
