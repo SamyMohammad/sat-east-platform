@@ -9,6 +9,7 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/observability/sentry_error_reporter.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -65,8 +66,15 @@ Future<void> _start(ErrorReporter errorReporter) async {
     DateTime.now().subtract(const Duration(days: 7)),
   );
   unawaited(getIt<AuthCubit>().start());
+  getIt<SecureScreenCubit>().start();
 
-  runApp(App(auth: getIt<AuthCubit>(), themeMode: getIt<ThemeModeCubit>()));
+  runApp(
+    App(
+      auth: getIt<AuthCubit>(),
+      themeMode: getIt<ThemeModeCubit>(),
+      secureScreen: getIt<SecureScreenCubit>(),
+    ),
+  );
 }
 
 /// Only the theme preference lives here, so a corrupt box is reset (the theme

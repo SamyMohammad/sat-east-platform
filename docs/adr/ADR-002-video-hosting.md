@@ -20,7 +20,7 @@ when leaks appear or revenue justifies it.
 | Storage / delivery | **Cloudflare R2** (10 GB free, **zero egress fees**), private bucket. |
 | Access | `video-otp` route (Edge Function `api`) checks enrollment + access window, returns short-lived (≤ 5 min) signed playlist URL + key URL. Keys stored in `private.video_keys`, never in R2. |
 | Watermark | Flutter overlay: student name + phone/short id, moving position every few seconds, semi-transparent. |
-| Capture blocking | Android `FLAG_SECURE`; iOS capture detection → blur (SEC-03). |
+| Capture blocking | Mobile: Android `FLAG_SECURE`; iOS secure-layer trick + recording blur (SEC-03). Web cannot block capture: deterrents (blur on focus loss, no print/copy, tiled watermark) plus a server-side event log (SEC-05/06); DRM stays the later upgrade. |
 | Players | `video_player` (ExoPlayer / AVPlayer) on mobile; `hls.js` on web (Safari native HLS). |
 | Sharing | Device limit (AUTH-04). |
 
