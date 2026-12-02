@@ -20,11 +20,27 @@ abstract final class Env {
   /// Public client keys (docs/05 §6, ADR-008). Empty → the service is off.
   static const String sentryDsn = String.fromEnvironment('SENTRY_DSN');
 
+  /// Commit SHA of the build; ties events to the uploaded source maps.
+  static const String sentryRelease = String.fromEnvironment('SENTRY_RELEASE');
+
   static const String posthogKey = String.fromEnvironment('POSTHOG_KEY');
 
   static const String posthogHost = String.fromEnvironment(
     'POSTHOG_HOST',
     defaultValue: 'https://eu.i.posthog.com',
+  );
+
+  /// Cloudflare Turnstile site key (public by design). Empty → captcha off:
+  /// no widget, no token, auth flows unchanged.
+  static const String turnstileSiteKey = String.fromEnvironment(
+    'TURNSTILE_SITE_KEY',
+  );
+
+  /// Public base URL of the landing site, which serves the Terms and Privacy
+  /// pages. Public value, safe to ship in the client (ADR-008).
+  static const String landingUrl = String.fromEnvironment(
+    'LANDING_URL',
+    defaultValue: 'https://menshawy-landing.tech11.workers.dev',
   );
 
   /// Compile-time, so prod builds tree-shake dev-only code (e.g. the gallery).

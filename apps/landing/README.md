@@ -19,6 +19,8 @@ npx wrangler@4 deploy
 
 ## Before launch
 
+- `privacy.html` and `terms.html` are published (2026-11-29, owner-approved for the closed beta; teacher review pending). Contact: `CONTACT_EMAIL` in `main.js`. A lawyer review is recommended before opening to minors at scale.
+
 - The app links point at the **staging** app (`https://sat-staging.pages.dev`), so sign-ups land in the staging database. When the prod app is deployed (domain Q-01), update `APP_ORIGIN` in `main.js` and the `href`s in `index.html`, then redeploy.
 - When a custom domain is added, point `og:image` in `index.html` at it (it uses the workers.dev URL today).
 - Mark Cognia as awarded only after the credential arrives.

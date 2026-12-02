@@ -5,15 +5,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
+import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_state.dart';
 import 'package:sat_east_client/features/home/presentation/home_copy.dart';
-import 'package:sat_east_client/features/home/presentation/widgets/home_continue_card.dart';
-import 'package:sat_east_client/features/home/presentation/widgets/home_course_card.dart';
+import 'package:sat_east_client/features/home/presentation/widgets/home_course_progress.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_expiry_banner.dart';
+import 'package:sat_east_client/features/home/presentation/widgets/home_focus_row.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_greeting.dart';
+import 'package:sat_east_client/features/home/presentation/widgets/home_hero.dart';
+import 'package:sat_east_client/features/home/presentation/widgets/home_ledger.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_message_card.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -32,6 +35,9 @@ class HomeScreen extends StatelessWidget {
   );
 }
 
+/// Container width from which the hero becomes two columns.
+const double _wideBreakpoint = 900;
+
 class HomeView extends StatelessWidget {
   const HomeView({super.key});
 
@@ -42,55 +48,126 @@ class HomeView extends StatelessWidget {
     onRefresh: () => unawaited(context.read<HomeCubit>().retry()),
     child: Directionality(
       textDirection: TextDirection.ltr,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.s4),
-            child: BlocBuilder<HomeCubit, HomeState>(
-              builder: (context, state) => switch (state) {
-                HomeLoading() => const AppSkeleton(),
-                HomeLoaded(:final summary) => _Loaded(summary: summary),
-                HomeFailed(:final error) => ErrorRetry(
-                  title: HomeCopy.errorTitle,
-                  message: HomeCopy.errorBody(error.code),
-                  onRetry: () => unawaited(context.read<HomeCubit>().retry()),
-                ),
-              },
+      child: SingleChildScrollView(
+        child: BlocBuilder<HomeCubit, HomeState>(
+          builder: (context, state) => switch (state) {
+            HomeLoading() => const _Narrow(child: AppSkeleton()),
+            HomeLoaded(summary: final HomeReady ready) => _ReadyBody(
+              summary: ready,
             ),
-          ),
+            HomeLoaded(:final summary) => _Narrow(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.s6,
+                children: [
+                  HomeGreeting(firstName: summary.firstName),
+                  HomeMessageCard(summary: summary),
+                ],
+              ),
+            ),
+            HomeFailed(:final error) => _Narrow(
+              child: ErrorRetry(
+                title: HomeCopy.errorTitle,
+                message: HomeCopy.errorBody(error.code),
+                onRetry: () => unawaited(context.read<HomeCubit>().retry()),
+              ),
+            ),
+          },
         ),
       ),
     ),
   );
 }
 
-class _Loaded extends StatelessWidget {
-  const _Loaded({required this.summary});
-  final HomeSummary summary;
+/// The reading-width column for the states without a hero.
+class _Narrow extends StatelessWidget {
+  const _Narrow({required this.child});
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.s6,
-    children: switch (summary) {
-      final HomeReady ready => [
-        HomeGreeting(
-          firstName: ready.firstName,
-          firstRun: ready.firstRun,
-          courseTitle: ready.courseTitle,
-          unitTitle: ready.unitTitle,
-        ),
-        if (ready.expiry case final warning?)
-          HomeExpiryBanner(courseTitle: ready.courseTitle, warning: warning),
-        HomeContinueCard(summary: ready),
-        HomeCourseCard(summary: ready),
-      ],
-      HomeFinished() || HomeExpired() || HomeNotEnrolled() => [
-        HomeGreeting(firstName: summary.firstName),
-        HomeMessageCard(summary: summary),
-      ],
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
+      child: Padding(padding: const EdgeInsets.all(AppSpace.s4), child: child),
+    ),
+  );
+}
+
+class _ReadyBody extends StatelessWidget {
+  const _ReadyBody({required this.summary});
+  final HomeReady summary;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= _wideBreakpoint;
+      final line = BorderSide(
+        color: context.appColors.line,
+      );
+      final recent = summary.recent;
+      final focus = summary.focus;
+      final ledger = recent == null
+          ? null
+          : HomeLedger(recent: recent, wide: wide);
+      final focusRow = focus == null
+          ? null
+          : HomeFocusRow(focus: focus, wide: wide);
+      Widget ruled(Widget child) => DecoratedBox(
+        decoration: BoxDecoration(border: Border(bottom: line)),
+        child: child,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HomeHero(summary: summary, wide: wide),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: homeMaxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (summary.expiry case final warning?)
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpace.s4),
+                      child: HomeExpiryBanner(
+                        courseTitle: summary.courseTitle,
+                        warning: warning,
+                      ),
+                    ),
+                  if (wide && (ledger != null || focusRow != null))
+                    ruled(
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (ledger != null)
+                              Expanded(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    border: focusRow == null
+                                        ? null
+                                        : Border(right: line),
+                                  ),
+                                  child: ledger,
+                                ),
+                              ),
+                            if (focusRow != null) Expanded(child: focusRow),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (!wide) ...[
+                    ruled(HomeCourseStrip(summary: summary)),
+                    if (ledger != null) ruled(ledger),
+                    if (focusRow != null) ruled(focusRow),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
     },
   );
 }

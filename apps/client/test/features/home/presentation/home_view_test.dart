@@ -16,7 +16,7 @@ import 'package:sat_east_client/features/home/domain/entities/home_summary.dart'
 import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_state.dart';
 import 'package:sat_east_client/features/home/presentation/screens/home_screen.dart';
-import 'package:sat_east_client/features/home/presentation/widgets/home_continue_card.dart';
+import 'package:sat_east_client/features/home/presentation/widgets/home_hero.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
@@ -39,16 +39,26 @@ const _video = VideoStep(
     assetId: 'video-id',
     title: 'Lesson',
     durationS: 100,
-    provider: VideoProvider.youtube,
+    provider: VideoProvider.r2Hls,
     pct: 0,
     lastPositionS: 0,
   ),
+);
+const _recent = HomeRecentStats(answers: 31, correct: 18, windowDays: 7);
+const _focus = HomeFocusSkill(
+  name: 'Systems of equations',
+  missed: 7,
+  attempts: 12,
+  topicId: 'systems-id',
 );
 HomeReady _ready({
   CurrentStep step = _homework,
   bool firstRun = false,
   ExpiryWarning? expiry,
   String name = 'Abdelrahman',
+  HomeRecentStats? recent = _recent,
+  HomeFocusSkill? focus = _focus,
+  String? nextTopicTitle = 'Quadratics',
 }) => HomeReady(
   firstName: name,
   courseTitle: 'SAT Math',
@@ -65,6 +75,9 @@ HomeReady _ready({
   passed: firstRun ? 0 : 9,
   total: 40,
   expiry: expiry,
+  recent: recent,
+  focus: focus,
+  nextTopicTitle: nextTopicTitle,
 );
 
 Future<({GoRouter router, _HomeCubit cubit})> _pump(
@@ -97,6 +110,7 @@ Future<({GoRouter router, _HomeCubit cubit})> _pump(
         '/catalogue',
         '/else',
         '/courses/topics/topic-id',
+        '/courses/topics/systems-id',
         '/courses/topics/topic-id/video/video-id',
         '/courses/topics/topic-id/notes/note-id',
         '/courses/topics/topic-id/practice',
@@ -162,16 +176,20 @@ void main() {
   ) async {
     await _pump(tester, HomeLoaded(_ready()));
     expect(find.text('Hi, Abdelrahman'), findsOneWidget);
-    expect(find.text('SAT Math \u00b7 Algebra'), findsOneWidget);
-    expect(find.text('Continue where you left off'), findsOneWidget);
-    expect(find.text('1.2 Linear equations'), findsOneWidget);
-    expect(find.text('Step 4 of 5 \u00b7 Homework'), findsOneWidget);
+    expect(
+      find.text('SAT Math \u00b7 Algebra \u00b7 Topic 1.2'),
+      findsOneWidget,
+    );
+    expect(find.text('Linear equations'), findsOneWidget);
+    expect(find.bySemanticsLabel('Step 4 of 5 \u00b7 Homework'), findsWidgets);
     expect(find.text('9 of 40 topics passed'), findsOneWidget);
+    expect(find.textContaining('Next unlock'), findsNothing);
   });
   testWidgets('LRN-07: first run welcomes and starts topic', (tester) async {
     await _pump(tester, HomeLoaded(_ready(step: _video, firstRun: true)));
     expect(find.text('Welcome, Abdelrahman'), findsOneWidget);
-    expect(find.text('Start here'), findsOneWidget);
+    expect(find.text('Start here'), findsNothing);
+    expect(find.text('Continue where you left off'), findsNothing);
     await tester.tap(find.text('Start topic 1.2'));
     await tester.pumpAndSettle();
     expect(
@@ -266,7 +284,10 @@ void main() {
     tester,
   ) async {
     await _pump(tester, HomeLoaded(_ready()));
-    expect(find.text('8 answered, 12 to go'), findsOneWidget);
+    expect(
+      find.text('8 of 20 homework questions answered.'),
+      findsOneWidget,
+    );
   });
   testWidgets('LRN-07: Continue homework navigates to homework route', (
     tester,
@@ -292,7 +313,7 @@ void main() {
         ),
       ),
     );
-    expect(find.text('Start your homework'), findsOneWidget);
+    expect(find.text('Homework is ready to start.'), findsOneWidget);
     expect(find.text('0 answered'), findsNothing);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -302,17 +323,17 @@ void main() {
     );
   });
   final steps = <(String, CurrentStep, String, String)>[
-    ('video', _video, 'Watch the lesson video', 'video/video-id'),
+    ('video', _video, 'Lesson video is ready to watch.', 'video/video-id'),
     (
       'notes',
       const NotesStep(TopicNote(assetId: 'note-id', title: 'Notes')),
-      'Read the notes',
+      'Notes are ready to read.',
       'notes/note-id',
     ),
     (
       'practice',
       const PracticeStep(3, 5),
-      '3 of 5 practice questions',
+      '3 of 5 practice questions done. 2 more open the homework.',
       'practice',
     ),
     (
@@ -320,19 +341,19 @@ void main() {
       const HomeworkStep(
         TopicHomework(state: HomeworkState.available),
       ),
-      'Start your homework',
+      'Homework is ready to start.',
       'homework',
     ),
     (
       'available quiz',
       const QuizStep(QuizAvailable()),
-      'Take the quiz',
+      'Quiz is open. Pass it to unlock the next topic.',
       'quiz',
     ),
     (
       'in progress quiz',
       const QuizStep(QuizInProgress(attemptId: 'a')),
-      'Finish your quiz',
+      'Quiz in progress. Finish it to pass this topic.',
       'quiz',
     ),
   ];
@@ -364,7 +385,7 @@ void main() {
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
     expect(
-      find.text('Quiz opens again at ${l10n.formatMediumDate(local)} $time'),
+      find.text('Quiz opens again at ${l10n.formatMediumDate(local)} $time.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Open topic'));
@@ -382,13 +403,6 @@ void main() {
       expect(find.text('route:/courses/topics/topic-id'), findsOneWidget);
     });
   }
-  testWidgets('LRN-07: Open contents navigates to courses', (tester) async {
-    await _pump(tester, HomeLoaded(_ready()));
-    await tester.ensureVisible(find.text('Open contents'));
-    await tester.tap(find.text('Open contents'));
-    await tester.pumpAndSettle();
-    expect(find.text('route:/courses'), findsOneWidget);
-  });
   testWidgets('LRN-07: returning home refreshes summary', (tester) async {
     final result = await _pump(tester, HomeLoaded(_ready()));
     unawaited(result.router.push<void>('/else'));
@@ -403,6 +417,110 @@ void main() {
     await tester.pumpAndSettle();
     verify(result.cubit.retry).called(1);
   });
+  group('LRN-01: ledger, focus row and course progress', () {
+    testWidgets('shows answers, accuracy and the focus skill', (tester) async {
+      await _pump(tester, HomeLoaded(_ready()));
+      expect(find.text('Answered this week'), findsOneWidget);
+      expect(find.text('31'), findsOneWidget);
+      expect(find.text('Accuracy this week'), findsOneWidget);
+      expect(find.text('58%'), findsOneWidget);
+      expect(find.text('Systems of equations costs you most'), findsOneWidget);
+      expect(
+        find.text('7 missed of 12 answers. Practise it.'),
+        findsOneWidget,
+      );
+    });
+    testWidgets('focus row opens the skill topic', (tester) async {
+      await _pump(tester, HomeLoaded(_ready()));
+      final title = find.text('Systems of equations costs you most');
+      await tester.ensureVisible(title);
+      await tester.tap(title);
+      await tester.pumpAndSettle();
+      expect(find.text('route:/courses/topics/systems-id'), findsOneWidget);
+    });
+    testWidgets('empty week shows a quiet dash, no fake numbers', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        HomeLoaded(
+          _ready(
+            recent: const HomeRecentStats(
+              answers: 0,
+              correct: 0,
+              windowDays: 7,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('—'), findsNWidgets(2));
+      expect(find.text('No answers yet this week'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+    });
+    testWidgets('a window other than 7 days is named in the labels', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        HomeLoaded(
+          _ready(
+            recent: const HomeRecentStats(
+              answers: 10,
+              correct: 5,
+              windowDays: 14,
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Answered in the last 14 days'), findsOneWidget);
+      expect(find.text('Accuracy in the last 14 days'), findsOneWidget);
+      expect(find.text('50%'), findsOneWidget);
+    });
+    testWidgets('no weak skill hides the focus row, ledger stays', (
+      tester,
+    ) async {
+      await _pump(tester, HomeLoaded(_ready(focus: null)));
+      expect(find.textContaining('costs you most'), findsNothing);
+      expect(find.text('Answered this week'), findsOneWidget);
+    });
+    testWidgets('skills unavailable hides ledger and focus row', (
+      tester,
+    ) async {
+      await _pump(tester, HomeLoaded(_ready(recent: null, focus: null)));
+      expect(find.text('Answered this week'), findsNothing);
+      expect(find.text('Accuracy this week'), findsNothing);
+      expect(find.textContaining('costs you most'), findsNothing);
+      expect(find.text('Linear equations'), findsOneWidget);
+      expect(find.text('9 of 40 topics passed'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('route:/courses/topics/topic-id/homework'),
+        findsOneWidget,
+      );
+    });
+    testWidgets('1280 puts progress and next unlock in the hero', (
+      tester,
+    ) async {
+      await _pump(tester, HomeLoaded(_ready()), width: 1280);
+      expect(find.text('9 of 40 topics passed'), findsOneWidget);
+      expect(
+        find.text('Next unlock: Quadratics, after the Linear equations quiz.'),
+        findsOneWidget,
+      );
+    });
+    testWidgets('1280 hides the next unlock line without a next topic', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        HomeLoaded(_ready(nextTopicTitle: null)),
+        width: 1280,
+      );
+      expect(find.text('9 of 40 topics passed'), findsOneWidget);
+      expect(find.textContaining('Next unlock'), findsNothing);
+    });
+  });
   for (final width in [360.0, 1280.0]) {
     for (final brightness in Brightness.values) {
       testWidgets('LRN-07: no overflow at $width ${brightness.name}', (
@@ -415,7 +533,6 @@ void main() {
           brightness: brightness,
           textScale: 2,
         );
-        await tester.ensureVisible(find.text('Open contents'));
         expect(tester.takeException(), isNull);
       });
     }

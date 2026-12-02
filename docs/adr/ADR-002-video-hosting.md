@@ -20,7 +20,7 @@ when leaks appear or revenue justifies it.
 | Storage / delivery | **Cloudflare R2** (10 GB free, **zero egress fees**), private bucket. |
 | Access | `video-otp` route (Edge Function `api`) checks enrollment + access window, returns short-lived (≤ 5 min) signed playlist URL + key URL. Keys stored in `private.video_keys`, never in R2. |
 | Watermark | Flutter overlay: student name + phone/short id, moving position every few seconds, semi-transparent. |
-| Capture blocking | Android `FLAG_SECURE`; iOS capture detection → blur (SEC-03). |
+| Capture blocking | Mobile: Android `FLAG_SECURE`; iOS secure-layer trick + recording blur (SEC-03). Web cannot block capture: deterrents (blur on focus loss, no print/copy, tiled watermark) plus a server-side event log (SEC-05/06); DRM stays the later upgrade. |
 | Players | `video_player` (ExoPlayer / AVPlayer) on mobile; `hls.js` on web (Safari native HLS). |
 | Sharing | Device limit (AUTH-04). |
 
@@ -63,3 +63,11 @@ Web is proven. Android, iOS and real R2 are still open. Changes to the design ab
        R2: run `spikes/video-hls/README.md` §2–3.**
 2. [ ] Teacher: accept the web-download risk in writing, or fund VdoCipher from launch.
 3. [ ] Naming convention for uploads: `SAT_T05_Linear_03_Parallel-Perpendicular.mp4`.
+
+## Update 2026-11-21 (VID-01: upload from the dashboard)
+- Teachers upload from the Videos screen. The browser transcodes with **ffmpeg.wasm** (single-thread, no COOP/COEP) to the same 540p AES-128 HLS the CLI produced, then uploads through presigned R2 URLs and the existing `teacher_*` RPCs. No server runs ffmpeg.
+- **YouTube is removed** (server, client, data): it had no protection and no watermark. `provider` is `r2_hls` only.
+- Measured limits (spike `spikes/video-wasm/`): ~0.2-0.6x realtime, so a 10 min video takes ~28 min with the tab open; memory stays ~0.6 GB. Caps: `video_upload_max_source_mb` (500) and `video_upload_max_duration_s` (900) in `settings`.
+- **Licence flag:** `@ffmpeg/core` 0.12.10 is `GPL-2.0-or-later` (bundles x264). Serving the wasm to users may carry source-offer obligations. Owner must decide before release; record the decision here.
+- **Licence handling (2026-11-21):** the client loads the unmodified LGPL/GPL `@ffmpeg/core@0.12.10` from jsDelivr, pinned by version and SHA-256. Upstream source: github.com/ffmpegwasm/ffmpeg.wasm (tag v0.12.10). We neither modify it nor redistribute it from our origin. The core is no longer vendored in `apps/client/web/vendor/` (it exceeded Cloudflare Pages' 25 MiB file limit).
+- A managed provider (Bunny / Cloudflare Stream) remains the upgrade path for long videos, ABR and mobile upload.

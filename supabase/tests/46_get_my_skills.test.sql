@@ -1,7 +1,7 @@
 -- ANL-01: get_my_skills RPC. From templates/test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(31);
 
 select tests.create_supabase_user(u) from unnest(array[
   'get_a', 'get_exp', 'get_exp2', 'get_none', 'get_weak', 'get_trend']) u;
@@ -88,8 +88,8 @@ insert into public.attempt_questions (attempt_id, question_id, position) values
 insert into public.attempt_answers (attempt_id, question_id, answer, is_correct, time_ms, answered_at) values
   (pg_temp.id(51), pg_temp.id(31), '{"tries":["B"]}', true,  1000, now()),
   (pg_temp.id(51), pg_temp.id(32), '{"tries":["A"]}', false, 1000, now()),
-  (pg_temp.id(52), pg_temp.id(31), '{"tries":["B"]}', true,  1000, now()),
-  (pg_temp.id(53), pg_temp.id(35), '{"value":"B"}',   true,  1000, now()),
+  (pg_temp.id(52), pg_temp.id(31), '{"tries":["B"]}', true,  1000, now() - interval '10 days'),
+  (pg_temp.id(53), pg_temp.id(35), '{"value":"B"}',   true,  1000, now() - interval '6 days'),
   (pg_temp.id(53), pg_temp.id(33), '{"value":"A"}',   false, 1000, now()),
   (pg_temp.id(54), pg_temp.id(41), '{"tries":["B"]}', true,  1000, now());
 insert into public.attempt_questions (attempt_id, question_id, position)
@@ -189,17 +189,18 @@ select is(public.get_my_skills(pg_temp.id(1)) -> 'trend', '[]'::jsonb,
   'ANL-01: a single week of data gives an empty trend');
 
 -- ANL-01b fields (domains, summary.strong_at, per-skill accuracy/avg_time_ms/history) are covered
--- by 55_skills_charts; strip them so this test keeps pinning the ANL-01 contract.
+-- by 58_skills_charts; strip them so this test keeps pinning the ANL-01 contract.
 select is((select jsonb_set(v - 'domains', '{summary}', (v -> 'summary') - 'strong_at')
     || jsonb_build_object('skills', (select coalesce(jsonb_agg(s - 'accuracy' - 'avg_time_ms' - 'history' order by ord), '[]'::jsonb)
                                      from jsonb_array_elements(v -> 'skills') with ordinality x(s, ord)))
   from ctx where k = 'a'),
   jsonb_build_object(
-    'summary', jsonb_build_object('solved',2,'total',7,'graded_answers',5,'trend_min_answers',10),
-    'skills', '[{"code":"T46-1","name":"Linear solve","domain":"Algebra","mastery":49,"attempts":6,"band":"weak"},
-      {"code":"T46-2","name":"Systems","domain":"Algebra","mastery":50,"attempts":6,"band":"building"},
-      {"code":"T46-3","name":"Angles","domain":"Geometry","mastery":75,"attempts":5,"band":"strong"},
-      {"code":"T46-5","name":"Thin skill","domain":"Geometry","mastery":80,"attempts":4,"band":"thin"}]'::jsonb,
+    'summary', jsonb_build_object('solved',2,'total',7,'graded_answers',5,'trend_min_answers',10,
+      'recent_answers',4,'recent_correct',2,'recent_window_days',7,'pass_mark',75),
+    'skills', '[{"code":"T46-1","name":"Linear solve","domain":"Algebra","mastery":49,"attempts":6,"band":"weak","correct":3},
+      {"code":"T46-2","name":"Systems","domain":"Algebra","mastery":50,"attempts":6,"band":"building","correct":3},
+      {"code":"T46-3","name":"Angles","domain":"Geometry","mastery":75,"attempts":5,"band":"strong","correct":4},
+      {"code":"T46-5","name":"Thin skill","domain":"Geometry","mastery":80,"attempts":4,"band":"thin","correct":4}]'::jsonb,
     'weak', jsonb_build_array(jsonb_build_object('code','T46-1','name','Linear solve','mastery',49,
       'topic_id',pg_temp.id(5),'topic_title','Linear equations')),
     'trend', '[]'::jsonb,
@@ -212,8 +213,8 @@ select is((select (v #>> '{summary,trend_min_answers}')::int from ctx where k = 
   (select (value #>> '{}')::int from public.settings where key = 'mastery_trend_min_answers'),
   'ANL-01: trend_min_answers_from_payload equals mastery_trend_min_answers setting');
 
-select is((select (v -> 'summary') - 'strong_at' from ctx where k = 'a'),
-  '{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10}'::jsonb,
+select is((select v -> 'summary' from ctx where k = 'a'),
+  '{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10,"recent_answers":4,"recent_correct":2,"recent_window_days":7,"pass_mark":75,"strong_at":75}'::jsonb,
   'ANL-01: solved_counts_distinct_correct (distinct correct questions of this course, drafts and course B excluded)');
 
 select is((select array_agg(s ->> 'code' order by s ->> 'code') from ctx, jsonb_array_elements(v -> 'skills') s where k = 'a'),
@@ -244,6 +245,18 @@ select is((select jsonb_object_agg(s ->> 'code', s ->> 'band')
   '{"T46-1":"building","T46-2":"building","T46-3":"building","T46-5":"thin"}'::jsonb,
   'ANL-01: bands_from_settings (changed weak and strong thresholds)');
 
+-- Recent window comes from the recent_window_days setting.
+select tests.clear_authentication();
+reset role;
+update public.settings set value = '5' where key = 'recent_window_days';
+select tests.authenticate_as('get_a');
+select is((select jsonb_build_array(s ->> 'recent_answers', s ->> 'recent_correct', s ->> 'recent_window_days')
+  from (select public.get_my_skills(pg_temp.id(1)) -> 'summary' s) x),
+  '["3","1","5"]'::jsonb, 'ANL-01: recent_window_from_setting (5 days drops the answer from 6 days ago)');
+select tests.clear_authentication();
+reset role;
+update public.settings set value = '7' where key = 'recent_window_days';
+
 -- Taxonomy not loaded: no tags at all.
 select tests.clear_authentication();
 reset role;
@@ -255,8 +268,21 @@ reset role;
 select is((select jsonb_build_object('summary', (v -> 'summary') - 'strong_at', 'skills', v -> 'skills', 'weak', v -> 'weak', 'trend', v -> 'trend',
     'levels', (select jsonb_agg(t ->> 'level') from jsonb_array_elements(v -> 'topics') t))
   from ctx where k = 'untagged'),
-  '{"summary":{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10},"skills":[],"weak":[],"trend":[],"levels":["thin","thin"]}'::jsonb,
+  '{"summary":{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10,"recent_answers":4,"recent_correct":2,"recent_window_days":7,"pass_mark":80},"skills":[],"weak":[],"trend":[],"levels":["thin","thin"]}'::jsonb,
   'ANL-01: no_tags_summary_only (summary and topics still work, skills empty, topic levels thin)');
+
+select is((select (v #>> '{summary,recent_answers}')::int from ctx where k = 'a'), 4,
+  'ANL-01: recent_window_counts (graded answers in the last 7 days; 10 days old and course B excluded)');
+select is((select (v #>> '{summary,recent_correct}')::int from ctx where k = 'a'), 2,
+  'ANL-01: recent_correct counts the correct recent answers');
+select is((select (v #>> '{summary,recent_window_days}')::int from ctx where k = 'a'), 7,
+  'ANL-01: recent_window_days_present equals the setting');
+select is((select (v #>> '{summary,pass_mark}')::int from ctx where k = 'a'), 75,
+  'ANL-01: pass_mark_present equals the pass_mark setting');
+select is((select jsonb_object_agg(s ->> 'code', s -> 'correct') from ctx, jsonb_array_elements(v -> 'skills') s where k = 'a'),
+  '{"T46-1":3,"T46-2":3,"T46-3":4,"T46-5":4}'::jsonb, 'ANL-01: skills_correct comes from skill_mastery.correct');
+select is((select (v #>> '{summary,recent_answers}')::int from ctx where k = 'trend'), 10,
+  'ANL-01: recent_window_counts only the caller own answers');
 
 select is(has_function_privilege('anon', 'public.get_my_skills(uuid)', 'execute'), false,
   'ANL-01: anon cannot execute get_my_skills');

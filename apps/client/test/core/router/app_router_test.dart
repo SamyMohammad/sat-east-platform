@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -39,6 +40,7 @@ import 'package:sat_east_client/features/teacher/notes/presentation/cubit/teache
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_bank_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_cubit.dart';
+import 'package:sat_east_client/features/teacher/settings/presentation/cubit/delete_student_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/cubit/teacher_settings_cubit.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
@@ -68,6 +70,9 @@ import 'fake_topic_cubit.dart';
 part 'fake_quiz_cubit.dart';
 
 void main() {
+  setUp(() => getIt.registerSingleton<Captcha>(const NoCaptcha()));
+  tearDown(() => getIt.unregister<Captcha>());
+
   setUp(registerFakeHomeCubit);
   tearDown(unregisterFakeHomeCubit);
   testWidgets(
@@ -148,6 +153,9 @@ void main() {
       ..registerFactory<TeacherSettingsCubit>(
         () => TeacherSettingsCubit(FakeTeacherSettingsRepository()),
       )
+      ..registerFactory<DeleteStudentCubit>(
+        () => DeleteStudentCubit(FakeTeacherSettingsRepository()),
+      )
       ..registerFactory<QuestionImportCubit>(
         () => QuestionImportCubit(FakeImportRepository(), FakeFilePicker()),
       )
@@ -180,6 +188,7 @@ void main() {
   tearDown(() => getIt.unregister<NotesViewerCubit>());
   tearDown(() => getIt.unregister<CourseBuilderCubit>());
   tearDown(() => getIt.unregister<TeacherSettingsCubit>());
+  tearDown(() => getIt.unregister<DeleteStudentCubit>());
   tearDown(() => getIt.unregister<QuestionImportCubit>());
   tearDown(() => getIt.unregister<QuestionBankCubit>());
   tearDown(() => getIt.unregister<QuestionEditorCubit>());

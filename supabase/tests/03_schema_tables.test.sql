@@ -17,7 +17,7 @@ select tables_are('public', array[
   'question_exposure','skill_mastery','skill_mastery_daily','mistake_notebook',
   'mock_templates','mock_forms','mock_results','official_scores',
   'ai_threads','ai_messages','escalations','live_sessions','announcements','notifications',
-  'push_tokens','settings','audit_log'
+  'push_tokens','settings','audit_log','capture_events'
 ], 'public tables match docs/06 §3');
 
 select tables_are('private', array['question_keys','video_keys','rate_limits'],

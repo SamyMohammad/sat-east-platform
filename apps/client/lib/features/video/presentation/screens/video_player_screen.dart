@@ -18,6 +18,7 @@ import 'package:sat_east_client/features/video/presentation/widgets/moving_water
 import 'package:sat_east_client/features/video/presentation/widgets/video_controls.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 
 /// Replaces only the platform view in VM widget tests.
 typedef VideoSurfaceBuilder = Widget Function(BuildContext, String);
@@ -173,28 +174,30 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
     final viewType = state is VideoPlayerLoading
         ? state.viewType
         : cubit.viewType;
-    final video = ColoredBox(
-      color: context.appColors.examBar,
-      child: Stack(
-        key: _surfaceKey,
-        fit: StackFit.expand,
-        children: [
-          if (widget.surfaceBuilder != null)
-            widget.surfaceBuilder!(context, viewType ?? '')
-          else if (viewType != null)
-            HtmlElementView(viewType: viewType),
-          if (state case VideoPlayerReady(:final HlsPlayback playback))
-            MovingWatermark(
-              text: playback.watermarkText,
-              period: Duration(seconds: state.watermarkMoveS),
-              random: widget.random,
-            ),
-          if (loading)
-            const Padding(
-              padding: EdgeInsets.all(AppSpace.s4),
-              child: AppSkeleton(label: VideoCopy.loading),
-            ),
-        ],
+    final video = ProtectedContent(
+      child: ColoredBox(
+        color: context.appColors.examBar,
+        child: Stack(
+          key: _surfaceKey,
+          fit: StackFit.expand,
+          children: [
+            if (widget.surfaceBuilder != null)
+              widget.surfaceBuilder!(context, viewType ?? '')
+            else if (viewType != null)
+              HtmlElementView(viewType: viewType),
+            if (state case VideoPlayerReady(:final HlsPlayback playback))
+              MovingWatermark(
+                text: playback.watermarkText,
+                period: Duration(seconds: state.watermarkMoveS),
+                random: widget.random,
+              ),
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.all(AppSpace.s4),
+                child: AppSkeleton(label: VideoCopy.loading),
+              ),
+          ],
+        ),
       ),
     );
     return Column(

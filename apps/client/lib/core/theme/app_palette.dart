@@ -36,6 +36,14 @@ abstract final class AppLightPalette {
   static const Color danger = Color(0xFFB3342B);
   static const Color onDanger = Color(0xFFFFFFFF);
   static const Color dangerHover = Color(0xFF962A22);
+  static const Color band = Color(0xFF102A43);
+  static const Color bandInk = Color(0xFFFFFFFF);
+  static const Color bandInk2 = Color(0xFFC3D6E6);
+  static const Color bandAccent = Color(0xFFB8E0F6);
+  static const Color bandGrid = Color(0x12B8E0F6);
+  static const Color bandGlow = Color(0x614A90C8);
+  static const Color tintGrid = Color(0x09102A43);
+  static const Color rail = Color(0xFF4A90C8);
 }
 
 /// Constant palette values shared by the semantic and Material themes.
@@ -74,4 +82,12 @@ abstract final class AppDarkPalette {
   static const Color danger = Color(0xFFFF7A70);
   static const Color onDanger = Color(0xFF0F1218);
   static const Color dangerHover = Color(0xFFFF9189);
+  static const Color band = Color(0xFF102A43);
+  static const Color bandInk = Color(0xFFEAF3F9);
+  static const Color bandInk2 = Color(0xFFA9BFD1);
+  static const Color bandAccent = Color(0xFFB8E0F6);
+  static const Color bandGrid = Color(0x0FB8E0F6);
+  static const Color bandGlow = Color(0x4D5C9BD1);
+  static const Color tintGrid = Color(0x09B8E0F6);
+  static const Color rail = Color(0xFF5C9BD1);
 }

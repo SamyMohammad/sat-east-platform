@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave 1 mocks · Home, Course map, Quiz pass, Skills</title>
+<style>
+@font-face{font-family:Lexend;font-weight:400;font-display:swap;src:url(fonts/lexend-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Lexend;font-weight:500;font-display:swap;src:url(fonts/lexend-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Lexend;font-weight:600;font-display:swap;src:url(fonts/lexend-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Domine;font-weight:600;font-display:swap;src:url(fonts/domine-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Domine;font-weight:700;font-display:swap;src:url(fonts/domine-latin-700-normal.woff2) format("woff2")}
+
+:root{
+  --ease:cubic-bezier(.16,1,.3,1);
+  --sans:Lexend,system-ui,sans-serif;
+  --display:Domine,Georgia,serif;
+}
+/* App roles, light (DESIGN.md frontmatter) */
+.theme-light{
+  --bg:#FFFFFF;--surface:#F4F9FC;--raised:#FFFFFF;--line:#D6E4EE;--line-strong:#B7CCDC;
+  --ink:#15202B;--ink-2:#44586C;--ink-3:#5B6F83;
+  --brand:#102A43;--on-brand:#FFFFFF;--brand-wash:#E6F4FC;--brand-line:#4A90C8;
+  --correct:#137F49;--correct-wash:#E8F6EE;--incorrect:#C9392F;--incorrect-wash:#FDEEEC;
+  --warning:#B25209;--warning-wash:#FCEFE1;
+  --shadow:#102A431A;
+  /* band (new, from landing) */
+  --band:#102A43;--band-ink:#FFFFFF;--band-ink-2:#C3D6E6;--band-accent:#B8E0F6;--band-grid:rgba(184,224,246,.07);
+  --band-glow:rgba(74,144,200,.38);
+  --tint-grid:rgba(16,42,67,.035);
+  --rail:#4A90C8;
+  color-scheme:light;
+}
+.theme-dark{
+  --bg:#0B1724;--surface:#102233;--raised:#16293C;--line:#22384D;--line-strong:#2F4A63;
+  --ink:#EAF3F9;--ink-2:#A9BFD1;--ink-3:#8BA3B8;
+  --brand:#B8E0F6;--on-brand:#102A43;--brand-wash:#15324A;--brand-line:#5C9BD1;
+  --correct:#4CC38A;--correct-wash:#12301F;--incorrect:#FF7A70;--incorrect-wash:#3A1A18;
+  --warning:#F5A04D;--warning-wash:#3A2614;
+  --shadow:#00000033;
+  --band:#102A43;--band-ink:#EAF3F9;--band-ink-2:#A9BFD1;--band-accent:#B8E0F6;--band-grid:rgba(184,224,246,.06);
+  --band-glow:rgba(92,155,209,.30);
+  --tint-grid:rgba(184,224,246,.035);
+  --rail:#5C9BD1;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:400 15px/1.6 var(--sans);background:#E9EEF2;color:#15202B;-webkit-font-smoothing:antialiased}
+::selection{background:#B8E0F6;color:#102A43}
+
+/* ---------- Review chrome (not part of the design) ---------- */
+.chrome{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:12px 20px;background:#0B1F33;color:#EAF3F9;font-size:13px}
+.chrome b{font-family:var(--display);font-size:15px;margin-right:8px}
+.seg{display:inline-flex;border:1px solid #24415E;border-radius:999px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:6px 14px;color:#A9BFD1;font-weight:600}
+.seg button[aria-pressed=true]{background:#B8E0F6;color:#102A43}
+.seg button:focus-visible{outline:2px solid #B8E0F6;outline-offset:-2px}
+.chrome .spacer{flex:1}
+.board{display:flex;flex-wrap:wrap;gap:32px;padding:32px 20px 64px;justify-content:center;align-items:flex-start}
+.board.w1280{flex-direction:column;align-items:center}
+.frame-wrap{display:grid;gap:10px}
+.frame-label{font:600 12px/1 var(--sans);color:#44586C;letter-spacing:.02em}
+.frame{width:var(--fw,360px);min-height:740px;background:var(--bg);color:var(--ink);border-radius:20px;overflow:hidden;box-shadow:0 18px 50px -20px rgba(16,42,67,.35);container-type:inline-size;position:relative;display:flex;flex-direction:column}
+.w1280 .frame{border-radius:12px;min-height:0}
+
+/* ---------- Shared app pieces ---------- */
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.s18{width:18px;height:18px}
+.ico.s16{width:16px;height:16px}
+.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:10px;font:600 14px/1 var(--sans);cursor:pointer;transition:transform .2s var(--ease),background-color .2s var(--ease),box-shadow .2s var(--ease)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--brand-line);outline-offset:2px}
+.btn-primary{background:var(--brand);color:var(--on-brand);box-shadow:0 6px 16px -6px var(--shadow),0 2px 4px var(--shadow)}
+.btn-secondary{color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.btn-onband{background:var(--band-accent);color:#102A43;box-shadow:0 10px 24px -10px rgba(0,0,0,.55)}
+.btn-onband:hover{background:#FFFFFF}
+.btn-ghost-band{color:var(--band-ink);box-shadow:inset 0 0 0 1px rgba(184,224,246,.45)}
+.btn.block{width:100%}
+
+.topbar{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.topbar.on-band{background:var(--band);border-color:rgba(184,224,246,.12);color:var(--band-ink)}
+.mark{height:22px;width:auto}
+.brandname{font:700 15px/1.1 var(--display)}
+.topnav{display:none;margin-left:32px;gap:4px}
+.topnav a{color:inherit;opacity:.72;text-decoration:none;font:600 13px/1 var(--sans);padding:10px 12px;border-radius:8px}
+.topnav a[aria-current]{opacity:1;background:rgba(184,224,246,.12)}
+.topbar:not(.on-band) .topnav a[aria-current]{background:var(--brand-wash);color:var(--brand)}
+.theme-dark .topbar:not(.on-band) .topnav a[aria-current]{color:var(--ink)}
+.avatar{margin-left:auto;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:600 12px/1 var(--sans);background:var(--brand-wash);color:var(--ink)}
+.on-band .avatar{background:rgba(184,224,246,.16);color:var(--band-ink)}
+.bottomnav{margin-top:auto;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);height:64px}
+.bottomnav a{display:grid;place-items:center;align-content:center;gap:4px;color:var(--ink-3);text-decoration:none;font:600 11px/1 var(--sans)}
+.bottomnav a[aria-current]{color:var(--ink)}
+.bottomnav a[aria-current] .pill{background:var(--brand-wash)}
+.bottomnav .pill{display:grid;place-items:center;width:56px;height:28px;border-radius:999px}
+@container (min-width:900px){
+  .topnav{display:flex}
+  .bottomnav{display:none}
+  .topbar{height:64px;padding:0 40px}
+}
+
+/* Graph-paper band (approved exception) */
+.band{position:relative;isolation:isolate;background:var(--band);color:var(--band-ink);overflow:hidden}
+.band::before{content:"";position:absolute;inset:0;z-index:-2;
+  background-image:linear-gradient(var(--band-grid) 1px,transparent 1px),linear-gradient(90deg,var(--band-grid) 1px,transparent 1px);
+  background-size:48px 48px;background-position:-1px -1px}
+.band::after{content:"";position:absolute;z-index:-1;width:560px;height:560px;right:-180px;top:-260px;border-radius:50%;
+  background:radial-gradient(closest-side,var(--band-glow),transparent)}
+.tint-grid{background-image:linear-gradient(var(--tint-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tint-grid) 1px,transparent 1px);background-size:48px 48px}
+
+.display{font-family:var(--display);font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.num{font-family:var(--display);font-weight:700;font-variant-numeric:tabular-nums lining-nums}
+.muted{color:var(--ink-2)}
+.status{display:inline-flex;align-items:center;gap:6px;font:600 13px/1 var(--sans)}
+.status.ok{color:var(--correct)}
+.status.weak{color:var(--incorrect)}
+.status.build{color:var(--warning)}
+.status.na{color:var(--ink-3)}
+.wrap{width:100%;max-width:720px;margin:0 auto;padding:0 16px}
+@container (min-width:900px){.wrap{padding:0}}
+.sec-title{font:600 16px/1.5 var(--sans);margin:0}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.reduced *{transition:none!important;animation:none!important}
+
+/* =========================================================
+   1 · HOME
+   ========================================================= */
+.home-hero{padding:24px 16px 28px}
+.home-hero .greet{font:400 14px/1.4 var(--sans);color:var(--band-ink-2);margin:0 0 18px}
+.home-hero .greet strong{font:700 22px/1.2 var(--display);color:var(--band-ink);display:block;margin-top:4px;letter-spacing:-.01em}
+.next{display:grid;gap:18px}
+.next .where{font:500 13px/1.4 var(--sans);color:var(--band-ink-2);margin:0;display:flex;align-items:center;gap:8px}
+.next .where .dot{width:8px;height:8px;border-radius:50%;background:var(--hue)}
+.next h2{margin:0;font:700 clamp(28px,8cqi,44px)/1.1 var(--display);letter-spacing:-.02em;text-wrap:balance;max-width:14ch}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.steps::before{content:"";position:absolute;left:10%;right:10%;top:17px;height:2px;background:rgba(184,224,246,.18)}
+.steps::after{content:"";position:absolute;left:10%;top:17px;height:2px;width:var(--stepfill);background:var(--band-accent);transition:width .9s var(--ease)}
+.steps li{position:relative;z-index:1;display:grid;justify-items:center;gap:8px;text-align:center;font:600 11px/1.2 var(--sans);color:var(--band-ink-2)}
+.steps .disc{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--band);box-shadow:inset 0 0 0 2px rgba(184,224,246,.28);color:var(--band-ink-2)}
+.steps .done .disc{background:var(--band-accent);color:#102A43;box-shadow:none}
+.steps .now .disc{background:var(--band);color:var(--band-accent);box-shadow:inset 0 0 0 2px var(--band-accent),0 0 0 6px rgba(184,224,246,.12)}
+.steps .now{color:var(--band-ink)}
+.next .meta{margin:0;font:400 14px/1.5 var(--sans);color:var(--band-ink-2)}
+.next .meta b{color:var(--band-ink);font-weight:600}
+.next .actions{display:flex;flex-wrap:wrap;gap:12px}
+.curve-card{display:none}
+.course-strip{padding:20px 16px;display:grid;gap:14px;border-bottom:1px solid var(--line)}
+.course-strip .row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.course-strip .big{font:700 30px/1 var(--display)}
+.course-strip .big small{font:400 14px/1 var(--sans);color:var(--ink-2);margin-left:6px}
+.mini-curve{width:100%;height:64px;display:block}
+.ledger{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+.ledger > div{padding:18px 16px;display:grid;gap:6px}
+.ledger > div + div{border-left:1px solid var(--line)}
+.ledger .k{font:400 13px/1.4 var(--sans);color:var(--ink-2)}
+.ledger .v{font:700 26px/1.1 var(--display)}
+.focus-row{display:flex;gap:14px;align-items:center;padding:18px 16px;color:inherit;text-decoration:none}
+.focus-row .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--incorrect-wash);color:var(--incorrect);flex:none}
+.focus-row .t{font:600 15px/1.35 var(--sans)}
+.focus-row .s{font:400 13px/1.4 var(--sans);color:var(--ink-2)}
+.focus-row .go{margin-left:auto;color:var(--ink-3)}
+@container (min-width:900px){
+  .home-hero{padding:48px 40px 56px}
+  .home-hero .inner{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:56px;align-items:end}
+  .curve-card{display:grid;gap:12px;padding:24px;border-radius:16px;background:rgba(11,31,51,.45);box-shadow:inset 0 0 0 1px rgba(184,224,246,.14)}
+  .curve-card .row{display:flex;justify-content:space-between;align-items:baseline}
+  .curve-card .big{font:700 40px/1 var(--display);color:var(--band-ink)}
+  .curve-card .big small{font:400 14px/1 var(--sans);color:var(--band-ink-2);margin-left:8px}
+  .curve-card .lbl{font:400 13px/1.4 var(--sans);color:var(--band-ink-2)}
+  .home-body{max-width:1120px;margin:0 auto;width:100%;display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line)}
+  .home-body .course-strip{display:none}
+  .ledger{border-bottom:0;border-right:1px solid var(--line)}
+  .ledger > div{padding:28px 40px}
+  .focus-row{padding:28px 40px}
+}
+
+/* =========================================================
+   2 · COURSE MAP
+   ========================================================= */
+.cm-head{padding:28px 16px 22px;border-bottom:1px solid var(--line)}
+.cm-head h1{margin:0 0 6px;font:700 32px/1.15 var(--display);letter-spacing:-.02em}
+.cm-head p{margin:0;color:var(--ink-2)}
+.cm-progress{margin-top:18px;display:flex;align-items:center;gap:14px}
+.track{flex:1;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;width:var(--p);background:var(--rail);border-radius:inherit;transition:width .9s var(--ease)}
+.cm-progress .num{font-size:15px}
+.unit{padding:28px 0 8px}
+.unit h2{margin:0 0 4px;font:700 22px/1.25 var(--display);letter-spacing:-.01em}
+.unit .unit-sub{margin:0 0 18px;color:var(--ink-2);font-size:13px}
+.path{list-style:none;margin:0;padding:0;position:relative}
+.path::before{content:"";position:absolute;left:19px;top:20px;bottom:20px;width:2px;background:var(--line)}
+.path .fill{position:absolute;left:19px;top:20px;width:2px;height:var(--fill);background:var(--rail);transition:height 1.1s var(--ease)}
+.topic{position:relative;display:grid;grid-template-columns:40px 1fr auto;gap:16px;align-items:start;padding:10px 0 18px}
+.topic .disc{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 14px/1 var(--display);position:relative;z-index:1}
+.topic.passed .disc{background:#102A43;color:#B8E0F6;box-shadow:inset 0 0 0 2px #B8E0F6}
+.topic.current .disc{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--rail),0 0 0 6px color-mix(in srgb,var(--rail) 18%,transparent)}
+.topic.locked .disc{background:var(--surface);color:var(--ink-3);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.topic .name{font:600 16px/1.4 var(--sans);margin:8px 0 4px}
+.topic.locked .name{color:var(--ink-2);font-weight:500}
+.topic .sub{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--ink-2)}
+.topic .chev{color:var(--ink-3);margin-top:10px}
+.topic.current .card{margin-top:12px;padding:16px;border-radius:12px;background:var(--brand-wash);display:grid;gap:14px}
+.mini-steps{display:flex;gap:6px}
+.mini-steps span{flex:1;height:4px;border-radius:999px;background:color-mix(in srgb,var(--rail) 25%,transparent)}
+.mini-steps span.on{background:var(--rail)}
+.topic .card .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.topic .card .now{font:600 14px/1.4 var(--sans)}
+@container (min-width:900px){
+  .cm-head{padding:48px 0 32px}
+  .cm-head .wrap{display:grid;grid-template-columns:1fr 280px;gap:40px;align-items:end}
+  .cm-progress{margin-top:0}
+  .cm-head h1{font-size:40px}
+}
+
+/* =========================================================
+   3 · QUIZ PASS
+   ========================================================= */
+.qp-band{padding:32px 16px 36px;text-align:center}
+.unlock{width:184px;height:150px;margin:0 auto 8px;display:block}
+.unlock .curve{fill:none;stroke:var(--band-accent);stroke-width:3;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:0;animation:draw 1.1s var(--ease) .15s backwards}
+.unlock .axis{stroke:rgba(184,224,246,.28);stroke-width:1.5}
+.unlock .lock-body{fill:#102A43;stroke:var(--band-accent);stroke-width:2.5}
+.unlock .shackle{fill:none;stroke:var(--band-accent);stroke-width:2.5;stroke-linecap:round;transform-box:fill-box;transform-origin:100% 100%;transform:translate(0,-5px) rotate(-28deg);animation:open .55s var(--ease) 1.15s backwards}
+.unlock .lockg{transform-box:fill-box;transform-origin:center;animation:rise .45s var(--ease) .8s backwards}
+.unlock .keyhole{fill:var(--band-accent)}
+.unlock .halo{fill:none;stroke:var(--band-accent);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center;animation:halo 1s var(--ease) 1.3s forwards}
+@keyframes draw{from{stroke-dashoffset:100}}
+@keyframes rise{from{opacity:0;transform:translateY(6px) scale(.96)}}
+@keyframes open{from{transform:none}}
+@keyframes halo{0%{opacity:.6;transform:scale(.7)}100%{opacity:0;transform:scale(1.45)}}
+.reduced .unlock .curve,.static-end .unlock .curve{stroke-dashoffset:0}
+.reduced .unlock .lockg{opacity:1;transform:none}
+.reduced .unlock .shackle{transform:translate(0,-5px) rotate(-28deg)}
+.qp-band .unlocked{font:600 13px/1 var(--sans);color:var(--band-accent);display:inline-flex;gap:8px;align-items:center;margin:0 0 10px;animation:rise .4s var(--ease) 1.5s backwards}
+.qp-band h1{margin:0;font:700 clamp(28px,8cqi,40px)/1.15 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.qp-band .lede{margin:10px auto 0;max-width:40ch;color:var(--band-ink-2)}
+.reduced .qp-band .unlocked{opacity:1}
+.qp-score{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;align-items:center;padding:24px 16px;border-bottom:1px solid var(--line)}
+.qp-score .num{font-size:56px;line-height:1;grid-row:span 2}
+.qp-score .num small{font-size:28px}
+.qp-skills{padding:22px 16px 8px;display:grid;gap:18px}
+.skillbar{display:grid;gap:8px}
+.skillbar .top{display:flex;justify-content:space-between;font-size:14px}
+.skillbar .top b{font:700 14px/1 var(--display)}
+.bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:inherit;width:var(--v);background:var(--c,var(--rail))}
+.qp-note{margin:6px 16px 0;padding:14px 16px;border-radius:12px;background:var(--surface);font-size:14px;color:var(--ink-2)}
+.qp-note b{color:var(--ink);font-weight:600}
+.qp-actions{padding:20px 16px 24px;display:grid;gap:12px}
+@container (min-width:900px){
+  .qp-band{padding:64px 40px 72px}
+  .unlock{width:240px;height:196px}
+  .qp-body{max-width:720px;margin:0 auto;width:100%}
+  .qp-score,.qp-skills,.qp-actions{padding-left:0;padding-right:0}
+  .qp-note{margin-left:0;margin-right:0}
+  .qp-actions{grid-template-columns:auto auto;justify-content:start}
+}
+
+/* =========================================================
+   4 · SKILLS
+   ========================================================= */
+.sk-head{padding:28px 16px 20px}
+.sk-head h1{margin:0 0 6px;font:700 32px/1.15 var(--display);letter-spacing:-.02em;text-wrap:balance}
+.sk-head p{margin:0;color:var(--ink-2)}
+.costly{margin:0 16px;padding:20px 0 22px;border-top:2px solid var(--ink);display:grid;gap:14px}
+.costly .t{font:700 22px/1.25 var(--display);margin:0}
+.costly .why{margin:0;color:var(--ink-2);font-size:14px}
+.costly .why b{color:var(--ink);font-weight:600}
+.lost{padding:8px 16px 4px}
+.lost-chart{display:grid;gap:14px;margin-top:14px}
+.lost-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center}
+.lost-row .nm{font:500 14px/1.35 var(--sans)}
+.lost-row .pts{font:700 15px/1 var(--display);font-variant-numeric:tabular-nums}
+.lost-row .pts small{font:400 12px/1 var(--sans);color:var(--ink-2);margin-left:3px}
+.lost-row .bar{grid-column:1/-1;height:10px}
+.lost-row .bar i{transform-origin:left;animation:grow .9s var(--ease) both}
+.lost-row:nth-child(2) .bar i{animation-delay:.06s}.lost-row:nth-child(3) .bar i{animation-delay:.12s}.lost-row:nth-child(4) .bar i{animation-delay:.18s}
+@keyframes grow{from{transform:scaleX(0)}}
+.lost-row .st{grid-column:1/-1}
+.trend{margin:26px 16px 0;padding-top:20px;border-top:1px solid var(--line)}
+.trend-head{display:flex;justify-content:space-between;align-items:baseline}
+.trend > .num{font-size:36px;line-height:1.1}
+.trend-head .delta{font:600 13px/1 var(--sans);color:var(--correct);display:inline-flex;gap:4px;align-items:center}
+.trend svg{width:100%;height:160px;display:block;margin-top:8px;overflow:visible}
+.trend .gridl{stroke:var(--line);stroke-width:1}
+.trend .lineP{fill:none;stroke:var(--rail);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.trend .area{fill:url(#areaGrad)}
+.trend .pt{fill:var(--bg);stroke:var(--rail);stroke-width:2}
+.trend .axl{font:600 11px/1 var(--sans);fill:var(--ink-3)}
+.trend .pass{stroke:var(--correct);stroke-dasharray:4 4;stroke-width:1.5}
+.trend .passl{font:600 11px/1 var(--sans);fill:var(--correct)}
+.sk-all{margin:26px 16px 24px;padding-top:20px;border-top:1px solid var(--line);display:grid;gap:4px}
+.sk-item{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.sk-item:last-child{border-bottom:0}
+.sk-item .nm{font:500 14px/1.4 var(--sans)}
+.sk-item .score{font:700 18px/1 var(--display)}
+.sk-item .score.dash{color:var(--ink-3)}
+@container (min-width:900px){
+  .sk-grid{max-width:1120px;margin:0 auto;width:100%;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 56px;padding:0 40px}
+  .sk-head{padding:48px 40px 28px;max-width:1120px;margin:0 auto;width:100%}
+  .sk-head h1{font-size:40px}
+  .costly,.lost,.trend,.sk-all{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+  .sk-side .trend{margin-top:0;border-top:2px solid var(--ink)}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-lock-open" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></symbol>
+  <symbol id="i-dashed" viewBox="0 0 24 24"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+</svg>
+
+<div class="chrome" role="toolbar" aria-label="Mock controls">
+  <b>Wave 1 mocks</b>
+  <div class="seg" data-ctl="theme"><button aria-pressed="true" data-v="light">Light</button><button aria-pressed="false" data-v="dark">Dark</button></div>
+  <div class="seg" data-ctl="width"><button aria-pressed="true" data-v="360">360 px</button><button aria-pressed="false" data-v="1280">1280 px</button></div>
+  <div class="seg" data-ctl="motion"><button aria-pressed="true" data-v="on">Motion</button><button aria-pressed="false" data-v="reduced">Reduced</button></div>
+  <span class="spacer"></span>
+  <div class="seg"><button id="replay" aria-pressed="false">Replay motion</button></div>
+</div>
+
+<main class="board" id="board">
+
+<!-- ============ 1 · HOME ============ -->
+<section class="frame-wrap"><div class="frame-label">1 · Home</div>
+<div class="frame theme-light" data-screen="home">
+  <header class="topbar on-band">
+    <img class="mark" src="logo-mark-reverse.svg" alt="">
+    <span class="brandname">Abdelrahman Elmenshawy</span>
+    <nav class="topnav" aria-label="Main"><a href="#" aria-current="page">Home</a><a href="#">Courses</a><a href="#">Skills</a><a href="#">Profile</a></nav>
+    <span class="avatar" aria-hidden="true">OM</span>
+  </header>
+  <section class="band home-hero">
+    <div class="inner">
+      <div class="next" style="--hue:#7FB3E0">
+        <p class="greet">Good evening<strong>Omar, your next step is ready.</strong></p>
+        <p class="where"><span class="dot"></span>SAT Math · Algebra · Topic 1.2</p>
+        <h2>Systems of linear equations</h2>
+        <ol class="steps" style="--stepfill:40%" aria-label="Topic steps, step 3 of 5">
+          <li class="done"><span class="disc"><svg class="ico s18"><use href="#i-check"/></svg></span>Video</li>
+          <li class="done"><span class="disc"><svg class="ico s18"><use href="#i-check"/></svg></span>Notes</li>
+          <li class="now" aria-current="step"><span class="disc"><svg class="ico s18"><use href="#i-pencil"/></svg></span>Practice</li>
+          <li><span class="disc"><svg class="ico s18"><use href="#i-clipboard"/></svg></span>Homework</li>
+          <li><span class="disc"><svg class="ico s18"><use href="#i-timer"/></svg></span>Quiz</li>
+        </ol>
+        <p class="meta"><b>6 of 10</b> practice questions done. Four more open the homework.</p>
+        <div class="actions">
+          <a class="btn btn-onband" href="#">Continue practice <svg class="ico s18"><use href="#i-arrow"/></svg></a>
+        </div>
+      </div>
+      <aside class="curve-card" aria-label="Course progress">
+        <div class="row"><span class="big">9<small>of 40 topics passed</small></span></div>
+        <svg class="mini-curve js-curve" viewBox="0 0 400 120" preserveAspectRatio="none" style="height:120px" data-p=".225" data-on-band="1"></svg>
+        <span class="lbl">Next unlock: Quadratics, after the Systems quiz.</span>
+      </aside>
+    </div>
+  </section>
+  <div class="home-body">
+    <div class="course-strip">
+      <div class="row"><span class="big">9<small>of 40 topics passed</small></span></div>
+      <svg class="mini-curve js-curve" viewBox="0 0 400 64" preserveAspectRatio="none" data-p=".225"></svg>
+    </div>
+    <div class="ledger">
+      <div><span class="k">Answered this week</span><span class="v">31</span></div>
+      <div><span class="k">Accuracy this week</span><span class="v">57%</span></div>
+    </div>
+    <a class="focus-row" href="#">
+      <span class="ic"><svg class="ico"><use href="#i-alert"/></svg></span>
+      <span><span class="t">Systems of equations costs you most</span><br><span class="s">7 of your last 12 misses. Practise it.</span></span>
+      <svg class="ico go"><use href="#i-chev"/></svg>
+    </a>
+  </div>
+  <nav class="bottomnav" aria-label="Main">
+    <a href="#" aria-current="page"><span class="pill"><svg class="ico"><use href="#i-house"/></svg></span>Home</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-book"/></svg></span>Courses</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-chart"/></svg></span>Skills</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-user"/></svg></span>Profile</a>
+  </nav>
+</div></section>
+
+<!-- ============ 2 · COURSE MAP ============ -->
+<section class="frame-wrap"><div class="frame-label">2 · Course map</div>
+<div class="frame theme-light" data-screen="map">
+  <header class="topbar">
+    <img class="mark js-mark" src="logo-mark.svg" alt="">
+    <span class="brandname">Abdelrahman Elmenshawy</span>
+    <nav class="topnav" aria-label="Main"><a href="#">Home</a><a href="#" aria-current="page">Courses</a><a href="#">Skills</a><a href="#">Profile</a></nav>
+    <span class="avatar" aria-hidden="true">OM</span>
+  </header>
+  <div class="cm-head tint-grid">
+    <div class="wrap">
+      <div>
+        <h1>SAT Math</h1>
+        <p>Learn, practise, pass the quiz. Each pass opens the next topic.</p>
+      </div>
+      <div class="cm-progress"><div class="track" style="--p:22.5%"><i></i></div><span class="num">9/40</span></div>
+    </div>
+  </div>
+  <div class="wrap">
+    <section class="unit" aria-labelledby="u1">
+      <h2 id="u1">Algebra</h2>
+      <p class="unit-sub">3 of 5 topics passed</p>
+      <ol class="path" style="--fill:62%">
+        <span class="fill" aria-hidden="true"></span>
+        <li class="topic passed"><span class="disc">1.1</span>
+          <div><p class="name">Linear equations in one variable</p><div class="sub"><span class="status ok"><svg class="ico s16"><use href="#i-circle-check"/></svg>Passed · 92%</span></div></div>
+          <svg class="ico chev"><use href="#i-chev"/></svg></li>
+        <li class="topic passed"><span class="disc">1.2</span>
+          <div><p class="name">Linear functions</p><div class="sub"><span class="status ok"><svg class="ico s16"><use href="#i-circle-check"/></svg>Passed · 83%</span></div></div>
+          <svg class="ico chev"><use href="#i-chev"/></svg></li>
+        <li class="topic passed"><span class="disc">1.3</span>
+          <div><p class="name">Linear inequalities</p><div class="sub"><span class="status ok"><svg class="ico s16"><use href="#i-circle-check"/></svg>Passed · 78%</span></div></div>
+          <svg class="ico chev"><use href="#i-chev"/></svg></li>
+        <li class="topic current" aria-current="step"><span class="disc">1.4</span>
+          <div><p class="name">Systems of linear equations</p>
+            <div class="sub"><span>In progress · step 3 of 5</span></div>
+            <div class="card">
+              <div class="mini-steps" aria-hidden="true"><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span></div>
+              <div class="row"><span class="now">Practice · 6 of 10 done</span><a class="btn btn-primary" href="#">Continue <svg class="ico s18"><use href="#i-arrow"/></svg></a></div>
+            </div>
+          </div>
+          <span></span></li>
+        <li class="topic locked"><span class="disc"><svg class="ico s18"><use href="#i-lock"/></svg></span>
+          <div><p class="name">Absolute value equations</p><div class="sub"><span class="status na"><svg class="ico s16"><use href="#i-lock"/></svg>Locked</span><span>Pass the Systems quiz to open</span></div></div>
+          <span></span></li>
+      </ol>
+    </section>
+    <section class="unit" aria-labelledby="u2">
+      <h2 id="u2">Advanced math</h2>
+      <p class="unit-sub">0 of 6 topics passed</p>
+      <ol class="path" style="--fill:0%">
+        <span class="fill" aria-hidden="true"></span>
+        <li class="topic locked"><span class="disc"><svg class="ico s18"><use href="#i-lock"/></svg></span>
+          <div><p class="name">Quadratics</p><div class="sub"><span class="status na"><svg class="ico s16"><use href="#i-lock"/></svg>Locked</span></div></div><span></span></li>
+        <li class="topic locked"><span class="disc"><svg class="ico s18"><use href="#i-lock"/></svg></span>
+          <div><p class="name">Exponential functions</p><div class="sub"><span class="status na"><svg class="ico s16"><use href="#i-lock"/></svg>Locked</span></div></div><span></span></li>
+      </ol>
+    </section>
+  </div>
+  <nav class="bottomnav" aria-label="Main">
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-house"/></svg></span>Home</a>
+    <a href="#" aria-current="page"><span class="pill"><svg class="ico"><use href="#i-book"/></svg></span>Courses</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-chart"/></svg></span>Skills</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-user"/></svg></span>Profile</a>
+  </nav>
+</div></section>
+
+<!-- ============ 3 · QUIZ PASS ============ -->
+<section class="frame-wrap"><div class="frame-label">3 · Quiz passed (unlock moment)</div>
+<div class="frame theme-light" data-screen="quiz">
+  <section class="band qp-band" aria-live="polite">
+    <svg class="unlock" viewBox="0 0 184 150" aria-hidden="true">
+      <line class="axis" x1="14" y1="136" x2="176" y2="136"/>
+      <line class="axis" x1="22" y1="144" x2="22" y2="10"/>
+      <path class="curve" pathLength="100" d="M22 128 C 70 128, 92 96, 112 64 S 150 22, 172 18"/>
+      <circle class="halo" cx="112" cy="70" r="30"/>
+      <g class="lockg">
+        <path class="shackle" d="M100 66 V56 a12 12 0 0 1 24 0 V66"/>
+        <rect class="lock-body" x="94" y="64" width="36" height="28" rx="6"/>
+        <circle class="keyhole" cx="112" cy="76" r="3.2"/>
+        <rect class="keyhole" x="110.8" y="77" width="2.4" height="7" rx="1.2"/>
+      </g>
+    </svg>
+    <p class="unlocked"><svg class="ico s16"><use href="#i-lock-open"/></svg>Quadratics is open</p>
+    <h1>You passed Systems of linear equations</h1>
+    <p class="lede">The next topic is unlocked. Start it while the method is fresh.</p>
+  </section>
+  <div class="qp-body">
+    <div class="qp-score">
+      <span class="num">75<small>%</small></span>
+      <span class="status ok"><svg class="ico s18"><use href="#i-circle-check"/></svg>Quiz passed</span>
+      <span class="muted" style="font-size:14px">9 of 12 correct · pass mark 70%</span>
+    </div>
+    <div class="qp-skills">
+      <h2 class="sec-title">By skill</h2>
+      <div class="skillbar"><div class="top"><span>Solving by substitution</span><b>5 of 5</b></div><div class="bar"><i style="--v:100%;--c:var(--correct)"></i></div></div>
+      <div class="skillbar"><div class="top"><span>Solving by elimination</span><b>3 of 4</b></div><div class="bar"><i style="--v:75%"></i></div></div>
+      <div class="skillbar"><div class="top"><span>Word problems with systems</span><b>1 of 3</b></div><div class="bar"><i style="--v:33%;--c:var(--incorrect)"></i></div></div>
+    </div>
+    <p class="qp-note"><b>One thing to tighten:</b> word problems. Name both unknowns before you write the equations.</p>
+    <div class="qp-actions">
+      <a class="btn btn-primary" href="#">Start Quadratics <svg class="ico s18"><use href="#i-arrow"/></svg></a>
+      <a class="btn btn-secondary" href="#">Review answers</a>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============ 4 · SKILLS ============ -->
+<section class="frame-wrap"><div class="frame-label">4 · Skills</div>
+<div class="frame theme-light" data-screen="skills">
+  <header class="topbar">
+    <img class="mark js-mark" src="logo-mark.svg" alt="">
+    <span class="brandname">Abdelrahman Elmenshawy</span>
+    <nav class="topnav" aria-label="Main"><a href="#">Home</a><a href="#">Courses</a><a href="#" aria-current="page">Skills</a><a href="#">Profile</a></nav>
+    <span class="avatar" aria-hidden="true">OM</span>
+  </header>
+  <div class="sk-head">
+    <h1>Where your points go</h1>
+    <p>From your last 40 answers across practice, homework and quizzes.</p>
+  </div>
+  <div class="sk-grid">
+    <div class="sk-main">
+      <section class="costly" aria-labelledby="c1">
+        <h2 class="t" id="c1">Word problems with systems</h2>
+        <p class="why">Costs you the most: <b>7 of your last 12 misses</b>. Most come from setting up the second equation.</p>
+        <div><a class="btn btn-primary" href="#">Practise this skill <svg class="ico s18"><use href="#i-arrow"/></svg></a></div>
+      </section>
+      <section class="lost" aria-labelledby="c2">
+        <h2 class="sec-title" id="c2">Missed answers by skill</h2>
+        <div class="lost-chart">
+          <div class="lost-row"><span class="nm">Word problems with systems</span><span class="pts">7<small>missed</small></span><div class="bar"><i style="--v:100%;--c:var(--incorrect)"></i></div><span class="st status weak"><svg class="ico s16"><use href="#i-alert"/></svg>Weak</span></div>
+          <div class="lost-row"><span class="nm">Linear inequalities</span><span class="pts">3<small>missed</small></span><div class="bar"><i style="--v:43%;--c:var(--warning)"></i></div><span class="st status build"><svg class="ico s16"><use href="#i-trend"/></svg>Building</span></div>
+          <div class="lost-row"><span class="nm">Solving by elimination</span><span class="pts">1<small>missed</small></span><div class="bar"><i style="--v:14%;--c:var(--rail)"></i></div><span class="st status ok"><svg class="ico s16"><use href="#i-circle-check"/></svg>Strong</span></div>
+          <div class="lost-row"><span class="nm">Linear functions</span><span class="pts">1<small>missed</small></span><div class="bar"><i style="--v:14%;--c:var(--rail)"></i></div><span class="st status ok"><svg class="ico s16"><use href="#i-circle-check"/></svg>Strong</span></div>
+        </div>
+      </section>
+    </div>
+    <div class="sk-side">
+      <section class="trend" aria-labelledby="c3">
+        <div class="trend-head"><h2 class="sec-title" id="c3">Weekly accuracy</h2><span class="delta"><svg class="ico s16"><use href="#i-trend"/></svg>+11 since Oct 12</span></div>
+        <div class="num" style="margin-top:6px">57%</div>
+        <svg viewBox="0 0 320 160" preserveAspectRatio="none" aria-label="Accuracy by week: 46, 49, 52, 57 percent">
+          <defs><linearGradient id="areaGrad" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4A90C8" stop-opacity=".28"/><stop offset="1" stop-color="#4A90C8" stop-opacity="0"/></linearGradient></defs>
+          <line class="gridl" x1="0" x2="320" y1="140" y2="140"/>
+          <line class="pass" x1="0" x2="320" y1="35" y2="35"/>
+          <text class="passl" x="320" y="28" text-anchor="end">Pass mark 75%</text>
+          <path class="area" d="M10 79 C 60 75, 90 72, 110 70 S 180 65, 210 62 S 280 50, 310 50 L310 140 L10 140 Z"/>
+          <path class="lineP" d="M10 79 C 60 75, 90 72, 110 70 S 180 65, 210 62 S 280 50, 310 50"/>
+          <circle class="pt" cx="10" cy="79" r="4"/><circle class="pt" cx="110" cy="70" r="4"/><circle class="pt" cx="210" cy="62" r="4"/><circle class="pt" cx="310" cy="50" r="5"/>
+          <text class="axl" x="10" y="156">Oct 12</text><text class="axl" x="310" y="156" text-anchor="end">Nov 2</text>
+        </svg>
+      </section>
+      <section class="sk-all" aria-labelledby="c4">
+        <h2 class="sec-title" id="c4">All skills</h2>
+        <div class="sk-item"><span class="nm">Linear equations</span><span class="score">83</span><span class="status ok"><svg class="ico s16"><use href="#i-circle-check"/></svg>Strong</span></div>
+        <div class="sk-item"><span class="nm">Systems of equations</span><span class="score">41</span><span class="status weak"><svg class="ico s16"><use href="#i-alert"/></svg>Weak</span></div>
+        <div class="sk-item"><span class="nm">Triangles</span><span class="score">62</span><span class="status build"><svg class="ico s16"><use href="#i-trend"/></svg>Building</span></div>
+        <div class="sk-item"><span class="nm">Circles</span><span class="score dash">–</span><span class="status na"><svg class="ico s16"><use href="#i-dashed"/></svg>Not enough answers yet</span></div>
+      </section>
+    </div>
+  </div>
+  <nav class="bottomnav" aria-label="Main">
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-house"/></svg></span>Home</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-book"/></svg></span>Courses</a>
+    <a href="#" aria-current="page"><span class="pill"><svg class="ico"><use href="#i-chart"/></svg></span>Skills</a>
+    <a href="#"><span class="pill"><svg class="ico"><use href="#i-user"/></svg></span>Profile</a>
+  </nav>
+</div></section>
+
+</main>
+
+<script>
+(function(){
+  const board=document.getElementById('board');
+  const frames=[...document.querySelectorAll('.frame')];
+  const state={theme:'light',width:'360',motion:'on'};
+
+  // Rising-curve progress (same curve as the unlock moment and the landing hero)
+  function drawCurves(){
+    document.querySelectorAll('.js-curve').forEach(svg=>{
+      const vb=svg.viewBox.baseVal, w=vb.width, h=vb.height, p=+svg.dataset.p;
+      const onBand=svg.dataset.onBand==='1';
+      const frame=svg.closest('.frame'); const cs=getComputedStyle(frame);
+      const solid=onBand?'#B8E0F6':cs.getPropertyValue('--rail').trim();
+      const ghost=onBand?'rgba(184,224,246,.22)':cs.getPropertyValue('--line-strong').trim();
+      const d=`M4 ${h-6} C ${w*.35} ${h-6}, ${w*.45} ${h*.55}, ${w*.62} ${h*.32} S ${w*.86} ${h*.1}, ${w-4} 6`;
+      svg.innerHTML=`<path d="${d}" fill="none" stroke="${ghost}" stroke-width="2" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>
+        <path class="solid" d="${d}" fill="none" stroke="${solid}" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <circle class="dot" r="5" fill="${onBand?'#102A43':cs.getPropertyValue('--bg').trim()}" stroke="${solid}" stroke-width="2.5"/>`;
+      const solidPath=svg.querySelector('.solid'), L=solidPath.getTotalLength(), dot=svg.querySelector('.dot');
+      // End state is the default; motion only animates toward it.
+      solidPath.style.strokeDasharray=`${L*p} ${L*2}`;
+      solidPath.style.strokeDashoffset='0';
+      const end=solidPath.getPointAtLength(L*p), start=solidPath.getPointAtLength(0);
+      dot.setAttribute('cx',end.x);dot.setAttribute('cy',end.y);
+      const reduced=state.motion==='reduced'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(reduced||!solidPath.animate) return;
+      const opts={duration:1100,easing:'cubic-bezier(.16,1,.3,1)'};
+      solidPath.animate([{strokeDashoffset:L*p},{strokeDashoffset:0}],opts);
+      const frames=[];for(let i=0;i<=12;i++){const pt=solidPath.getPointAtLength(L*p*i/12);frames.push({transform:`translate(${pt.x-end.x}px,${pt.y-end.y}px)`})}
+      dot.animate(frames,opts);
+    });
+  }
+  function replay(){
+    frames.forEach(f=>{const c=f.cloneNode(true);f.replaceWith(c)});
+    frames.splice(0,frames.length,...document.querySelectorAll('.frame'));
+    apply(false);
+  }
+  function apply(rebuild=true){
+    document.querySelectorAll('.frame').forEach(f=>{
+      f.classList.toggle('theme-light',state.theme==='light');
+      f.classList.toggle('theme-dark',state.theme==='dark');
+      f.style.setProperty('--fw',state.width+'px');
+      f.classList.toggle('reduced',state.motion==='reduced');
+      f.querySelectorAll('.js-mark').forEach(m=>m.src=state.theme==='dark'?'logo-mark-reverse.svg':'logo-mark.svg');
+    });
+    board.classList.toggle('w1280',state.width==='1280');
+    requestAnimationFrame(drawCurves);
+  }
+  document.querySelectorAll('.seg[data-ctl]').forEach(seg=>{
+    seg.addEventListener('click',e=>{
+      const b=e.target.closest('button'); if(!b) return;
+      seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+      state[seg.dataset.ctl]=b.dataset.v; apply();
+    });
+  });
+  document.getElementById('replay').addEventListener('click',replay);
+  const q=new URLSearchParams(location.search);
+  ['theme','width','motion'].forEach(k=>{ if(q.get(k)){state[k]=q.get(k);
+    document.querySelectorAll(`.seg[data-ctl=${k}] button`).forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===state[k]))}});
+  apply();
+  if(document.fonts) document.fonts.ready.then(()=>requestAnimationFrame(drawCurves));
+})();
+</script>
+</body>
+</html>

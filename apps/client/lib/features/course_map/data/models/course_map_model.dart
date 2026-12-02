@@ -56,6 +56,7 @@ MapTopic _topic(Map<String, Object?> json) {
     isFreePreview: _bool(json, 'is_free_preview'),
     status: status,
     lockReason: reason,
+    bestScorePct: _optInt(json, 'best_score_pct'),
   );
 }
 
@@ -79,6 +80,12 @@ String? _optStr(Map<String, Object?> json, String key) {
   final v = json[key];
   if (v == null) return null;
   return v is String ? v : throw FormatException(key);
+}
+
+/// Optional whole percent; absent (older server) or mistyped is null.
+int? _optInt(Map<String, Object?> json, String key) {
+  final v = json[key];
+  return v is num && v.isFinite ? v.round() : null;
 }
 
 bool _bool(Map<String, Object?> json, String key) {

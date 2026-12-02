@@ -29,12 +29,17 @@ abstract final class ErrorCodes {
   static const mockLocked = 'mock_locked';
   static const mockNoneAvailable = 'mock_none_available';
   static const mockSettingsInvalid = 'mock_settings_invalid';
+  static const studentNotFound = 'student_not_found';
+  static const studentHasOrders = 'student_has_orders';
 
   // Client-only (GoTrue / transport).
   static const invalidCredentials = 'invalid_credentials';
   static const emailNotConfirmed = 'email_not_confirmed';
   static const emailTaken = 'email_taken';
   static const weakPassword = 'weak_password';
+
+  /// GoTrue rejected the Turnstile token (missing, expired or invalid).
+  static const captchaFailed = 'captcha_failed';
   static const linkExpired = 'link_expired';
   static const network = 'network';
   static const unsupported = 'unsupported';
@@ -47,6 +52,19 @@ abstract final class ErrorCodes {
   static const notesTooLarge = 'notes_too_large';
   static const notesInvalidPdf = 'notes_invalid_pdf';
   static const notesCleanupFailed = 'notes_cleanup_failed';
+
+  // Client-only teacher video upload checks and browser pipeline failures
+  // (UX limits; the server re-validates every reservation).
+  static const videoTooLarge = 'video_too_large';
+  static const videoTooLong = 'video_too_long';
+  static const videoTranscodeFailed = 'video_transcode_failed';
+  static const videoUploadFailed = 'video_upload_failed';
+
+  /// The ffmpeg core could not be fetched or failed its SHA-256 check.
+  static const videoEngineLoadFailed = 'video_engine_load_failed';
+
+  /// Upload failed and the pending reservation could not be removed.
+  static const videoCleanupFailed = 'video_cleanup_failed';
 
   static const _serverCodes = <String>{
     notAuthenticated,
@@ -78,6 +96,8 @@ abstract final class ErrorCodes {
     mockLocked,
     mockNoneAvailable,
     mockSettingsInvalid,
+    studentNotFound,
+    studentHasOrders,
   };
 
   /// Whether [code] is a `docs/07` §9 server code.

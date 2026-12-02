@@ -76,7 +76,9 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    Keep old passphrases until all backups using them have expired.
 5. Open your **video bucket → Settings → CORS policy**, add the exact production
    origin to the existing allowed origins, preserve the existing methods/headers,
-   and save. Do not add a wildcard or make the bucket public.
+   and save. The rule must also allow the `PUT` method and the `Content-Type` request
+   header from the app origins: teachers upload encrypted HLS segments straight from the
+   browser with presigned URLs (VID-01). Do not add a wildcard or make the bucket public.
 6. R2's **10 GB-month Standard free allowance is shared** by videos and backups
    across the account ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)).
    Thirty daily dumps plus pre-deploy dumps count too. In the teacher's settings,
@@ -152,6 +154,8 @@ database rows, dumps or activation codes into logs, issues or artifacts.
 | `R2_ACCOUNT_ID` | Both | R2 S3 endpoint's account ID (same account ID if using one Cloudflare account) |
 | `R2_ACCESS_KEY_ID` | Both | backups-only R2 token's Access Key ID |
 | `R2_SECRET_ACCESS_KEY` | Both | backups-only R2 token's Secret Access Key |
+| `HC_PING_BACKUP` | Repository | Healthchecks.io `prod-backup` check ping URL (secret: anyone with it can fake a success) |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Repository | `@sat_east_alerts_bot` token (BotFather) and the owner's chat id; backup failures message this chat |
 
 4. Both environments need the same backup values. `GH_TOKEN` is supplied
    automatically from `github.token` with `actions: read`; do not create a PAT for it.
@@ -221,6 +225,16 @@ database rows, dumps or activation codes into logs, issues or artifacts.
 
 ## 7. Run one restore drill before inviting students
 
+**Scripted drill:** `scripts/restore-drill.ps1` automates steps 2-7 below on a trusted
+Windows machine with Docker and gpg: `scripts/restore-drill.ps1 -DumpFile .estore.dump.gpg`
+(or `-R2Object prod/<object>.dump.gpg` with the R2 env vars and `aws`). It decrypts,
+restores into a throwaway `postgres:17` container, prints core row counts, fails on
+empty `questions`/`question_keys` or unexpected restore errors, and always removes
+the container and decrypted files. Supabase-only extensions (`pg_cron`, `supabase_vault`)
+fail on vanilla Postgres by design and are ignored. `-SelfTest` rehearses the whole
+path against the local Supabase DB with a throwaway passphrase. The manual steps
+below remain the reference, and RLS checks as student/teacher stay manual.
+
 1. Ask the developer to start a disposable **local Supabase Postgres 17** instance,
    or a dedicated scratch Supabase project (subject to the Free project limit).
    It needs Supabase roles/extensions and managed schemas; an empty vanilla
@@ -276,3 +290,15 @@ not Storage object bytes, R2 videos, Edge Function secrets, project/Auth setting
 or external configuration. Preserve original videos/PDFs separately and keep
 secrets in the password manager. Before paid/public launch, revisit Pro + PITR,
 SMTP, backup monitoring, media recovery and a fully rehearsed production restore.
+
+## 8. Free-tier limits
+
+`ops-weekly.yml` (job `free-limits`) measures database size and Storage bytes for
+staging and, once `PROD_PROJECT_REF` is set, prod. It fails and alerts on Telegram above
+70% of the Free limits (500 MB database, 1 GB Storage). Upgrade to Pro when any metric
+passes 80% or the cohort passes 300 students. Egress (5 GB) cannot be queried, so watch
+the Supabase usage emails.
+
+## 9. Go-live checklist (replace before go-live)
+
+- [x] Privacy contact set to `menshawy.math.support@gmail.com` (`CONTACT_EMAIL` in `apps/landing/main.js`). Student deletion requests arrive there and the teacher completes them with `admin_delete_student` (Settings, "Delete a student").

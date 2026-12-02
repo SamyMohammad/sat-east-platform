@@ -41,6 +41,13 @@ exam timing.** UI polish gets lighter coverage.
 - Expired enrollment → `access_expired` on video-otp, pdf-url, start_attempt.
 - Third device → `device_limit`; revoked device rejected within 1 minute.
 
+**Capture protection (SEC-03/05/06)** — manual on each release, student account (teacher account must be unaffected)
+- Android: screenshot and screen recording come out black; recents thumbnail is blank.
+- iOS (real device): screenshot is black, screen recording is blurred, an event row appears in `capture_events`. Re-check on every iOS release.
+- Web: alt-tab blurs content screens only (video, notes, `QuestionView`); PrintScreen clears the clipboard and logs; Ctrl+P prints a blank page; right-click and copy are off on content.
+- Every `QuestionView` shows the faint tiled watermark and taps pass through it.
+- pgTAP `57_capture_events`: no direct client insert/select, student logs, teacher no-op, bad input rejected, rate limit hits.
+
 **Payments**
 - Duplicate webhook → one enrollment. Bad HMAC → nothing created. Client-supplied amount ignored.
 - Coupon expired/over-used rejected.
@@ -58,7 +65,7 @@ exam timing.** UI polish gets lighter coverage.
 
 ## 4. CI gates
 `flutter analyze` · unit + widget tests · SQL/RLS tests against a local Supabase · secret scan of the
-web bundle · build web. Merge to `main` blocked on failure.
+web bundle · build web. Merges to `main` are blocked on a red `ci-ok` (the aggregate required check).
 
 ## 5. Content QA
 Validator in the pipeline (09 §2) + random-sample review; student "report a problem" feeds a

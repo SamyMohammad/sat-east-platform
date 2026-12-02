@@ -10,6 +10,10 @@ Rules the first migration applies where the sketches below leave them open (F-2,
   because content is retired via `status`, not deleted. Authorship references (`owner_id`,
   `created_by`, `redeemed_by`, `unlocked_by`, `actor`) are `on delete set null`. `orders.user_id`
   is `restrict`: an account with payment records is never hard-deleted.
+  **Student deletion (P3.7, NFR-12):** `admin_delete_student` (teacher only) deletes the `auth.users` row; the
+  cascade removes the profile and every own-data table, `activation_codes.redeemed_by` becomes null (the
+  code stays used), and one `audit_log` row (`student_deleted`, counts only, no name/email/phone) remains.
+  It refuses students with orders (`student_has_orders`).
   `attempt_answers (attempt_id, question_id)` references `attempt_questions`, so only questions
   in the frozen draw can be answered.
 - **Not null:** FKs, enums, `created_at` and every column the sketch marks `not null` or uses as a
@@ -250,15 +254,18 @@ private.rate_limits(key text, window_start timestamptz, count int,
   primary key(key, window_start))                -- anti-scraping / AI cost caps (16 §5)
 audit_log(id bigserial, actor uuid, action text, entity text, entity_id uuid,
   diff jsonb, created_at)
+capture_events(id uuid pk, user_id fk, kind text check in (screenshot, recording, printscreen),
+  platform text check in (android, ios, web), route text ≤ 200 chars, created_at)  -- SEC-06
 ```
 
 ## 4. RLS policy matrix
 
 Teacher: **all** on every table (one `for all … is_teacher()` policy), except `audit_log` (select
 only; rows are written by `security definer` functions). Grants: `anon` gets select on the catalogue tables
-only. `authenticated` gets DML on every table, because the teacher is an `authenticated` user; RLS
-is the student gate. Column grants narrow `profiles` (update), `notifications` (update),
-`orders` (select) and `topic_assets` (select), and `audit_log` is select-only. These column limits apply to the teacher too:
+only. `authenticated` and `anon` are **read-only** on `public` (P3.4, 2026-11-25): RLS gates reads, and every write
+goes through a `security definer` RPC or an Edge Function (`service_role`). New tables get no write grant by default;
+the write policies below stay as defense in depth. Column grants narrow `orders` (select) and `topic_assets` (select),
+and `audit_log` is select-only. These column limits apply to the teacher too:
 `orders.raw_payload`, `topic_assets` paths and `profiles.role` are read or changed only from the
 dashboard or an Edge Function. Agreed in row 3 (docs/15 §1, 2026-10-07).
 
@@ -281,6 +288,7 @@ dashboard or an Edge Function. Agreed in row 3 (docs/15 §1, 2026-10-07).
 | notifications | — | select own; update `read_at` only |
 | push_tokens | — | select + insert + delete own |
 | settings | — | select |
+| capture_events | — | **none** for students (written by `log_capture_event`); teacher select policy, no API grant yet (read story later) |
 | questions, question_choices, question_courses, question_skills, attempt_questions, question_exposure, mock_templates, mock_forms, coupons, activation_codes, device_changes, audit_log | — | **none** — RPC / EF only |
 | private.* | — | **none** (schema not exposed) |
 
@@ -304,7 +312,7 @@ Notes Storage additionally checks that an existing enrolment is active; its free
 preview branch applies only when no enrolment row exists.
 
 Traps closed by row 3 (from the row 2b review), each with a pgTAP test:
-- `profiles.role` cannot be self-updated (column-level `update` grant).
+- `profiles.role` cannot be self-updated (no `update` grant on `profiles` at all since P3.4).
 - `attempt_answers` is unreadable while the attempt is `in_progress`.
 - `orders.raw_payload` is not granted; `mock_forms` has no student access.
 - Every `user_id` / `thread_id` FK used by a "select own" policy has an index.
@@ -333,6 +341,8 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `ai_daily_cap` | 20 | 07 §6 | AI tutor messages per day |
 | `device_limit` | 2 | Q-14 | `register-device` (07 §8) |
 | `device_changes_30d` | 2 | Q-14 | `remove_device` |
+| `capture_event_rate_limit` | 20 | SEC-06 | `log_capture_event` calls per user per window (hidden, not teacher-editable) |
+| `capture_event_rate_window_s` | 60 | SEC-06 | `log_capture_event` window length in seconds |
 | `currency_by_country` | `{"EG":"EGP","default":"USD"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create-checkout` (07 §7) |
 | `device_header_required` | false | 07 §8 | `has_access`: missing `x-device-id` denied when true (flip after A-1) |
 
