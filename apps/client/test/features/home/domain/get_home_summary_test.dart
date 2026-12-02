@@ -11,6 +11,8 @@ import 'package:sat_east_client/features/home/domain/entities/current_step.dart'
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/domain/repositories/home_settings_repository.dart';
 import 'package:sat_east_client/features/home/domain/usecases/get_home_summary.dart';
+import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
+import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 
 import 'current_step_test.dart' as fixtures;
@@ -22,6 +24,61 @@ class _TopicRepository extends Mock implements TopicRepository {}
 class _AuthRepository extends Mock implements AuthRepository {}
 
 class _SettingsRepository extends Mock implements HomeSettingsRepository {}
+
+class _SkillsRepository extends Mock implements SkillsRepository {}
+
+SkillsOverview _overview({
+  SkillsSummary summary = const SkillsSummary(
+    solved: 10,
+    total: 100,
+    gradedAnswers: 40,
+    recentAnswers: 31,
+    recentCorrect: 18,
+    recentWindowDays: 7,
+  ),
+  List<WeakSkill> weak = const [
+    WeakSkill(
+      code: 'ALG-2',
+      name: 'Systems of equations',
+      mastery: 30,
+      topicId: 'systems-id',
+      topicTitle: 'Systems',
+    ),
+    WeakSkill(
+      code: 'ALG-1',
+      name: 'Linear functions',
+      mastery: 40,
+      topicId: 'linear-id',
+      topicTitle: 'Linear',
+    ),
+  ],
+  List<SkillMastery> skills = const [
+    SkillMastery(
+      code: 'ALG-1',
+      name: 'Linear functions',
+      domain: 'Algebra',
+      mastery: 40,
+      attempts: 10,
+      band: MasteryBand.weak,
+      correct: 6,
+    ),
+    SkillMastery(
+      code: 'ALG-2',
+      name: 'Systems of equations',
+      domain: 'Algebra',
+      mastery: 30,
+      attempts: 12,
+      band: MasteryBand.weak,
+      correct: 5,
+    ),
+  ],
+}) => SkillsOverview(
+  summary: summary,
+  skills: skills,
+  weak: weak,
+  trend: const [],
+  topics: const [],
+);
 
 const _continue = ContinueTopic(
   topicId: 'topic-id',
@@ -37,6 +94,15 @@ const _open = MapTopic(
   isFreePreview: false,
   status: TopicStatus.open,
   lockReason: null,
+);
+const _locked = MapTopic(
+  id: 'next-id',
+  slug: 'quadratics',
+  title: 'Quadratics',
+  sortLabel: '1.3',
+  isFreePreview: false,
+  status: TopicStatus.locked,
+  lockReason: PreviousQuiz('Linear equations'),
 );
 const _completed = MapTopic(
   id: 'done',
@@ -73,13 +139,25 @@ void main() {
   late _TopicRepository topics;
   late _AuthRepository auth;
   late _SettingsRepository settings;
+  late _SkillsRepository skills;
   late GetHomeSummary getSummary;
   setUp(() {
     maps = _MapRepository();
     topics = _TopicRepository();
     auth = _AuthRepository();
     settings = _SettingsRepository();
-    getSummary = GetHomeSummary(maps, topics, auth, settings, () => _now);
+    skills = _SkillsRepository();
+    getSummary = GetHomeSummary(
+      maps,
+      topics,
+      auth,
+      settings,
+      skills,
+      () => _now,
+    );
+    when(
+      () => skills.load('sat-id'),
+    ).thenAnswer((_) async => Success(_overview()));
     when(() => maps.getCourseMap()).thenAnswer((_) async => Success(_map()));
     when(
       () => topics.getTopic('topic-id'),
@@ -251,4 +329,73 @@ void main() {
       expect((await ready()).firstName, expected);
     });
   }
+  group('LRN-01: recent stats, focus skill and next topic', () {
+    test('maps recent answers and the weakest skill', () async {
+      final summary = await ready();
+      expect(
+        summary.recent,
+        const HomeRecentStats(answers: 31, correct: 18, windowDays: 7),
+      );
+      expect(summary.recent!.accuracyPct, 58);
+      expect(
+        summary.focus,
+        const HomeFocusSkill(
+          name: 'Systems of equations',
+          missed: 7,
+          attempts: 12,
+          topicId: 'systems-id',
+        ),
+      );
+    });
+    test('empty week has no accuracy', () async {
+      when(() => skills.load('sat-id')).thenAnswer(
+        (_) async => Success(
+          _overview(
+            summary: const SkillsSummary(
+              solved: 0,
+              total: 10,
+              gradedAnswers: 0,
+              recentWindowDays: 7,
+            ),
+          ),
+        ),
+      );
+      final summary = await ready();
+      expect(summary.recent!.answers, 0);
+      expect(summary.recent!.accuracyPct, isNull);
+    });
+    test('no weak skill means no focus', () async {
+      when(
+        () => skills.load('sat-id'),
+      ).thenAnswer((_) async => Success(_overview(weak: const [])));
+      final summary = await ready();
+      expect(summary.focus, isNull);
+      expect(summary.recent, isNotNull);
+    });
+    test('weak skill missing from skills list means no focus', () async {
+      when(
+        () => skills.load('sat-id'),
+      ).thenAnswer((_) async => Success(_overview(skills: const [])));
+      expect((await ready()).focus, isNull);
+    });
+    test('skills failure degrades home without failing it', () async {
+      when(
+        () => skills.load('sat-id'),
+      ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
+      final summary = await ready();
+      expect(summary.recent, isNull);
+      expect(summary.focus, isNull);
+      expect(summary.step, const PracticeStep(3, 5));
+      expect(summary.expiry, isNotNull);
+    });
+    test('next topic is the one locked behind the current quiz', () async {
+      when(() => maps.getCourseMap()).thenAnswer(
+        (_) async => Success(_map(topics: [_completed, _open, _locked])),
+      );
+      expect((await ready()).nextTopicTitle, 'Quadratics');
+    });
+    test('no next topic when nothing is locked behind this quiz', () async {
+      expect((await ready()).nextTopicTitle, isNull);
+    });
+  });
 }

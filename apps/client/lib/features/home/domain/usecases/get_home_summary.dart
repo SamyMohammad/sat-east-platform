@@ -8,6 +8,8 @@ import 'package:sat_east_client/features/course_map/domain/repositories/course_m
 import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/domain/repositories/home_settings_repository.dart';
+import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
+import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart'
     show TopicDetail;
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
@@ -18,6 +20,7 @@ class GetHomeSummary {
     this._topics,
     this._auth,
     this._settings,
+    this._skills,
     this._now,
   );
 
@@ -25,6 +28,7 @@ class GetHomeSummary {
   final TopicRepository _topics;
   final AuthRepository _auth;
   final HomeSettingsRepository _settings;
+  final SkillsRepository _skills;
   final DateTime Function() _now;
 
   Future<Result<HomeSummary>> call() async {
@@ -59,6 +63,7 @@ class GetHomeSummary {
     final mapTopic = allTopics
         .where((topic) => topic.id == next.topicId)
         .firstOrNull;
+    final overview = await _overview(map.courseId);
     return Success(
       HomeReady(
         firstName: firstName,
@@ -74,8 +79,52 @@ class GetHomeSummary {
         passed: passed,
         total: allTopics.length,
         expiry: await _expiry(map.courseId),
+        recent: overview == null ? null : _recent(overview.summary),
+        focus: overview == null ? null : _focus(overview),
+        nextTopicTitle: _nextTopicTitle(allTopics, next.title),
       ),
     );
+  }
+
+  /// Skills are an extra on Home: a failure hides them instead of failing.
+  Future<SkillsOverview?> _overview(String courseId) async {
+    final result = await _skills.load(courseId);
+    return switch (result) {
+      Success(:final value) => value,
+      Failure() => null,
+    };
+  }
+
+  HomeRecentStats _recent(SkillsSummary summary) => HomeRecentStats(
+    answers: summary.recentAnswers,
+    correct: summary.recentCorrect,
+    windowDays: summary.recentWindowDays,
+  );
+
+  HomeFocusSkill? _focus(SkillsOverview overview) {
+    final weakest = overview.weak.firstOrNull;
+    if (weakest == null) return null;
+    final skill = overview.skills
+        .where((skill) => skill.code == weakest.code)
+        .firstOrNull;
+    if (skill == null || skill.attempts <= 0) return null;
+    return HomeFocusSkill(
+      name: weakest.name,
+      missed: (skill.attempts - skill.correct).clamp(0, skill.attempts),
+      attempts: skill.attempts,
+      topicId: weakest.topicId,
+    );
+  }
+
+  /// The topic locked behind the quiz of the topic titled [currentTitle].
+  String? _nextTopicTitle(List<MapTopic> topics, String currentTitle) {
+    for (final topic in topics) {
+      final reason = topic.lockReason;
+      if (reason is PreviousQuiz && reason.afterTitle == currentTitle) {
+        return topic.title;
+      }
+    }
+    return null;
   }
 
   Future<ExpiryWarning?> _expiry(String courseId) async {

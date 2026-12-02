@@ -17,6 +17,7 @@ abstract final class AppIcons {
   static const IconData next = LucideIcons.chevronRightDir;
   static const IconData previous = LucideIcons.chevronLeftDir;
   static const IconData locked = LucideIcons.lockKeyhole;
+  static const IconData stepDone = LucideIcons.check;
   static const IconData completed = LucideIcons.circleCheckBig;
   static const IconData home = LucideIcons.house;
   static const IconData skills = LucideIcons.chartNoAxesCombined;

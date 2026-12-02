@@ -21,6 +21,9 @@ final class HomeReady extends HomeSummary {
     required this.passed,
     required this.total,
     required this.expiry,
+    this.recent,
+    this.focus,
+    this.nextTopicTitle,
   }) : super(firstName);
 
   final String courseTitle;
@@ -32,6 +35,16 @@ final class HomeReady extends HomeSummary {
   final int passed;
   final int total;
   final ExpiryWarning? expiry;
+
+  /// Answers in the recent window. Null when skills could not be loaded.
+  final HomeRecentStats? recent;
+
+  /// The skill that costs the student most. Null when there is none or
+  /// skills could not be loaded.
+  final HomeFocusSkill? focus;
+
+  /// Title of the topic that opens after the current topic's quiz, if any.
+  final String? nextTopicTitle;
 
   @override
   List<Object?> get props => [
@@ -45,6 +58,9 @@ final class HomeReady extends HomeSummary {
     passed,
     total,
     expiry,
+    recent,
+    focus,
+    nextTopicTitle,
   ];
 }
 
@@ -70,4 +86,40 @@ final class ExpiryWarning extends Equatable {
   final DateTime expiresAt;
   @override
   List<Object?> get props => [daysLeft, expiresAt];
+}
+
+/// Graded answers in the last [windowDays] days and how many were correct.
+final class HomeRecentStats extends Equatable {
+  const HomeRecentStats({
+    required this.answers,
+    required this.correct,
+    required this.windowDays,
+  });
+  final int answers;
+  final int correct;
+  final int windowDays;
+
+  /// Percent correct, or null while there are no answers.
+  int? get accuracyPct =>
+      answers <= 0 ? null : (correct / answers * 100).round();
+
+  @override
+  List<Object?> get props => [answers, correct, windowDays];
+}
+
+/// The weakest skill, with where to practise it.
+final class HomeFocusSkill extends Equatable {
+  const HomeFocusSkill({
+    required this.name,
+    required this.missed,
+    required this.attempts,
+    required this.topicId,
+  });
+  final String name;
+  final int missed;
+  final int attempts;
+  final String topicId;
+
+  @override
+  List<Object?> get props => [name, missed, attempts, topicId];
 }
