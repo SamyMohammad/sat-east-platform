@@ -2,7 +2,7 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-11-21
+> Last updated: 2026-12-02
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
@@ -10,21 +10,23 @@ The first closed-beta slice (activation codes, no Paymob) is done and staging-ch
 
 | Lane | Projects, in order | State |
 |------|--------------------|-------|
-| A | SAT mock exam ([spec](superpowers/specs/2026-11-12-mock-sat-design.md)): assembly server → teacher review → exam screen → report | part 1 (#87) and part 2 (#88) merged; part 3a engine server merged (#89), hardening in review (two-number teacher-editable unlock rule, per-run snapshot, no-wedge finish); staging checks for #88/#89 pending owner sign-in; part 3b student screens next |
-| B | Ask AI (free: Cloudflare Workers AI, Groq fallback) → review-set screen (S-23) → regrade after a key fix (student's favour only) | spec next |
-| C | PostHog NFR-18 events → staff course preview → intro video off YouTube → `register-device` Edge Function | spec next |
-| D | **SEC-03+ capture protection (in progress, branch `feat/SEC-03-capture-protection`):** students only; mobile whole-app block (Android `FLAG_SECURE`, iOS secure-layer + recording blur), web deterrents + tiled `QuestionView` watermark, `capture_events` log via `log_capture_event` (no penalty in beta; teacher view later). DB + docs first, then `lib/core/secure_screen`, UI, platform config | router |
+| A | SAT mock exam ([spec](superpowers/specs/2026-11-12-mock-sat-design.md)): assembly server → teacher review → exam screen → report | parts 1–3 merged: assembly (#87), teacher screen (#88), engine (#89) + hardening (#91), student screens with a basic finished screen (#92), unlock after all topics (MCK-09, #93). Next: part 4 report (decide Open: Mock bank in skill totals) |
+| B | Ask AI (free: Cloudflare Workers AI, Groq fallback) → review-set screen (S-23) → regrade after a key fix (student's favour only) | brainstorm next (router, 2026-12-02) |
+| C | PostHog NFR-18 events → staff course preview → `register-device` Edge Function (intro video off YouTube done by VID-01, #96) | spec next |
+| D | ~~SEC-03+ capture protection~~ done (#111) | — |
+| — | ANL-01 Skills page charts (domain radar, sparklines, trend target) | PR #94 open, not merged |
 | — | Desmos calculator on every question | on hold until Desmos answers on commercial use (owner writes to them) |
 
 Setup and content, in parallel:
 
 | Item | Owner | State |
 |------|-------|-------|
-| Prod Supabase project `sat-prod` (eu-central-1) exists and GitHub prod vars are set, but the project is **INACTIVE (paused)** and both prod environments have no secrets (checked 2026-11-11). Confirm it can still be restored, restore it (stays on **Free**: owner decided $0 on 2026-11-21), add secrets — [prod runbook](setup/prod.md) | user | to do |
+| Prod Supabase project `sat-prod` (eu-central-1) exists and GitHub prod vars are set, but the project is **INACTIVE (paused)** and the `production` / `production-backup` environments still have no secrets (checked 2026-12-02; `Backup prod` fails nightly, `Deploy prod` never ran). Confirm it can still be restored, restore it (stays on **Free**: owner decided $0 on 2026-11-21), add secrets — [prod runbook](setup/prod.md) | user | to do |
 | First prod deploy (`Deploy prod` workflow) + restore drill | router + user | after the prod project exists |
 | Teacher taxonomy loaded into `skills`; first real topics (videos, notes, questions) | teacher | waiting |
 | Retire the demo seed before real SAT content (see Open: Demo course code) | router | when content arrives |
 | Staging: Confirm email OFF for the beta (no SMTP yet) | user | check |
+| Owner accounts: Brevo, Healthchecks.io, Telegram bot, Cloudflare repo secrets exist (2026-12-02). Still missing: `STAGING_JWT_SECRET` (k6), prod Turnstile site key, Supabase usage emails, Privacy/Terms text review, renew `SUPABASE_ACCESS_TOKEN` before 2027-01-05 | user | to do |
 
 ## Production-readiness roadmap (2026-11-11)
 
@@ -32,13 +34,13 @@ Review verdict: keep Supabase + Flutter (target is 2,000 students / 300 concurre
 
 | Phase | Items | Owner |
 |-------|-------|-------|
-| R0 — before the first real student | **Superseded by the [prod readiness plan](superpowers/specs/2026-11-21-prod-readiness-design.md) (2026-11-21):** closed beta, web, **$0** (Free Supabase, `*.pages.dev`, Brevo SMTP, Healthchecks.io + UptimeRobot + Sentry → email/Telegram). Phases: P0 VID-01 ffmpeg core from jsDelivr (#96, in review) · ~~P1 CI ≤ 4 min + branch protection~~ done (#95) · P2 prod alive on Free (keep-alive, backup alerts, restore drill, limit watch) — waits on owner accounts · P3 security (~~P3a headers + CSP report-only + NFR-07 test~~ #99; enforce CSP, Turnstile, auth settings, grant revoke, privacy + `admin_delete_student` next) · P4 monitoring · P5 performance · P6 go-live | router; owner actions listed in the spec |
+| R0 — before the first real student | **Superseded by the [prod readiness plan](superpowers/specs/2026-11-21-prod-readiness-design.md) (2026-11-21):** closed beta, web, **$0** (Free Supabase, `*.pages.dev`, Brevo SMTP, Healthchecks.io + UptimeRobot + Sentry → email/Telegram). Phases: ~~P0 VID-01~~ done (#96) · ~~P1 CI ≤ 4 min + branch protection~~ done (#95) · P2 prod alive on Free: code done (backup alerts #101, restore drill + Free-limit watch #102); running it waits on `sat-prod` + secrets · ~~P3 security~~ done (headers #99, read-only API roles #103, student delete #104, Privacy/Terms #105 + #110, Turnstile + enforced CSP + password policy #107) · ~~P4 monitoring~~ code done (Sentry release + source maps, `GET /health`, #108) · **P5 performance next** (deferred imports, notes PDF cache, k6 run) · P6 go-live after `sat-prod` is restored | router; owner actions listed in the spec |
 | R1 — load | ~~R1a: FK indexes, expire-cron partial index, cron history purge~~ done (#81, #82). Per-row RLS rewrite dropped — the only direct `topic_assets` read filters by `topic_id`, so the index is the fix. R1b rate-limit rollback closed by design: Postgres has no autonomous transactions, the only fixes are a `dblink` loopback (DB password inside the DB) or rewriting ~18 RPCs, and the one guess-style RPC (`redeem_activation_code`) already returns errors; flood protection belongs at the edge. R1c k6 load test workflow (#83) — first runs pending the `STAGING_JWT_SECRET` secret | router |
-| R2 — video | **VID-01 (in progress, branch `feat/VID-01-dashboard-video-upload`):** teachers upload from the Videos screen; the browser transcodes with ffmpeg.wasm (540p encrypted HLS, same output as the CLI) and uploads to R2 with presigned URLs; YouTube removed server + client; caps `video_upload_max_source_mb` 500 / `video_upload_max_duration_s` 900. Spike: ~0.36x realtime (10 min video ≈ 28 min, tab must stay open). Still open: apply migration on staging/prod (check YouTube row counts first), R2 CORS `PUT`, GPL note for the ffmpeg core (ADR-002), manual browser check. Managed provider (Bunny/Cloudflare Stream, ABR, resumable, mobile) stays a later option; owner decides the "$0 R2 bill" anti-goal | user decides, router builds |
-| R3 — mobile release | Real Android release signing; iOS flavors + matching bundle ids; ~~FLAG_SECURE + iOS capture blocking (SEC-03)~~ moved to the SEC-03+ story below | router |
+| R2 — video | **VID-01 done (#96):** teachers upload from the Videos screen; the browser transcodes with ffmpeg.wasm (540p encrypted HLS, same output as the CLI) and uploads to R2 with presigned URLs; YouTube removed server + client; caps `video_upload_max_source_mb` 500 / `video_upload_max_duration_s` 900. Spike: ~0.36x realtime (10 min video ≈ 28 min, tab must stay open). Staging upload + playback checked by the owner (2026-11-25); prod gets the migration with the first prod deploy. Managed provider (Bunny/Cloudflare Stream, ABR, resumable, mobile) stays a later option; owner decides the "$0 R2 bill" anti-goal | user decides, router builds |
+| R3 — mobile release | Real Android release signing; iOS flavors + matching bundle ids; ~~FLAG_SECURE + iOS capture blocking~~ done (SEC-03, #111) | router |
 | R4 — structure | Declarative schema baseline; move table reads out of `core/di/injection.dart`; ~~persistent answer outbox~~ done (#84); integration tests + goldens on CI; fix doc drift (`docs/05` Riverpod, `docs/16` "private repo"); PostHog NFR-18 events | router |
 
-Later: blanket `authenticated` write grant on public tables (`f2_rls_policies.sql:9`); content (R-01: 10 topics × 100 questions) is still the real critical path.
+Later: content (R-01: 10 topics × 100 questions) is still the real critical path.
 
 ## Next — after launch
 
@@ -64,14 +66,14 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 | Rate-limit rollback | `private.hit_rate_limit` counts only calls that don't raise (a raise rolls back the increment). Fine for practice/quiz RPCs; guess-style RPCs must return errors instead of raising (lane 1b `redeem_activation_code` does) |
 | Auth Site URL | Staging done (2026-10-24). Prod: set Site URL + Redirect URLs per `docs/setup/auth.md` §0 — user, part of the [prod runbook](setup/prod.md) |
 | Password reset redirect | Staging done (2026-10-24). Prod: add `<site>/?flow=recovery` (`docs/setup/auth.md` §0) — user |
-| Backup prod workflow | The nightly `Backup prod` run fails with "PGPASSWORD is not set" until the prod project and its secrets exist ([prod runbook](setup/prod.md)) — expected, not a code bug |
+| Backup prod workflow | The nightly `Backup prod` run fails (still failing 2026-12-01) until the prod project and its secrets exist ([prod runbook](setup/prod.md)) — expected, not a code bug |
 | Skill taxonomy | Import rejects unknown skill codes; the teacher's taxonomy (`docs/09` §4) must be loaded into `skills` before real imports |
 | Regrade after key fix | Fixing a key (editor / review queue) does not regrade past attempts; its own story |
 | Mock bank in skill totals | `private.course_questions` (`anl01_get_my_skills`) counts every published question of a published topic, any pool, so real `mock_reserve` questions will inflate the Skills page totals. The demo bank avoids it with an unpublished topic. Decide in mock part 4 (report): pool filter for totals only, keeping mock answers in mastery |
 | Mock blueprint copy | The template stores a copy of `mock_blueprint_sat` at first use; changing the setting later does not change an existing template — update both in the migration |
 | Staff course preview | Teachers/admins see `not_enrolled` on Courses (not auto-enrolled); staff preview belongs to the teacher area |
 | Local `supabase start` | Also exits 139 on fresh init (Realtime); pgTAP for part 3 ran in a scratch Postgres container — CI is the source of truth |
-| register-device Edge Function | register-device Edge Function (App Check) deferred; the client calls the RPC directly |
+| register-device Edge Function | Deferred (App Check); the client calls the RPC directly. Lane C |
 | Login type size | Login screens use labelLarge 14/600 vs design 13/600 |
 | Login a11y | Verify AuthTextField semantics with a screen reader on staging |
 | Video CLI on Windows | Scoop's ffmpeg shim fails on the dev machine; prepend `%LOCALAPPDATA%\Microsoft\WinGet\Links` to PATH before `tools/video-pipeline` |
@@ -81,6 +83,13 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 
 | Phase 0 row | Story / Req | PR |
 |-------------|-------------|----|
+| SEC-03/05/06 | Capture protection for students: mobile whole-app block (`FLAG_SECURE`, iOS secure layer), web deterrents + `QuestionView` watermark, `capture_events` log | #111 |
+| P3 | Landing Privacy/Terms with the real contact address | #110 |
+| P4 | Sentry release + source maps, `GET /health`, Turnstile copy in English | #108 |
+| P3.1–P3.3 | Turnstile captcha, enforced CSP, password policy | #107 |
+| P2 | Backup alerts (Healthchecks + Telegram); restore drill script + weekly Free-limit watch | #101, #102 |
+| VID-01 | Teachers upload videos from the dashboard (ffmpeg.wasm → encrypted HLS → R2); YouTube removed | #96 |
+| MCK | SAT mock: assembly, teacher screen, engine + hardening, student screens, unlock after all topics (MCK-01/03/09) | #87–#89, #91–#93 |
 | P3.4 | Revoke blanket `authenticated`/`anon` write grants on `public` (read-only; writes via RPC/EF), pgTAP `55`; VID-01 manual staging check done (upload + playback, owner 2026-11-25) | #103 |
 | P3.7 | Teacher hard-deletes a student (`admin_delete_student`, Settings card, pgTAP `56`) and draft Privacy + Terms pages linked from sign-up; contact email is a placeholder until the owner creates the dedicated address (go-live checklist, `docs/setup/prod.md` §9) | #104, #105 |
 | P3a | Security + cache `_headers` (app, landing), CSP report-only, NFR-07 client test | #99 |
