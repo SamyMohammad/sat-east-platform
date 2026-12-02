@@ -33,6 +33,9 @@ abstract final class AppStroke {
   static const double focusGap = 2;
   static const double dash = 4;
   static const double dashGap = 3;
+
+  /// Solid stroke of the rising curve.
+  static const double curve = 3;
 }
 
 abstract final class AppOpacity {
@@ -102,6 +105,21 @@ abstract final class AppSize {
   static const double examTimerButtonHeight = 32;
   static const double examQuestionBadge = 32;
   static const double warningBannerMinHeight = 56;
+
+  /// Navy band: graph-paper cell, glow diameter, and the glow centre's
+  /// distance from the right edge.
+  static const double bandGrid = 48;
+  static const double bandGlow = 560;
+  static const double bandGlowInset = 100;
+
+  /// Path rail: topic disc, its soft outer ring, and the rail thickness.
+  static const double pathDisc = 40;
+  static const double pathDiscHalo = 6;
+  static const double railWidth = 2;
+
+  /// Unlock celebration artboard (matches the Lottie composition).
+  static const double unlockWidth = 184;
+  static const double unlockHeight = 150;
 }
 
 enum AppLayout {

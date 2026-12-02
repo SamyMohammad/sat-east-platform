@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 abstract final class AppFonts {
   static const String sans = 'Lexend';
+
+  /// Display moments only (ADR-010): hero, page titles, section heads and
+  /// big numerals. Never body, labels or QuestionView.
+  static const String display = 'Domine';
 }
 
 abstract final class AppType {
@@ -37,6 +41,95 @@ abstract final class AppType {
     height: 24 / 20,
     fontWeight: FontWeight.w600,
     fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  // Domine display ramp (ADR-010). The variable font needs the weight axis
+  // set explicitly, so every style carries both fontWeight and the variation.
+  static const List<FontVariation> _domineBold = [FontVariation('wght', 700)];
+
+  /// Home hero heading, 44px. Phones scale it down to a 28px floor.
+  static const TextStyle displayHero = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 44,
+    height: 1.1,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    letterSpacing: -0.88,
+  );
+
+  /// Page title (course map, skills, quiz result), 32px on phones.
+  static const TextStyle pageTitle = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 32,
+    height: 1.15,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    letterSpacing: -0.64,
+  );
+
+  /// Page title at 1024px and wider, 40px.
+  static const TextStyle pageTitleDesktop = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 40,
+    height: 1.15,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    letterSpacing: -0.8,
+  );
+
+  /// Section head on the course map and skills, 22px.
+  static const TextStyle section = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 22,
+    height: 1.25,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    letterSpacing: -0.22,
+  );
+
+  static const List<FontFeature> _numeralFeatures = [
+    FontFeature.tabularFigures(),
+    FontFeature.liningFigures(),
+  ];
+
+  /// Big numeral, 56px (quiz score).
+  static const TextStyle numeralLarge = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 56,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    fontFeatures: _numeralFeatures,
+  );
+
+  /// Medium numeral, 36px (weekly accuracy).
+  static const TextStyle numeralMedium = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 36,
+    height: 1.1,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    fontFeatures: _numeralFeatures,
+  );
+
+  /// Small numeral, 26px.
+  static const TextStyle numeralSmall = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 26,
+    height: 1.1,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    fontFeatures: _numeralFeatures,
+  );
+
+  /// Topic number inside a 40px path-rail disc, 14px.
+  static const TextStyle discLabel = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 14,
+    height: 1,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    fontFeatures: _numeralFeatures,
   );
 
   static TextTheme textTheme() => const TextTheme(
