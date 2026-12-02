@@ -14,6 +14,7 @@ class SkillsSummary extends Equatable {
     this.recentCorrect = 0,
     this.recentWindowDays = 0,
     this.passMark,
+    this.strongAt,
   });
 
   final int solved;
@@ -32,6 +33,10 @@ class SkillsSummary extends Equatable {
   /// The quiz pass mark (percent), when the server sends it.
   final int? passMark;
 
+  /// Mastery (0-100) from which a skill counts as strong, when the server
+  /// says so; the client draws its target line and radar ring from it.
+  final int? strongAt;
+
   @override
   List<Object?> get props => [
     solved,
@@ -42,6 +47,7 @@ class SkillsSummary extends Equatable {
     recentCorrect,
     recentWindowDays,
     passMark,
+    strongAt,
   ];
 }
 
@@ -55,6 +61,9 @@ class SkillMastery extends Equatable {
     required this.attempts,
     required this.band,
     this.correct = 0,
+    this.accuracy,
+    this.avgTime,
+    this.history = const [],
   });
 
   final String code;
@@ -67,6 +76,15 @@ class SkillMastery extends Equatable {
   /// Correct answers behind [attempts]; misses are `attempts - correct`.
   final int correct;
 
+  /// Share of correct answers (0-100); null when there are no attempts.
+  final double? accuracy;
+
+  /// Average time per answer; null when unknown.
+  final Duration? avgTime;
+
+  /// Weekly mastery of this skill, oldest first; empty when under two weeks.
+  final List<TrendPoint> history;
+
   @override
   List<Object?> get props => [
     code,
@@ -76,7 +94,62 @@ class SkillMastery extends Equatable {
     attempts,
     band,
     correct,
+    accuracy,
+    avgTime,
+    history,
   ];
+}
+
+/// Mean mastery of one domain; [mean] is null while no skill is practised.
+class DomainMastery extends Equatable {
+  const DomainMastery({
+    required this.domain,
+    required this.mean,
+    required this.band,
+    required this.practised,
+    required this.total,
+  });
+
+  final String domain;
+  final double? mean;
+  final MasteryBand band;
+  final int practised;
+  final int total;
+
+  @override
+  List<Object?> get props => [domain, mean, band, practised, total];
+}
+
+/// Picks the strongest and the weakest domain for the radar chips.
+extension DomainRanking on List<DomainMastery> {
+  /// Highest mean among practised domains; null when none is practised.
+  DomainMastery? get strongest => _pick(1);
+
+  /// Lowest mean among practised domains; null unless two or more are
+  /// practised and the lowest differs from the strongest.
+  DomainMastery? get weakest {
+    final high = strongest;
+    final low = _pick(-1);
+    return low == null || low == high ? null : low;
+  }
+
+  /// First domain with no practised skill, to nudge the student to start it.
+  DomainMastery? get nextToStart {
+    for (final d in this) {
+      if (d.mean == null) return d;
+    }
+    return null;
+  }
+
+  DomainMastery? _pick(int direction) {
+    DomainMastery? best;
+    for (final d in this) {
+      final mean = d.mean;
+      if (mean == null) continue;
+      if (best == null || (mean - best.mean!) * direction > 0) best = d;
+    }
+    return best;
+  }
 }
 
 /// A weak skill and the topic where the student should practise it.
@@ -110,6 +183,19 @@ class TrendPoint extends Equatable {
   List<Object?> get props => [weekStart, mastery];
 }
 
+/// Week-over-week change.
+extension TrendDelta on List<TrendPoint> {
+  /// Rounded change between the last two points; null with fewer than two.
+  int? get weeklyDelta => length < 2
+      ? null
+      : (this[length - 1].mastery.round() - this[length - 2].mastery.round());
+
+  /// Rounded change from the first to the last point (the span a sparkline
+  /// shows); null with fewer than two points.
+  int? get spanDelta =>
+      length < 2 ? null : (last.mastery.round() - first.mastery.round());
+}
+
 /// Per-topic progress and level.
 class TopicLevel extends Equatable {
   const TopicLevel({
@@ -140,6 +226,7 @@ class SkillsOverview extends Equatable {
     required this.weak,
     required this.trend,
     required this.topics,
+    this.domains = const [],
   });
 
   final SkillsSummary summary;
@@ -148,6 +235,9 @@ class SkillsOverview extends Equatable {
   final List<TrendPoint> trend;
   final List<TopicLevel> topics;
 
+  /// Mean mastery per domain, for the radar; empty when nothing is tagged.
+  final List<DomainMastery> domains;
+
   @override
-  List<Object?> get props => [summary, skills, weak, trend, topics];
+  List<Object?> get props => [summary, skills, weak, trend, topics, domains];
 }

@@ -14,7 +14,6 @@ The first closed-beta slice (activation codes, no Paymob) is done and staging-ch
 | B | Ask AI (free: Cloudflare Workers AI, Groq fallback) → review-set screen (S-23) → regrade after a key fix (student's favour only) | brainstorm next (router, 2026-12-02) |
 | C | PostHog NFR-18 events → staff course preview → `register-device` Edge Function (intro video off YouTube done by VID-01, #96) | spec next |
 | D | ~~SEC-03+ capture protection~~ done (#111) | — |
-| — | ANL-01 Skills page charts (domain radar, sparklines, trend target) | PR #94 open, not merged |
 | — | Desmos calculator on every question | on hold until Desmos answers on commercial use (owner writes to them) |
 
 Setup and content, in parallel:
@@ -83,6 +82,7 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 
 | Phase 0 row | Story / Req | PR |
 |-------------|-------------|----|
+| ANL-01b | Skills page charts (ANL-01b): domain radar hero, per-skill sparklines + accuracy/speed, trend target line; additive `get_my_skills` fields | #94 |
 | SEC-03/05/06 | Capture protection for students: mobile whole-app block (`FLAG_SECURE`, iOS secure layer), web deterrents + `QuestionView` watermark, `capture_events` log | #111 |
 | P3 | Landing Privacy/Terms with the real contact address | #110 |
 | P4 | Sentry release + source maps, `GET /health`, Turnstile copy in English | #108 |

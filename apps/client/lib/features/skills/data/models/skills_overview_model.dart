@@ -19,6 +19,7 @@ SkillsOverview skillsOverviewFromJson(
       recentCorrect: _optInt(summary, 'recent_correct') ?? 0,
       recentWindowDays: _optInt(summary, 'recent_window_days') ?? 0,
       passMark: _optInt(summary, 'pass_mark'),
+      strongAt: _optInt(summary, 'strong_at'),
     ),
     skills: [
       for (final s in attemptJsonList(json, 'skills'))
@@ -36,6 +37,10 @@ SkillsOverview skillsOverviewFromJson(
       for (final t in attemptJsonList(json, 'topics'))
         _topic(attemptJsonMap(t, 'topics[]')),
     ],
+    domains: [
+      for (final d in _optList(json, 'domains'))
+        _domain(attemptJsonMap(d, 'domains[]')),
+    ],
   );
 }
 
@@ -47,6 +52,20 @@ SkillMastery _skill(Map<String, Object?> json) => SkillMastery(
   attempts: attemptJsonInt(json, 'attempts'),
   band: _band(json['band']),
   correct: _optInt(json, 'correct') ?? 0,
+  accuracy: _optNum(json, 'accuracy'),
+  avgTime: _optDuration(json, 'avg_time_ms'),
+  history: [
+    for (final t in _optList(json, 'history'))
+      _trend(attemptJsonMap(t, 'history[]')),
+  ],
+);
+
+DomainMastery _domain(Map<String, Object?> json) => DomainMastery(
+  domain: attemptJsonString(json, 'domain'),
+  mean: _optNum(json, 'mean'),
+  band: _band(json['band']),
+  practised: attemptJsonInt(json, 'practised'),
+  total: attemptJsonInt(json, 'total'),
 );
 
 WeakSkill _weak(Map<String, Object?> json) => WeakSkill(
@@ -97,6 +116,15 @@ int? _optInt(Map<String, Object?> json, String field) {
 
 double? _optNum(Map<String, Object?> json, String field) =>
     json[field] == null ? null : _num(json, field);
+
+/// A list that older servers do not send yet: missing or null means empty.
+List<Object?> _optList(Map<String, Object?> json, String field) =>
+    json[field] == null ? const [] : attemptJsonList(json, field);
+
+Duration? _optDuration(Map<String, Object?> json, String field) {
+  final ms = _optNum(json, field);
+  return ms == null ? null : Duration(milliseconds: ms.round());
+}
 
 DateTime _date(String value) {
   if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {

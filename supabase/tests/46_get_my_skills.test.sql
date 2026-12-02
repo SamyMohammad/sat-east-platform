@@ -161,7 +161,7 @@ select tests.clear_authentication();
 reset role;
 
 select is((select array_agg(key order by key) from ctx, jsonb_object_keys(v) key where k = 'a'),
-  array['skills', 'summary', 'topics', 'trend', 'weak'], 'ANL-01: shape_keys_exact (top-level keys)');
+  array['domains', 'skills', 'summary', 'topics', 'trend', 'weak'], 'ANL-01: shape_keys_exact (top-level keys)');
 select is((select v::text ~* '"(question|stem|answer|key|explanation)[a-z_]*"\s*:' from ctx where k = 'a'), false,
   'ANL-01: shape_keys_exact (no question, stem, answer, key or explanation fields anywhere)');
 
@@ -188,7 +188,12 @@ select tests.authenticate_as('get_trend');
 select is(public.get_my_skills(pg_temp.id(1)) -> 'trend', '[]'::jsonb,
   'ANL-01: a single week of data gives an empty trend');
 
-select is((select v from ctx where k = 'a'),
+-- ANL-01b fields (domains, summary.strong_at, per-skill accuracy/avg_time_ms/history) are covered
+-- by 58_skills_charts; strip them so this test keeps pinning the ANL-01 contract.
+select is((select jsonb_set(v - 'domains', '{summary}', (v -> 'summary') - 'strong_at')
+    || jsonb_build_object('skills', (select coalesce(jsonb_agg(s - 'accuracy' - 'avg_time_ms' - 'history' order by ord), '[]'::jsonb)
+                                     from jsonb_array_elements(v -> 'skills') with ordinality x(s, ord)))
+  from ctx where k = 'a'),
   jsonb_build_object(
     'summary', jsonb_build_object('solved',2,'total',7,'graded_answers',5,'trend_min_answers',10,
       'recent_answers',4,'recent_correct',2,'recent_window_days',7,'pass_mark',75),
@@ -209,7 +214,7 @@ select is((select (v #>> '{summary,trend_min_answers}')::int from ctx where k = 
   'ANL-01: trend_min_answers_from_payload equals mastery_trend_min_answers setting');
 
 select is((select v -> 'summary' from ctx where k = 'a'),
-  '{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10,"recent_answers":4,"recent_correct":2,"recent_window_days":7,"pass_mark":75}'::jsonb,
+  '{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10,"recent_answers":4,"recent_correct":2,"recent_window_days":7,"pass_mark":75,"strong_at":75}'::jsonb,
   'ANL-01: solved_counts_distinct_correct (distinct correct questions of this course, drafts and course B excluded)');
 
 select is((select array_agg(s ->> 'code' order by s ->> 'code') from ctx, jsonb_array_elements(v -> 'skills') s where k = 'a'),
@@ -260,7 +265,7 @@ select tests.authenticate_as('get_a');
 insert into ctx values ('untagged', public.get_my_skills(pg_temp.id(1)));
 select tests.clear_authentication();
 reset role;
-select is((select jsonb_build_object('summary', v -> 'summary', 'skills', v -> 'skills', 'weak', v -> 'weak', 'trend', v -> 'trend',
+select is((select jsonb_build_object('summary', (v -> 'summary') - 'strong_at', 'skills', v -> 'skills', 'weak', v -> 'weak', 'trend', v -> 'trend',
     'levels', (select jsonb_agg(t ->> 'level') from jsonb_array_elements(v -> 'topics') t))
   from ctx where k = 'untagged'),
   '{"summary":{"solved":2,"total":7,"graded_answers":5,"trend_min_answers":10,"recent_answers":4,"recent_correct":2,"recent_window_days":7,"pass_mark":80},"skills":[],"weak":[],"trend":[],"levels":["thin","thin"]}'::jsonb,
