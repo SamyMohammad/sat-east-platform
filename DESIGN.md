@@ -36,6 +36,14 @@ colors:
   exam-bar-rule: "#24415E"
   exam-bar-primary: "#B8E0F6"
   exam-bar-warning: "#F5A04D"
+  band: "#102A43"
+  band-ink: "#FFFFFF"
+  band-ink-2: "#C3D6E6"
+  band-accent: "#B8E0F6"
+  band-grid: "#B8E0F612"
+  band-glow: "#4A90C861"
+  tint-grid: "#102A4309"
+  rail: "#4A90C8"
   hue-blue: "#2F6FAD"
   hue-teal: "#0E9F8E"
   hue-violet: "#7C5CE0"
@@ -69,6 +77,12 @@ colors:
   danger-hover-dark: "#FF9189"
   scrim-dark: "#00000099"
   shadow-dark: "#00000033"
+  band-ink-dark: "#EAF3F9"
+  band-ink-2-dark: "#A9BFD1"
+  band-grid-dark: "#B8E0F60F"
+  band-glow-dark: "#5C9BD14D"
+  tint-grid-dark: "#B8E0F609"
+  rail-dark: "#5C9BD1"
   landing-on-navy-secondary: "#C3D6E6"
 typography:
   display-score:
@@ -160,6 +174,30 @@ typography:
     fontWeight: 600
     lineHeight: 1.2
     fontFeature: "\"tnum\""
+  app-display-hero:
+    fontFamily: "Domine"
+    fontSize: "44px"
+    fontWeight: 700
+    lineHeight: 1.1
+    letterSpacing: "-0.02em"
+  app-page-title:
+    fontFamily: "Domine"
+    fontSize: "32px (40px at 1024px and wider)"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
+  app-section:
+    fontFamily: "Domine"
+    fontSize: "22px"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
+  app-numeral:
+    fontFamily: "Domine"
+    fontSize: "56px / 36px / 26px"
+    fontWeight: 700
+    lineHeight: 1
+    fontFeature: "\"tnum\", \"lnum\""
   landing-display:
     fontFamily: "Domine, Georgia, serif"
     fontSize: "clamp(2.75rem, 1.6rem + 4.6vw, 5.5rem)"
@@ -302,6 +340,14 @@ components:
     backgroundColor: "{colors.warm}"
     textColor: "{colors.ink}"
     rounded: "{rounded.card}"
+  band-surface:
+    backgroundColor: "{colors.band}"
+    textColor: "{colors.band-ink}"
+  path-rail-disc-passed:
+    backgroundColor: "{colors.band}"
+    textColor: "{colors.band-accent}"
+    rounded: "{rounded.pill}"
+    size: "40px"
   landing-band:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.on-brand}"
@@ -346,14 +392,14 @@ Khan Academy's calm and math legibility, Brilliant's polished feedback, Linear/N
 
 Density is relaxed and phone-first: 48px touch targets, 56px choice rows, a 680-720px content column on desktop. Depth comes from 1px lines and tonal surfaces, with soft shadows reserved for surfaces that act (primary button, sheets, dialogs, the feedback dock). Motion is short and purposeful, and every animation collapses to its end state under reduced motion. Light and dark themes share the same roles; every screen ships in both.
 
-The public landing page (`apps/landing/`) speaks the same palette louder: navy bands, a serif display voice and graph-paper rules. Its additions are scoped to it in **Landing page** below and do not enter the app.
+The public landing page (`apps/landing/`) speaks the same palette louder: navy bands, a serif display voice and graph-paper rules. Its additions are scoped to it in **Landing page** below. ADR-010 admits a narrow slice of that vocabulary into the app (the navy band, Domine display moments, the rail, the rising curve, the quiet unlock celebration); **Band surface** and the entries after it list exactly what, and everything else in this file still holds.
 
 Confirmed rejections (from the approved spec): cold grey SaaS, gamified chrome (points, mascots, confetti), exam-software imitation (Bluebook), clutter at 360px.
 
 **Key Characteristics:**
-- One brand colour (Navy in light, Baby Blue in dark) for selection and primary action; green and coral only for verdicts.
+- One brand colour (Navy in light, Baby Blue in dark) for selection and primary action; green and coral only for verdicts. Sole exception: the navy band on the Home hero and the quiz-pass moment (ADR-010).
 - Status is always icon + word, never colour alone.
-- Lexend everywhere in the app, tabular numerals for counts, timers and scores; LaTeX via `flutter_math_fork` at 1.21x the surrounding text.
+- Lexend everywhere in the app except display moments (hero, page titles, section heads, big numerals), which use Domine (ADR-010); tabular numerals for counts, timers and scores; LaTeX via `flutter_math_fork` at 1.21x the surrounding text.
 - Flat surfaces separated by 1px lines; shadows only on acting surfaces.
 - The AE `BrandMark` is the only logo, beside the name in the shell header and on the auth screens.
 - Lucide icons through one semantic `AppIcons` map.
@@ -386,7 +432,7 @@ A white, near-neutral system tinted toward the teacher's navy, with a single acc
 - **Scrim** / **Shadow**: modal barrier / the single shadow colour, both navy-based in light.
 
 ### Named Rules
-**The One Brand Colour Rule.** In the app, `brand` (Navy, or Baby Blue in dark) means "act here" or "you chose this". Don't use it for decoration, headings or status.
+**The One Brand Colour Rule.** In the app, `brand` (Navy, or Baby Blue in dark) means "act here" or "you chose this". Don't use it for decoration, headings or status. Approved exception (ADR-010): the navy **band** (`band` family) is a ground for the Home hero and the quiz-pass moment only. It is the same navy in light and dark, it carries no action meaning, and `bandAccent` (Baby Blue) is its only accent.
 
 **The Icon-And-Word Rule.** Every status (correct, incorrect, warning, offline, locked, saved) shows a Lucide icon and a word. Colour reinforces the meaning; it never carries it alone.
 
@@ -398,7 +444,7 @@ The spec draft listed different values for tertiary ink, correct, incorrect and 
 
 ## Typography
 
-**Display, body and label font (app):** Lexend (bundled, weights 300-700, `AppFonts.sans`).
+**Display, body and label font (app):** Lexend (bundled, weights 300-700, `AppFonts.sans`). **Display moments only:** Domine (bundled variable font, weights 600-700, `AppFonts.display`; ADR-010).
 **Math:** `flutter_math_fork` through `MathText`, scaled by `AppType.mathScale` (1.21) so LaTeX matches the optical size of Lexend.
 **Landing display:** Domine, landing page only (see **Landing page**).
 
@@ -411,6 +457,7 @@ The spec draft listed different values for tertiary ink, correct, incorrect and 
 - **Stem** (`AppType.stem`, 500, 22px desktop; `stemCompact` 19px phone, line height 1.5, tracking -1%): question stems only.
 - **Body** (400, 16 / 15 / 13px): `bodyMedium` 15px is the default reading size, used for choices and copy. Keep it in the 680px reading column.
 - **Label** (600, 13 / 12px): buttons, chips, nav labels, field labels (13px, always floating above the value).
+- **Display moments** (Domine 700, `AppType.displayHero` / `pageTitle` / `section` / `numeral*`): Home hero heading 44px (28px floor on phones), page titles 32px (40px at 1024px and wider), section heads on course map and skills 22px, and big numerals 56 / 36 / 26px (quiz score, weekly accuracy, topic numbers). Domine is for these display moments only. Everything else, including every label, body line, button, chip and every `QuestionView` surface, stays Lexend.
 - **Count / Timer** (600, 13px / 20px, tabular figures): "7 / 10", scores, clocks.
 
 ### Named Rules
@@ -499,6 +546,21 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 - `surface` sidebar/rail/bottom bar. The selected item is a `raised` pill with a `line` border, a brand icon and an ink label at weight 700. Unselected items use `ink-secondary`.
 - Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`).
 
+### Band surface (`BandSurface`)
+The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, offset -1px) and a soft radial glow (`bandGlow`, 560px, centred 100px in from the right edge and 20px down). Text on it uses `bandInk` / `bandInk2`, accents use `bandAccent`. Graph-paper appears only inside the band, plus a faint `tintGrid` on page heads (course map, skills). Never on cards, lists or the question area.
+
+### Rising curve (`RisingCurveProgress`)
+The landing hero's rising curve as a progress meter: solid to the fraction (`bandAccent` on the band, `rail` on a surface), dashed remainder, a dot at the fraction. It draws once from 0 to the fraction and renders the end state under reduced motion. The meaning goes in the `semanticLabel` ("9 of 40 topics passed") and in text beside it.
+
+### Path rail (`PathRailDisc`, `PathRailLine`)
+The landing's method path for the course map: 40px discs on a 2px rail. Passed = navy disc, Baby Blue 2px ring, number in Domine. Current = surface disc, `rail` 2px ring plus a soft outer ring. Locked = `surface` disc with the lock icon (still icon + word in the row beside it). The rail is `line` and fills with `rail` to the passed fraction.
+
+### Unlock celebration (`UnlockCelebration`)
+Quiet, no confetti: a hand-authored Lottie (axes, the rising curve drawing, a lock rising, its shackle opening) on the band, recoloured from the band tokens. It plays once (about 1.8s) and shows the final frame under reduced motion. Decorative, excluded from semantics; the text "<Topic> is open" carries the meaning.
+
+### Charts (`AppChartTheme`)
+`fl_chart` styling comes from tokens only: grid `line`, axes `inkTertiary`, line and area `rail`, tooltips `raised`. Chart motion goes through `AppMotion.chartMotion`.
+
 ### Icons and illustration
 - Icons: Lucide only, through semantic names in `AppIcons` (`AppIcons.correct`, `AppIcons.hint`...). Add a name there; never use `Icons.*` or Lucide directly in features. Sizes: 18 (status), 20 (default, `iconSmall`), 32 (status icon).
 - `AppIllustration`: ten named unDraw SVGs, 200px by default. The unDraw accent `#6C63FF` maps to `brand`, and in dark mode the neutrals map to `ink`/`line`/`surface` roles. Use them for empty, success, error and onboarding moments, never in the question or answer area. They are decorative and excluded from semantics.
@@ -506,6 +568,8 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 ### Motion (`AppMotion`)
 - Durations: press 120ms, state 200ms, enter 320ms, signature 500ms, stagger 40ms. Curves: `emphasized` Cubic(0.05, 0.7, 0.1, 1) for entrances, `standard` Cubic(0.2, 0, 0, 1) for state changes.
 - Every duration goes through `AppMotion.resolve(context, ...)`, which returns zero under reduced motion. Branch on `AppMotion.reduced(context)` to render end states directly.
+- Uplift durations (ADR-010): `curveDraw` 1100ms (rising curve, once), `railFill` 900ms, `celebration` 1800ms (unlock Lottie). Curve `decelerate` Cubic(0.16, 1, 0.3, 1) is the landing curve.
+- `flutter_animate` and `fl_chart` are driven only through the adapter in `AppMotion` (`reveal`, `chartMotion`), which returns the child untouched / zero duration under reduced motion. No repeating or looping effects: they hang `pumpAndSettle` and break the calm direction.
 
 ## Do's and Don'ts
 
@@ -515,6 +579,7 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 - **Do** route every animation through `AppMotion.resolve` so it collapses to its end state when animations are disabled.
 - **Do** render questions only through the shared `QuestionView`, and math only through `MathText` (`flutter_math_fork`).
 - **Do** use tabular figures for any changing number.
+- **Do** keep the navy band to the Home hero and the quiz-pass moment, and Domine to display headings and numerals.
 - **Do** keep UI copy English and sentence case, and set `TextDirection.ltr` on content text.
 - **Do** keep targets at least 48px and give choices, SPR fields and keypad keys 56px.
 - **Do** show the logo only through `BrandMark`, and spell the name "Abdelrahman Elmenshawy".
@@ -524,14 +589,16 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 - **Don't** add shadows to cards, chips, tiles or nav. Shadows belong to acting surfaces only.
 - **Don't** use `brand` for decoration or headings in the app, or `danger` to judge an answer.
 - **Don't** add Material `Icons.*`, emoji or text glyphs as icons.
-- **Don't** add gamified chrome (points, mascots, confetti) or exam-software imitation.
+- **Don't** add gamified chrome (points, mascots, confetti) or exam-software imitation. The unlock celebration is a quiet curve-and-lock animation, not a reward burst.
+- **Don't** use the band, graph-paper or Domine on other surfaces (cards, lists, dialogs, mock exams, `QuestionView`), or set body text in Domine.
+- **Don't** add repeating, looping or idle animations.
 - **Don't** add uppercase kickers or eyebrow labels. The skill line above the stem is QuestionView anatomy, not a pattern for other titles.
 - **Don't** place illustrations inside the question or answer area.
 - **Don't** redraw, recolour or add "Certified" or "IGCSE" to the AE mark, and never use the supplied logo image's lettering (it misspells the name and claims a certification).
 
 ## Landing page
 
-Scope: `apps/landing/` only (static HTML/CSS/JS, light only, `color-scheme: light`). Nothing here enters the Flutter app. The app rules above still hold on the landing page unless this section names the exception.
+Scope: `apps/landing/` only (static HTML/CSS/JS, light only, `color-scheme: light`). Nothing here enters the Flutter app except the slice ADR-010 admits (see the band, Domine display, path rail, rising curve and unlock entries above). The app rules above still hold on the landing page unless this section names the exception.
 
 **Thesis.** The teacher's own mark, the AE monogram with its rising swoosh, is the page's grammar: the rising curve and a graph-paper field run through it. Navy owns the bands, Baby Blue supplies strokes, washes and the primary button on navy, and white and Ice White are the reading ground.
 

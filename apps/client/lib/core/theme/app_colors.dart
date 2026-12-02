@@ -40,6 +40,14 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.danger,
     required this.onDanger,
     required this.dangerHover,
+    required this.band,
+    required this.bandInk,
+    required this.bandInk2,
+    required this.bandAccent,
+    required this.bandGrid,
+    required this.bandGlow,
+    required this.tintGrid,
+    required this.rail,
   });
 
   static const light = AppColors(
@@ -77,6 +85,14 @@ class AppColors extends ThemeExtension<AppColors> {
     danger: AppLightPalette.danger,
     onDanger: AppLightPalette.onDanger,
     dangerHover: AppLightPalette.dangerHover,
+    band: AppLightPalette.band,
+    bandInk: AppLightPalette.bandInk,
+    bandInk2: AppLightPalette.bandInk2,
+    bandAccent: AppLightPalette.bandAccent,
+    bandGrid: AppLightPalette.bandGrid,
+    bandGlow: AppLightPalette.bandGlow,
+    tintGrid: AppLightPalette.tintGrid,
+    rail: AppLightPalette.rail,
   );
 
   static const dark = AppColors(
@@ -114,6 +130,14 @@ class AppColors extends ThemeExtension<AppColors> {
     danger: AppDarkPalette.danger,
     onDanger: AppDarkPalette.onDanger,
     dangerHover: AppDarkPalette.dangerHover,
+    band: AppDarkPalette.band,
+    bandInk: AppDarkPalette.bandInk,
+    bandInk2: AppDarkPalette.bandInk2,
+    bandAccent: AppDarkPalette.bandAccent,
+    bandGrid: AppDarkPalette.bandGrid,
+    bandGlow: AppDarkPalette.bandGlow,
+    tintGrid: AppDarkPalette.tintGrid,
+    rail: AppDarkPalette.rail,
   );
 
   final Color background;
@@ -150,6 +174,14 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color danger;
   final Color onDanger;
   final Color dangerHover;
+  final Color band;
+  final Color bandInk;
+  final Color bandInk2;
+  final Color bandAccent;
+  final Color bandGrid;
+  final Color bandGlow;
+  final Color tintGrid;
+  final Color rail;
 
   @override
   AppColors copyWith({
@@ -187,6 +219,14 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? danger,
     Color? onDanger,
     Color? dangerHover,
+    Color? band,
+    Color? bandInk,
+    Color? bandInk2,
+    Color? bandAccent,
+    Color? bandGrid,
+    Color? bandGlow,
+    Color? tintGrid,
+    Color? rail,
   }) => AppColors(
     background: background ?? this.background,
     surface: surface ?? this.surface,
@@ -222,6 +262,14 @@ class AppColors extends ThemeExtension<AppColors> {
     danger: danger ?? this.danger,
     onDanger: onDanger ?? this.onDanger,
     dangerHover: dangerHover ?? this.dangerHover,
+    band: band ?? this.band,
+    bandInk: bandInk ?? this.bandInk,
+    bandInk2: bandInk2 ?? this.bandInk2,
+    bandAccent: bandAccent ?? this.bandAccent,
+    bandGrid: bandGrid ?? this.bandGrid,
+    bandGlow: bandGlow ?? this.bandGlow,
+    tintGrid: tintGrid ?? this.tintGrid,
+    rail: rail ?? this.rail,
   );
 
   @override
@@ -266,6 +314,14 @@ class AppColors extends ThemeExtension<AppColors> {
       danger: Color.lerp(danger, other.danger, t)!,
       onDanger: Color.lerp(onDanger, other.onDanger, t)!,
       dangerHover: Color.lerp(dangerHover, other.dangerHover, t)!,
+      band: Color.lerp(band, other.band, t)!,
+      bandInk: Color.lerp(bandInk, other.bandInk, t)!,
+      bandInk2: Color.lerp(bandInk2, other.bandInk2, t)!,
+      bandAccent: Color.lerp(bandAccent, other.bandAccent, t)!,
+      bandGrid: Color.lerp(bandGrid, other.bandGrid, t)!,
+      bandGlow: Color.lerp(bandGlow, other.bandGlow, t)!,
+      tintGrid: Color.lerp(tintGrid, other.tintGrid, t)!,
+      rail: Color.lerp(rail, other.rail, t)!,
     );
   }
 }

@@ -30,8 +30,10 @@ environment:
 dependencies:
   cupertino_icons: ^1.0.8
   equatable: ^3.0.0
+  fl_chart: ^1.3.2
   flutter:
     sdk: flutter
+  flutter_animate: ^4.5.2
   flutter_bloc: ^9.1.1
   flutter_math_fork: 0.7.4
   flutter_svg: ^2.3.0
@@ -40,6 +42,7 @@ dependencies:
   hive_ce: ^2.20.1
   hive_ce_flutter: ^2.4.0
   http: ^1.6.0
+  lottie: ^3.7.0
   lucide_icons_flutter: ^4.0.1
   pdfrx: 2.4.8
   posthog_flutter: ^5.53.0
@@ -70,6 +73,7 @@ flutter:
   assets:
     - assets/illustrations/
     - assets/brand/
+    - assets/animations/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -95,4 +99,14 @@ flutter:
         - asset: assets/fonts/Lexend-SemiBold.ttf
           weight: 600
         - asset: assets/fonts/Lexend-Bold.ttf
+          weight: 700
+
+  # Bundled Domine (variable font, weight axis 400-700), SIL OFL 1.1 with a
+  # Reserved Font Name, so it ships unmodified: assets/fonts/OFL-Domine.txt.
+  # Weights 600 and 700 are declared against the one variable file.
+    - family: Domine
+      fonts:
+        - asset: assets/fonts/Domine-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Domine-Variable.ttf
           weight: 700
