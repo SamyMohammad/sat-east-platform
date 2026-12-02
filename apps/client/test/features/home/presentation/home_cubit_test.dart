@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
+import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/domain/usecases/get_home_summary.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
@@ -16,6 +18,23 @@ void main() {
   late _GetSummary getSummary;
   const summary = HomeNotEnrolled('Student');
   const error = AppError(ErrorCodes.network);
+  const degraded = HomeReady(
+    firstName: 'Student',
+    courseTitle: 'SAT Math',
+    unitTitle: 'Algebra',
+    topic: ContinueTopic(
+      topicId: 't',
+      slug: 's',
+      title: 'Linear',
+      unitTitle: 'Algebra',
+    ),
+    topicSortLabel: '1.1',
+    step: PracticeStep(1, 5),
+    firstRun: false,
+    passed: 0,
+    total: 1,
+    expiry: null,
+  );
   setUp(() {
     getSummary = _GetSummary();
     when(getSummary.call).thenAnswer((_) async => const Success(summary));
@@ -25,6 +44,14 @@ void main() {
     build: () => HomeCubit(getSummary),
     act: (cubit) => cubit.load(),
     expect: () => [const HomeLoading(), const HomeLoaded(summary)],
+  );
+  blocTest<HomeCubit, HomeState>(
+    'LRN-01: a degraded summary (no skills) still loads',
+    setUp: () =>
+        when(getSummary.call).thenAnswer((_) async => const Success(degraded)),
+    build: () => HomeCubit(getSummary),
+    act: (cubit) => cubit.load(),
+    expect: () => [const HomeLoading(), const HomeLoaded(degraded)],
   );
   blocTest<HomeCubit, HomeState>(
     'LRN-07: load failure emits failed',

@@ -340,6 +340,7 @@ void configureDependencies({
         getIt<TopicRepository>(),
         getIt<AuthRepository>(),
         getIt<HomeSettingsRepository>(),
+        getIt<SkillsRepository>(),
         DateTime.now,
       ),
     )
