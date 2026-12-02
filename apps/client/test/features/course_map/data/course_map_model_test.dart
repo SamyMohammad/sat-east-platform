@@ -46,6 +46,29 @@ Map<String, Object?> _json({Object? cont, List<Object?>? units}) => {
 };
 
 void main() {
+  test('LRN-01: parses best_score_pct', () {
+    final json = _json(
+      units: [
+        {
+          'title': 'U',
+          'topics': [
+            _topic('t1', status: 'completed')..['best_score_pct'] = 90,
+            _topic('t2')..['best_score_pct'] = 66.67,
+            _topic('t3')..['best_score_pct'] = null,
+          ],
+        },
+      ],
+    );
+
+    final topics = courseMapFromJson(json).units.single.topics;
+
+    expect(topics.map((t) => t.bestScorePct), [90, 67, null]);
+  });
+  test('LRN-01: missing best_score_pct key is null for older servers', () {
+    final topics = courseMapFromJson(_json()).units.first.topics;
+
+    expect(topics.map((t) => t.bestScorePct), everyElement(isNull));
+  });
   test('CRS-06: parses access preview', () {
     expect(
       courseMapFromJson(_json()..['access'] = 'preview').access,

@@ -10,6 +10,10 @@ class SkillsSummary extends Equatable {
     required this.total,
     required this.gradedAnswers,
     this.trendMinAnswers,
+    this.recentAnswers = 0,
+    this.recentCorrect = 0,
+    this.recentWindowDays = 0,
+    this.passMark,
   });
 
   final int solved;
@@ -19,8 +23,26 @@ class SkillsSummary extends Equatable {
   /// Graded answers needed before a trend is shown, when the server says so.
   final int? trendMinAnswers;
 
+  /// Graded answers in the last [recentWindowDays] days, and how many were
+  /// correct. Zero when the server does not send them.
+  final int recentAnswers;
+  final int recentCorrect;
+  final int recentWindowDays;
+
+  /// The quiz pass mark (percent), when the server sends it.
+  final int? passMark;
+
   @override
-  List<Object?> get props => [solved, total, gradedAnswers, trendMinAnswers];
+  List<Object?> get props => [
+    solved,
+    total,
+    gradedAnswers,
+    trendMinAnswers,
+    recentAnswers,
+    recentCorrect,
+    recentWindowDays,
+    passMark,
+  ];
 }
 
 /// One skill with its mastery (0-100); [mastery] is null while [band] is thin.
@@ -32,6 +54,7 @@ class SkillMastery extends Equatable {
     required this.mastery,
     required this.attempts,
     required this.band,
+    this.correct = 0,
   });
 
   final String code;
@@ -41,8 +64,19 @@ class SkillMastery extends Equatable {
   final int attempts;
   final MasteryBand band;
 
+  /// Correct answers behind [attempts]; misses are `attempts - correct`.
+  final int correct;
+
   @override
-  List<Object?> get props => [code, name, domain, mastery, attempts, band];
+  List<Object?> get props => [
+    code,
+    name,
+    domain,
+    mastery,
+    attempts,
+    band,
+    correct,
+  ];
 }
 
 /// A weak skill and the topic where the student should practise it.

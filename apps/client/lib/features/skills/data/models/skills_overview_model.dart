@@ -2,7 +2,9 @@ import 'package:sat_east_client/core/attempts/attempt_json.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 
 /// Parses the `get_my_skills` payload; throws [FormatException] when a field
-/// is missing or mistyped. An unknown band falls back to thin.
+/// is missing or mistyped. An unknown band falls back to thin. The recent
+/// window, pass mark and per-skill `correct` fields are optional (older
+/// servers omit them).
 SkillsOverview skillsOverviewFromJson(
   Map<String, Object?> json,
 ) {
@@ -13,6 +15,10 @@ SkillsOverview skillsOverviewFromJson(
       total: attemptJsonInt(summary, 'total'),
       gradedAnswers: attemptJsonInt(summary, 'graded_answers'),
       trendMinAnswers: attemptJsonInt(summary, 'trend_min_answers', min: 1),
+      recentAnswers: _optInt(summary, 'recent_answers') ?? 0,
+      recentCorrect: _optInt(summary, 'recent_correct') ?? 0,
+      recentWindowDays: _optInt(summary, 'recent_window_days') ?? 0,
+      passMark: _optInt(summary, 'pass_mark'),
     ),
     skills: [
       for (final s in attemptJsonList(json, 'skills'))
@@ -40,6 +46,7 @@ SkillMastery _skill(Map<String, Object?> json) => SkillMastery(
   mastery: _optNum(json, 'mastery'),
   attempts: attemptJsonInt(json, 'attempts'),
   band: _band(json['band']),
+  correct: _optInt(json, 'correct') ?? 0,
 );
 
 WeakSkill _weak(Map<String, Object?> json) => WeakSkill(
@@ -80,6 +87,12 @@ double _num(Map<String, Object?> json, String field) {
   return value is num && value.isFinite
       ? value.toDouble()
       : throw FormatException(field);
+}
+
+/// A whole number that older servers may omit; anything else is null.
+int? _optInt(Map<String, Object?> json, String field) {
+  final value = json[field];
+  return value is num && value.isFinite ? value.round() : null;
 }
 
 double? _optNum(Map<String, Object?> json, String field) =>
