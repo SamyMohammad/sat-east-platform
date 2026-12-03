@@ -65,10 +65,15 @@ class _QuizResultScoreState extends State<QuizResultScore>
   Widget build(BuildContext context) {
     final report = widget.report;
     final colors = context.appColors;
+    final textTheme = Theme.of(context).textTheme;
     final label = report.passed ? QuizCopy.passed : QuizCopy.notPassed;
     final foreground = report.passed ? colors.correct : colors.inkSecondary;
-    return Column(
-      spacing: AppSpace.s4,
+    // Big numeral beside status and detail; the pair wraps under the numeral
+    // when the line is too narrow (360px at large text).
+    return Wrap(
+      spacing: AppSpace.s5,
+      runSpacing: AppSpace.s2,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         AnimatedBuilder(
           animation: _score,
@@ -89,54 +94,61 @@ class _QuizResultScoreState extends State<QuizResultScore>
                 child: Text(
                   '$number%',
                   key: const ValueKey('quiz-score'),
-                  style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                    fontFeatures: AppType.count.fontFeatures,
-                  ),
+                  style: AppType.numeralLarge.copyWith(color: colors.ink),
                 ),
               ),
             );
           },
         ),
-        Text(
-          QuizCopy.resultDetail(
-            report.scoreRaw,
-            report.scoreTotal,
-            report.passMark,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        FadeTransition(
-          opacity: _badge,
-          child: ScaleTransition(
-            scale: _scale,
-            child: Semantics(
-              key: const ValueKey('quiz-result-badge'),
-              liveRegion: true,
-              label: label,
-              child: ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      report.passed ? AppIcons.correct : AppIcons.incorrect,
-                      size: AppSize.iconSmall,
-                      color: foreground,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpace.s1,
+          children: [
+            FadeTransition(
+              opacity: _badge,
+              child: ScaleTransition(
+                scale: _scale,
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  key: const ValueKey('quiz-result-badge'),
+                  liveRegion: true,
+                  label: label,
+                  child: ExcludeSemantics(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: AppSpace.s2,
+                      children: [
+                        Icon(
+                          report.passed ? AppIcons.correct : AppIcons.incorrect,
+                          size: AppSize.iconStatus,
+                          color: foreground,
+                        ),
+                        Flexible(
+                          child: Text(
+                            label,
+                            style: textTheme.labelLarge?.copyWith(
+                              color: foreground,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpace.s2),
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.titleMedium?.copyWith(color: foreground),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            Text(
+              QuizCopy.resultDetail(
+                report.scoreRaw,
+                report.scoreTotal,
+                report.passMark,
+              ),
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.inkSecondary,
+              ),
+            ),
+          ],
         ),
       ],
     );

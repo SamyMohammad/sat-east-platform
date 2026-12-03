@@ -13,7 +13,6 @@ unDraw licence: free for commercial use, no attribution; do not redistribute as 
 | reset_password.svg | Forgot password | https://undraw.co/search/forgot-password |
 | device_limit.svg | Device sync | https://undraw.co/search/device-sync |
 | practice_done.svg | All checked | https://undraw.co/search/all-checked |
-| quiz_passed.svg | Accomplishments | https://undraw.co/search/accomplishments |
 | quiz_retry.svg | Focused | https://undraw.co/search/focused |
 | offline.svg | No signal | https://undraw.co/search/no-signal |
 | builder_empty.svg | Add content | https://undraw.co/search/add-content |

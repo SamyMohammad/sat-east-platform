@@ -9,6 +9,7 @@ import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/widgets/quiz_notices.dart';
 import 'package:sat_east_client/features/quiz/presentation/widgets/quiz_question.dart';
 import 'package:sat_east_client/features/quiz/presentation/widgets/quiz_status_content.dart';
@@ -57,16 +58,19 @@ class _QuizViewState extends State<QuizView> {
       case QuizRunning():
         _lastRunning = state;
       case QuizSubmitted(:final report):
+        final running = _lastRunning;
         void result() {
           if (context.mounted) {
             context.replace(
               AppRoutes.quizResult(widget.topicId),
-              extra: report,
+              extra: QuizResultArgs(
+                report: report,
+                topicTitle: running?.session.title,
+              ),
             );
           }
         }
 
-        final running = _lastRunning;
         if (running != null && running.remaining <= Duration.zero) {
           unawaited(
             showQuizTimeUpDialog(

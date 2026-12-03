@@ -15,7 +15,6 @@ const _names = {
   'reset_password',
   'device_limit',
   'practice_done',
-  'quiz_passed',
   'quiz_retry',
   'offline',
   'builder_empty',

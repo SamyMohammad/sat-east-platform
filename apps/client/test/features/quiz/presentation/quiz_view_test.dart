@@ -14,6 +14,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_screen.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
@@ -234,7 +235,10 @@ void main() {
       '/courses/topics/t1/quiz/result',
     );
     expect(find.text('Result destination'), findsOneWidget);
-    expect(router.routerDelegate.currentConfiguration.extra, same(_passed));
+    final extra =
+        router.routerDelegate.currentConfiguration.extra! as QuizResultArgs;
+    expect(extra.report, same(_passed));
+    expect(extra.topicTitle, 'Linear equations');
   });
 
   testWidgets('PRC-03: result replaces quiz and back returns to topic', (
