@@ -10,18 +10,22 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
+import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_cubit.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_state.dart';
 import 'package:sat_east_client/features/skills/presentation/skills_copy.dart';
+import 'package:sat_east_client/features/skills/presentation/skills_layout.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/costly_skill_block.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/domain_radar_card.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/mastery_trend_chart.dart';
-import 'package:sat_east_client/features/skills/presentation/widgets/skill_bar_row.dart';
-import 'package:sat_east_client/features/skills/presentation/widgets/skills_summary_card.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/missed_answers_section.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/skill_row.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/skills_head.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/skills_section.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/topic_level_row.dart';
-import 'package:sat_east_client/features/skills/presentation/widgets/weak_skills_section.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
@@ -52,19 +56,13 @@ class SkillsView extends StatelessWidget {
     onRefresh: () => unawaited(context.read<SkillsCubit>().retry()),
     child: BlocBuilder<SkillsCubit, SkillsState>(
       builder: (context, state) => switch (state) {
-        SkillsLoading() => const _Column(
-          children: [
-            _Header(),
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(AppSpace.s4),
-                child: AppSkeleton(label: 'Loading skills summary'),
-              ),
-            ),
-            AppSkeleton(label: 'Loading weak skills'),
-            AppSkeleton(label: 'Loading weekly trend'),
-            AppSkeleton(label: 'Loading skills by domain'),
-            AppSkeleton(label: 'Loading topic levels'),
+        SkillsLoading() => const _Page(
+          main: [
+            AppSkeleton(label: 'Loading the skill that costs the most'),
+            AppSkeleton(label: 'Loading missed answers'),
+            AppSkeleton(label: 'Loading domain mastery'),
+            AppSkeleton(label: 'Loading weekly mastery'),
+            AppSkeleton(label: 'Loading all skills'),
           ],
         ),
         SkillsLoaded(:final overview) => _Loaded(overview: overview),
@@ -75,56 +73,72 @@ class SkillsView extends StatelessWidget {
   );
 }
 
-class _Column extends StatelessWidget {
-  const _Column({required this.children});
+/// One scroll view for the whole page (the radar scrolls to a domain heading,
+/// which must exist even off screen): the head, then [main] and [side] side
+/// by side from [SkillsLayout.twoColumnWidth], or stacked below it.
+class _Page extends StatelessWidget {
+  const _Page({required this.main, this.side = const [], this.summary});
+
+  final List<Widget> main;
+  final List<Widget> side;
+  final SkillsSummary? summary;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= SkillsLayout.twoColumnWidth;
+      final split = wide && side.isNotEmpty;
+      return SingleChildScrollView(
+        padding: EdgeInsets.only(
+          left: wide ? AppSpace.s8 : AppSpace.s4,
+          right: wide ? AppSpace.s8 : AppSpace.s4,
+          bottom: AppSpace.s8,
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: split ? AppSize.wideColumn : AppSize.readingColumn,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SkillsHead(wide: wide, summary: summary),
+                if (split)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpace.s12,
+                    children: [
+                      Expanded(
+                        flex: SkillsLayout.mainFlex,
+                        child: _Stack(children: main),
+                      ),
+                      Expanded(
+                        flex: SkillsLayout.sideFlex,
+                        child: _Stack(children: side),
+                      ),
+                    ],
+                  )
+                else
+                  _Stack(children: [...main, ...side]),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _Stack extends StatelessWidget {
+  const _Stack({required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
-      // Not a lazy ListView: the radar scrolls to a domain heading, which must
-      // exist even when it is off screen.
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpace.s4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final child in children) ...[
-              child,
-              const SizedBox(height: AppSpace.s6),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Text(
-      SkillsCopy.title,
-      style: Theme.of(context).textTheme.headlineSmall,
-    ),
-  );
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    header: true,
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
   );
 }
 
@@ -176,22 +190,41 @@ class _LoadedState extends State<_Loaded> {
   @override
   Widget build(BuildContext context) {
     final overview = widget.overview;
-    return _Column(
-      children: [
-        const _Header(),
-        if (overview.domains.isNotEmpty)
-          DomainRadarCard(
-            domains: overview.domains,
-            strongAt: overview.summary.strongAt,
-            onSelectDomain: _scrollTo,
-            onFocusDomain: _focus,
-          ),
-        SkillsSummaryCard(summary: overview.summary),
-        WeakSkillsSection(weak: overview.weak),
-        MasteryTrendSection(trend: overview.trend, summary: overview.summary),
-        _SkillsByDomain(skills: overview.skills, headingKey: _keyFor),
-        if (overview.topics.isNotEmpty) _Topics(topics: overview.topics),
-      ],
+    final costly = overview.skills.costliest;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // In two columns the trend opens the side column, so it takes the
+        // strong rule the costly block has in the main one.
+        final split = constraints.maxWidth >= SkillsLayout.twoColumnWidth;
+        return _Page(
+          summary: overview.summary,
+          main: [
+            if (costly != null)
+              CostlySkillBlock(
+                key: const ValueKey('skills-costly'),
+                skill: costly,
+                topicId: overview.practiseTopicFor(costly.code),
+              ),
+            MissedAnswersSection(skills: overview.skills),
+            if (overview.domains.isNotEmpty)
+              DomainRadarCard(
+                domains: overview.domains,
+                strongAt: overview.summary.strongAt,
+                onSelectDomain: _scrollTo,
+                onFocusDomain: _focus,
+              ),
+          ],
+          side: [
+            MasteryTrendSection(
+              trend: overview.trend,
+              summary: overview.summary,
+              rule: split ? SkillsSectionRule.strong : SkillsSectionRule.thin,
+            ),
+            _SkillsByDomain(skills: overview.skills, headingKey: _keyFor),
+            if (overview.topics.isNotEmpty) _Topics(topics: overview.topics),
+          ],
+        );
+      },
     );
   }
 }
@@ -205,38 +238,47 @@ class _SkillsByDomain extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final domains = <String, List<(int, SkillMastery)>>{};
-    for (final (index, skill) in skills.indexed) {
-      domains.putIfAbsent(skill.domain, () => []).add((index, skill));
+    final colors = context.appColors;
+    final domains = <String, List<SkillMastery>>{};
+    for (final skill in skills) {
+      domains.putIfAbsent(skill.domain, () => []).add(skill);
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s2,
-      children: [
-        const _SectionTitle(SkillsCopy.skillsTitle),
-        if (skills.isEmpty)
-          Text(SkillsCopy.noSkills, style: theme.textTheme.bodyMedium),
-        for (final MapEntry(:key, :value) in domains.entries) ...[
-          Padding(
-            key: headingKey(key),
-            padding: const EdgeInsets.only(top: AppSpace.s3),
-            child: Semantics(
-              header: true,
+    return SkillsSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SkillsSectionTitle(SkillsCopy.skillsTitle),
+          if (skills.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s2),
               child: Text(
-                key,
-                style: theme.textTheme.titleSmall,
-                textDirection: TextDirection.ltr,
+                SkillsCopy.noSkills,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.inkSecondary,
+                ),
               ),
             ),
-          ),
-          for (final (index, skill) in value)
-            SkillBarRow(
-              key: ValueKey(skill.code),
-              skill: skill,
-              index: index,
+          for (final MapEntry(:key, :value) in domains.entries) ...[
+            // Domain subheads stay: the radar scrolls to them.
+            Padding(
+              key: headingKey(key),
+              padding: const EdgeInsets.only(top: AppSpace.s4),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  key,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.inkSecondary,
+                  ),
+                  textDirection: TextDirection.ltr,
+                ),
+              ),
             ),
+            for (final skill in value)
+              SkillRow(key: ValueKey(skill.code), skill: skill),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -247,14 +289,16 @@ class _Topics extends StatelessWidget {
   final List<TopicLevel> topics;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: AppSpace.s1,
-    children: [
-      const _SectionTitle(SkillsCopy.topicsTitle),
-      for (final topic in topics)
-        TopicLevelRow(key: ValueKey(topic.topicId), topic: topic),
-    ],
+  Widget build(BuildContext context) => SkillsSection(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SkillsSectionTitle(SkillsCopy.topicsTitle),
+        const SizedBox(height: AppSpace.s1),
+        for (final topic in topics)
+          TopicLevelRow(key: ValueKey(topic.topicId), topic: topic),
+      ],
+    ),
   );
 }
 
@@ -262,9 +306,8 @@ class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
-  Widget build(BuildContext context) => _Column(
-    children: [
-      const _Header(),
+  Widget build(BuildContext context) => _Page(
+    main: [
       EmptyState(
         illustration: AppIllustrationName.emptyCourses,
         title: SkillsCopy.emptyTitle,
@@ -282,9 +325,8 @@ class _Failed extends StatelessWidget {
   final AppError error;
 
   @override
-  Widget build(BuildContext context) => _Column(
-    children: [
-      const _Header(),
+  Widget build(BuildContext context) => _Page(
+    main: [
       switch (error.code) {
         ErrorCodes.notEnrolled => EmptyState(
           title: SkillsCopy.notEnrolledTitle,

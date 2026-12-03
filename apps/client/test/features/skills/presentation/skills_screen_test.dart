@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:sat_east_client/features/skills/presentation/cubit/skills_cubit.
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_state.dart';
 import 'package:sat_east_client/features/skills/presentation/screens/skills_screen.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/mastery_band_chip.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/mastery_trend_chart.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/growing_bar.dart';
 
@@ -25,10 +27,11 @@ SkillsOverview _overview({
   List<SkillMastery>? skills,
   List<TrendPoint>? trend,
   SkillsSummary? summary,
+  List<WeakSkill>? weak,
 }) => SkillsOverview(
   summary: summary ?? skillsOverviewFixture.summary,
   skills: skills ?? skillsOverviewFixture.skills,
-  weak: skillsOverviewFixture.weak,
+  weak: weak ?? skillsOverviewFixture.weak,
   trend: trend ?? skillsOverviewFixture.trend,
   topics: skillsOverviewFixture.topics,
 );
@@ -99,30 +102,80 @@ Future<FakeSkillsCubit> _pump(
   return cubit;
 }
 
+Finder _in(Finder parent, Finder child) =>
+    find.descendant(of: parent, matching: child);
+
 void main() {
   group('ANL-01: SkillsView', () {
     testWidgets('ANL-01: loading shows the skeleton', (tester) async {
       await _pump(tester, const SkillsLoading());
 
       expect(find.byType(AppSkeleton), findsNWidgets(5));
+      expect(find.text('Where your points go'), findsOneWidget);
     });
 
-    testWidgets('ANL-01: summary_shows_solved_and_answers', (tester) async {
+    testWidgets('ANL-01: head_has_title_answers_and_solved', (tester) async {
       await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
 
-      expect(find.text('Skills'), findsWidgets);
+      expect(find.text('Where your points go'), findsOneWidget);
+      expect(
+        find.text(
+          'From your 31 graded answers across practice, homework and '
+          'quizzes.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('12 of 40 questions solved'), findsOneWidget);
-      expect(find.text('31 answers so far'), findsOneWidget);
     });
 
-    testWidgets('ANL-01: weak_first_with_practise_this', (tester) async {
+    testWidgets('ANL-01: head_subtitle_singular', (tester) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            summary: const SkillsSummary(
+              solved: 0,
+              total: 40,
+              gradedAnswers: 1,
+            ),
+          ),
+          'c1',
+        ),
+      );
+
+      expect(
+        find.text(
+          'From your 1 graded answer across practice, homework and quizzes.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ANL-01: costly_block_names_the_skill_with_most_misses', (
+      tester,
+    ) async {
       await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
 
-      final weakTop = tester.getTopLeft(find.text('Weakest skills')).dy;
-      final allTop = tester.getTopLeft(find.text('All skills')).dy;
-      expect(weakTop, lessThan(allTop));
+      final costly = find.byKey(const ValueKey('skills-costly'));
+      expect(_in(costly, find.text('Systems of equations')), findsOneWidget);
+      expect(
+        _in(
+          costly,
+          find.text(
+            'Costs you the most: 4 missed of 7 answers.',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
 
-      final practise = find.text('Practise this');
+    testWidgets('ANL-01: costly_block_practise_opens_the_topic', (
+      tester,
+    ) async {
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+
+      final practise = find.text('Practise this skill');
       await tester.ensureVisible(practise);
       await tester.tap(practise);
       await tester.pumpAndSettle();
@@ -130,51 +183,139 @@ void main() {
       expect(find.text('topic:t2'), findsOneWidget);
     });
 
-    testWidgets('ANL-01: no_weak_skill_shows_thin_copy', (tester) async {
-      final overview = SkillsOverview(
-        summary: skillsOverviewFixture.summary,
-        skills: skillsOverviewFixture.skills,
-        weak: const [],
-        trend: skillsOverviewFixture.trend,
-        topics: skillsOverviewFixture.topics,
+    testWidgets('ANL-01: costly_block_without_topic_hides_the_button', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(_overview(weak: const []), 'c1'),
       );
-      await _pump(tester, SkillsLoaded(overview, 'c1'));
+
+      expect(find.byKey(const ValueKey('skills-costly')), findsOneWidget);
+      expect(find.text('Practise this skill'), findsNothing);
+    });
+
+    testWidgets('ANL-01: costly_block_hidden_without_misses', (tester) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            skills: const [
+              SkillMastery(
+                code: 'A',
+                name: 'Ratios',
+                domain: 'Algebra',
+                mastery: 90,
+                attempts: 6,
+                correct: 6,
+                band: MasteryBand.strong,
+              ),
+            ],
+          ),
+          'c1',
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('skills-costly')), findsNothing);
+      expect(find.text('Practise this skill'), findsNothing);
+      expect(find.text('Missed answers by skill'), findsNothing);
+    });
+
+    testWidgets('ANL-01: costly_block_hidden_when_only_unrated_skills_miss', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            skills: const [
+              SkillMastery(
+                code: 'GEO.CIR',
+                name: 'Circles',
+                domain: 'Geometry',
+                mastery: null,
+                attempts: 3,
+                correct: 1,
+                band: MasteryBand.thin,
+              ),
+              SkillMastery(
+                code: 'ALG.LIN',
+                name: 'Linear equations',
+                domain: 'Algebra',
+                mastery: 90,
+                attempts: 6,
+                correct: 6,
+                band: MasteryBand.strong,
+              ),
+            ],
+          ),
+          'c1',
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('skills-costly')), findsNothing);
+      expect(find.text('Missed answers by skill'), findsOneWidget);
+      expect(find.byKey(const ValueKey('missed-GEO.CIR')), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: missed_rows_sorted_with_count_and_status', (
+      tester,
+    ) async {
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+
+      expect(find.text('Missed answers by skill'), findsOneWidget);
+      final rows = [
+        for (final code in ['ALG.SYS', 'ALG.LIN', 'GEO.CIR'])
+          find.byKey(ValueKey('missed-$code')),
+      ];
+      for (final row in rows) {
+        expect(row, findsOneWidget);
+        expect(_in(row, find.text('missed')), findsOneWidget);
+      }
+      expect(
+        tester.getTopLeft(rows[0]).dy,
+        lessThan(tester.getTopLeft(rows[1]).dy),
+      );
+      expect(
+        tester.getTopLeft(rows[1]).dy,
+        lessThan(tester.getTopLeft(rows[2]).dy),
+      );
+      expect(_in(rows[0], find.text('4')), findsOneWidget);
+      expect(_in(rows[0], find.text('Weak')), findsOneWidget);
+      expect(_in(rows[0], find.byIcon(AppIcons.masteryWeak)), findsOneWidget);
+      expect(_in(rows[1], find.text('1')), findsOneWidget);
+      expect(_in(rows[1], find.text('Strong')), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: missed_row_announces_count_and_band', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
 
       expect(
-        find.text('Not enough answers to name a weak skill yet.'),
+        find.bySemanticsLabel(
+          'Systems of equations, 4 missed of 7 answers, Weak',
+        ),
         findsOneWidget,
       );
-      expect(find.text('Practise this'), findsNothing);
+      semantics.dispose();
     });
 
     testWidgets('ANL-01: band_shows_icon_and_word', (tester) async {
       await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
 
-      for (final (word, icon) in [
-        ('Weak', AppIcons.masteryWeak),
-        ('Strong', AppIcons.masteryStrong),
-        ('Not enough answers yet', AppIcons.masteryThin),
+      for (final (band, word, icon) in [
+        (MasteryBand.weak, 'Weak', AppIcons.masteryWeak),
+        (MasteryBand.strong, 'Strong', AppIcons.masteryStrong),
+        (MasteryBand.thin, 'Not enough answers yet', AppIcons.masteryThin),
       ]) {
-        final chip = find.byWidgetPredicate(
-          (widget) =>
-              widget is MasteryBandChip &&
-              switch (widget.band) {
-                MasteryBand.weak => word == 'Weak',
-                MasteryBand.strong => word == 'Strong',
-                MasteryBand.thin => word == 'Not enough answers yet',
-                MasteryBand.building => false,
-              },
+        final status = find.byWidgetPredicate(
+          (widget) => widget is MasteryBandStatus && widget.band == band,
         );
-        expect(chip, findsWidgets, reason: word);
-        expect(
-          find.descendant(of: chip.first, matching: find.text(word)),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(of: chip.first, matching: find.byIcon(icon)),
-          findsOneWidget,
-          reason: word,
-        );
+        expect(status, findsWidgets, reason: word);
+        expect(_in(status.first, find.text(word)), findsOneWidget);
+        expect(_in(status.first, find.byIcon(icon)), findsOneWidget);
       }
     });
 
@@ -215,6 +356,7 @@ void main() {
             domain: 'Algebra',
             mastery: 60,
             attempts: 8,
+            correct: 8,
             band: MasteryBand.building,
           ),
         ],
@@ -230,15 +372,30 @@ void main() {
 
       expect(find.text('Algebra'), findsWidgets);
       expect(find.text('Geometry'), findsOneWidget);
-      expect(find.text('Linear equations'), findsWidgets);
-      expect(find.text('Circles'), findsOneWidget);
+      final lin = find.byKey(const ValueKey('ALG.LIN'));
+      expect(_in(lin, find.text('Linear equations')), findsOneWidget);
+      expect(_in(lin, find.text('83')), findsOneWidget);
       expect(find.text('82'), findsNothing);
-      expect(find.text('83'), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: all_skills_dash_when_mastery_is_unknown', (
+      tester,
+    ) async {
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+
+      final circles = find.byKey(const ValueKey('GEO.CIR'));
+      expect(_in(circles, find.text('Circles')), findsOneWidget);
+      expect(_in(circles, find.text('–')), findsOneWidget);
+      expect(
+        _in(circles, find.text('Not enough answers yet')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('ANL-01: topics_show_solved_and_level', (tester) async {
       await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
 
+      expect(find.text('Topics'), findsOneWidget);
       expect(find.text('5 of 10 solved'), findsOneWidget);
       expect(find.text('1 of 8 solved'), findsOneWidget);
     });
@@ -254,21 +411,93 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('12 of 40 questions solved'), findsOneWidget);
+      expect(find.byKey(const ValueKey('skills-costly')), findsNothing);
       expect(find.text('Linear equations'), findsWidgets);
     });
 
-    testWidgets('ANL-01: trend_chart_shows_labels', (tester) async {
+    testWidgets('ANL-01: trend_is_weekly_mastery_with_current_value', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
 
       expect(find.byKey(const ValueKey('mastery-trend-chart')), findsOneWidget);
-      expect(find.text('Weekly trend'), findsOneWidget);
+      expect(find.text('Weekly mastery'), findsOneWidget);
+      expect(find.textContaining('accuracy'), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('trend-current'))).data,
+        '57',
+      );
       expect(
         find.bySemanticsLabel(RegExp('Weekly mastery.*57')),
         findsOneWidget,
       );
       semantics.dispose();
     });
+
+    testWidgets('ANL-01: trend_has_pass_mark_line_with_label', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
+      final lines = chart.data.extraLinesData.horizontalLines;
+      expect(lines, hasLength(1));
+      expect(lines.single.y, 75);
+      expect(lines.single.label.show, isTrue);
+      expect(lines.single.label.labelResolver(lines.single), 'Pass mark 75%');
+      expect(
+        find.bySemanticsLabel(RegExp('Pass mark 75%')),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('ANL-01: trend_without_pass_mark_has_no_line', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            summary: const SkillsSummary(
+              solved: 12,
+              total: 40,
+              gradedAnswers: 31,
+              trendMinAnswers: 10,
+            ),
+          ),
+          'c1',
+        ),
+      );
+
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
+      expect(chart.data.extraLinesData.horizontalLines, isEmpty);
+    });
+
+    for (final passMark in [0, 101]) {
+      testWidgets('ANL-01: out_of_range_pass_mark_$passMark has_no_line', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: MasteryTrendChart(
+                points: skillsOverviewFixture.trend,
+                passMark: passMark,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final chart = tester.widget<LineChart>(find.byType(LineChart));
+        expect(chart.data.extraLinesData.horizontalLines, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('ANL-01: trend_single_point_is_thin', (tester) async {
       await _pump(
@@ -284,6 +513,8 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('mastery-trend-chart')), findsNothing);
+      expect(find.byKey(const ValueKey('trend-current')), findsNothing);
+      expect(find.text('Weekly mastery'), findsOneWidget);
       expect(find.text('Keep practising to see a trend.'), findsOneWidget);
     });
 
@@ -309,6 +540,41 @@ void main() {
         find.text('Answer 4 more questions to see a trend.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('ANL-01: wide_layout_puts_trend_beside_the_costly_block', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(skillsOverviewFixture, 'c1'),
+        width: 1280,
+      );
+
+      final costly = tester.getRect(
+        find.byKey(const ValueKey('skills-costly')),
+      );
+      final trend = tester.getRect(find.text('Weekly mastery'));
+      final all = tester.getRect(find.text('All skills'));
+      expect(trend.left, greaterThan(costly.right));
+      expect(trend.top, lessThan(costly.bottom));
+      expect(all.left, trend.left);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ANL-01: phone_layout_is_one_column_in_order', (tester) async {
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+
+      double top(Finder f) => tester.getTopLeft(f).dy;
+      final costly = top(find.byKey(const ValueKey('skills-costly')));
+      final missed = top(find.text('Missed answers by skill'));
+      final trend = top(find.text('Weekly mastery'));
+      final all = top(find.text('All skills'));
+      final topics = top(find.text('Topics'));
+      expect(costly, lessThan(missed));
+      expect(missed, lessThan(trend));
+      expect(trend, lessThan(all));
+      expect(all, lessThan(topics));
     });
 
     testWidgets('ANL-01: empty_state_copy', (tester) async {
@@ -367,11 +633,8 @@ void main() {
     });
 
     testWidgets('ANL-01: reduced_motion_bars_static', (tester) async {
-      await _pump(
-        tester,
-        SkillsLoaded(skillsOverviewFixture, 'c1'),
-        reduced: true,
-      );
+      // No domains, so only the missed-answer bars grow.
+      await _pump(tester, SkillsLoaded(_overview(), 'c1'), reduced: true);
 
       final fills = tester
           .widgetList<FractionallySizedBox>(
@@ -379,8 +642,7 @@ void main() {
           )
           .map((fill) => fill.widthFactor)
           .toList();
-      expect(fills, contains(.825));
-      expect(fills, contains(.41));
+      expect(fills, [1, .25, .25]);
     });
 
     testWidgets('ANL-01: bars_grow_when_motion_is_on', (tester) async {
@@ -408,18 +670,27 @@ void main() {
       expect(factor(), closeTo(.8, 1e-9));
     });
 
-    for (final state in <(String, SkillsState)>[
-      ('loaded', SkillsLoaded(skillsOverviewFixture, 'c1')),
-      ('empty', const SkillsEmpty()),
-      ('failed', const SkillsFailed(AppError(ErrorCodes.network))),
-    ]) {
-      testWidgets('ANL-01: no_overflow_360_text2x ${state.$1}', (
-        tester,
-      ) async {
-        await _pump(tester, state.$2, reduced: true, textScale: 2);
+    for (final width in [360.0, 1280.0]) {
+      for (final state in <(String, SkillsState)>[
+        ('loaded', SkillsLoaded(skillsOverviewFixture, 'c1')),
+        ('empty', const SkillsEmpty()),
+        ('failed', const SkillsFailed(AppError(ErrorCodes.network))),
+      ]) {
+        testWidgets(
+          'ANL-01: no_overflow_${width.toInt()}_text2x ${state.$1}',
+          (tester) async {
+            await _pump(
+              tester,
+              state.$2,
+              width: width,
+              reduced: true,
+              textScale: 2,
+            );
 
-        expect(tester.takeException(), isNull);
-      });
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
     }
   });
 }

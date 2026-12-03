@@ -49,7 +49,15 @@ void main() {
     });
 
     test('ANL-01: missing_recent_fields_default_for_older_servers', () {
-      final overview = skillsOverviewFromJson(skillsPayload);
+      final summary = {...skillsPayload['summary']! as Map<String, Object?>}
+        ..remove('pass_mark');
+      final skills = [
+        for (final skill in skillsPayload['skills']! as List<Object?>)
+          {...skill! as Map<String, Object?>}..remove('correct'),
+      ];
+      final overview = skillsOverviewFromJson(
+        skillsPayloadWith({'summary': summary, 'skills': skills}),
+      );
 
       expect(overview.summary.recentAnswers, 0);
       expect(overview.summary.recentCorrect, 0);

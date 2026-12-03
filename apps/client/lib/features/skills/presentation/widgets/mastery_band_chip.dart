@@ -16,11 +16,12 @@ extension MasteryBandStyle on MasteryBand {
     MasteryBand.thin => colors.inkTertiary,
   };
 
-  Color wash(AppColors colors) => switch (this) {
-    MasteryBand.weak => colors.incorrectWash,
-    MasteryBand.building => colors.warningWash,
-    MasteryBand.strong => colors.correctWash,
-    MasteryBand.thin => colors.surface,
+  /// Fill of a missed-answers bar: warm for weak and building, `rail`
+  /// otherwise (a strong skill's few misses are not an alarm).
+  Color missBar(AppColors colors) => switch (this) {
+    MasteryBand.weak => colors.incorrect,
+    MasteryBand.building => colors.warning,
+    MasteryBand.strong || MasteryBand.thin => colors.rail,
   };
 
   IconData get icon => switch (this) {
@@ -31,49 +32,32 @@ extension MasteryBandStyle on MasteryBand {
   };
 }
 
-/// Compact status pill: band icon plus band word. Smaller than `AppChip`
-/// (which is a 48 px touch target) because it sits inside dense rows.
-class MasteryBandChip extends StatelessWidget {
-  const MasteryBandChip(this.band, {super.key});
+/// Flat status: band icon plus band word, both in the band colour (the
+/// mock's `.status`). Colour never stands alone.
+class MasteryBandStatus extends StatelessWidget {
+  const MasteryBandStatus(this.band, {super.key});
 
   final MasteryBand band;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: band.wash(colors),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: colors.line),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s2,
-          vertical: AppSpace.s1,
+    final color = band.color(context.appColors);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpace.s1,
+      children: [
+        ExcludeSemantics(
+          child: Icon(band.icon, size: AppSize.iconStatus, color: color),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: AppSpace.s1,
-          children: [
-            ExcludeSemantics(
-              child: Icon(
-                band.icon,
-                size: AppSize.iconStatus - 4,
-                color: band.color(colors),
-              ),
-            ),
-            Flexible(
-              child: Text(
-                SkillsCopy.band(band),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: colors.ink),
-              ),
-            ),
-          ],
+        Flexible(
+          child: Text(
+            SkillsCopy.band(band),
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: color),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

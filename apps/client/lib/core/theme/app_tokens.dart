@@ -117,10 +117,13 @@ abstract final class AppSize {
   static const double pathDiscHalo = 6;
   static const double railWidth = 2;
 
-  /// Page head (course map): width at which title and progress split into
-  /// two columns, and the progress column's width there.
+  /// Page head (course map, skills): width at which the page splits into
+  /// two columns, and the course map progress column's width there.
   static const double pageHeadSplit = 900;
   static const double pageHeadProgress = 280;
+
+  /// Widest content of a two-column page (skills on desktop).
+  static const double wideColumn = 1120;
 
   /// Height of a segment in the current topic's mini step bar.
   static const double miniStep = 4;

@@ -102,7 +102,7 @@ abstract final class AppType {
     fontFeatures: _numeralFeatures,
   );
 
-  /// Medium numeral, 36px (weekly accuracy).
+  /// Medium numeral, 36px (weekly mastery).
   static const TextStyle numeralMedium = TextStyle(
     fontFamily: AppFonts.display,
     fontSize: 36,
@@ -117,6 +117,16 @@ abstract final class AppType {
     fontFamily: AppFonts.display,
     fontSize: 26,
     height: 1.1,
+    fontWeight: FontWeight.w700,
+    fontVariations: _domineBold,
+    fontFeatures: _numeralFeatures,
+  );
+
+  /// Numeral inside a list row (skill score, missed count), 18px.
+  static const TextStyle numeralRow = TextStyle(
+    fontFamily: AppFonts.display,
+    fontSize: 18,
+    height: 1,
     fontWeight: FontWeight.w700,
     fontVariations: _domineBold,
     fontFeatures: _numeralFeatures,

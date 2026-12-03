@@ -14,10 +14,11 @@ import 'package:sat_east_client/features/skills/presentation/skills_layout.dart'
 import 'package:sat_east_client/features/skills/presentation/widgets/chart_dash.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/domain_bars.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/mastery_band_chip.dart';
+import 'package:sat_east_client/features/skills/presentation/widgets/skills_section.dart';
 
-/// Hero of the Skills screen: mastery of every SAT domain at a glance.
+/// Flat Skills section: mastery of every SAT domain at a glance.
 /// Three or more domains draw a radar; fewer fall back to [DomainBars];
-/// none hides the card. The number and the band word always appear in text
+/// none hides the section. The number and the band word always appear in text
 /// (axis labels, or a legend on narrow screens), so colour never stands alone.
 class DomainRadarCard extends StatelessWidget {
   const DomainRadarCard({
@@ -46,61 +47,51 @@ class DomainRadarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (domains.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
     final strongest = domains.strongest;
     final weakest = domains.weakest;
     final unstarted = domains.nextToStart;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.s4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s3,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                SkillsCopy.radarTitle,
-                style: theme.textTheme.titleMedium,
-              ),
+    return SkillsSection(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s3,
+        children: [
+          const SkillsSectionTitle(SkillsCopy.radarTitle),
+          if (domains.length < minRadarDomains)
+            DomainBars(domains: domains, onSelectDomain: onSelectDomain)
+          else
+            _Radar(
+              domains: domains,
+              strongAt: strongAt,
+              onSelectDomain: onSelectDomain,
             ),
-            if (domains.length < minRadarDomains)
-              DomainBars(domains: domains, onSelectDomain: onSelectDomain)
-            else
-              _Radar(
-                domains: domains,
-                strongAt: strongAt,
-                onSelectDomain: onSelectDomain,
-              ),
-            if (strongest != null)
-              Wrap(
-                spacing: AppSpace.s2,
-                runSpacing: AppSpace.s2,
-                children: [
+          if (strongest != null)
+            Wrap(
+              spacing: AppSpace.s2,
+              runSpacing: AppSpace.s2,
+              children: [
+                _ActionPill(
+                  key: const ValueKey('radar-chip-strongest'),
+                  icon: AppIcons.moveUp,
+                  label: SkillsCopy.strongest(strongest.domain),
+                  onTap: () => onSelectDomain(strongest.domain),
+                ),
+                if (weakest != null)
                   _ActionPill(
-                    key: const ValueKey('radar-chip-strongest'),
-                    icon: AppIcons.moveUp,
-                    label: SkillsCopy.strongest(strongest.domain),
-                    onTap: () => onSelectDomain(strongest.domain),
+                    key: const ValueKey('radar-chip-focus'),
+                    icon: AppIcons.moveDown,
+                    label: SkillsCopy.focusNext(weakest.domain),
+                    onTap: () => onFocusDomain(weakest.domain),
+                  )
+                else if (unstarted != null)
+                  _ActionPill(
+                    key: const ValueKey('radar-chip-focus'),
+                    icon: AppIcons.play,
+                    label: SkillsCopy.startNext(unstarted.domain),
+                    onTap: () => onSelectDomain(unstarted.domain),
                   ),
-                  if (weakest != null)
-                    _ActionPill(
-                      key: const ValueKey('radar-chip-focus'),
-                      icon: AppIcons.moveDown,
-                      label: SkillsCopy.focusNext(weakest.domain),
-                      onTap: () => onFocusDomain(weakest.domain),
-                    )
-                  else if (unstarted != null)
-                    _ActionPill(
-                      key: const ValueKey('radar-chip-focus'),
-                      icon: AppIcons.play,
-                      label: SkillsCopy.startNext(unstarted.domain),
-                      onTap: () => onSelectDomain(unstarted.domain),
-                    ),
-                ],
-              ),
-          ],
-        ),
+              ],
+            ),
+        ],
       ),
     );
   }

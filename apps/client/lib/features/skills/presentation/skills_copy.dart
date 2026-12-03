@@ -5,11 +5,12 @@ import 'package:sat_east_client/features/skills/domain/entities/skills_overview.
 /// User-facing English copy for the Skills screen (CLAUDE.md B.5: never show
 /// raw exception text).
 abstract final class SkillsCopy {
-  static const title = 'Skills';
-  static const weakTitle = 'Weakest skills';
-  static const weakThin = 'Not enough answers to name a weak skill yet.';
-  static const practise = 'Practise this';
-  static const trendTitle = 'Weekly trend';
+  static const title = 'Where your points go';
+  static const practiseSkill = 'Practise this skill';
+  static const costlyLead = 'Costs you the most: ';
+  static const missedTitle = 'Missed answers by skill';
+  static const missedUnit = 'missed';
+  static const trendTitle = 'Weekly mastery';
   static const trendKeepPractising = 'Keep practising to see a trend.';
   static const skillsTitle = 'All skills';
   static const noSkills = 'Skills appear once questions are tagged.';
@@ -124,8 +125,23 @@ abstract final class SkillsCopy {
   static String solved(int solved, int total) =>
       '$solved of $total questions solved';
 
-  static String answers(int count) =>
-      count == 1 ? '1 answer so far' : '$count answers so far';
+  /// Head subtitle: "From your 31 graded answers across practice, homework
+  /// and quizzes."
+  static String headSubtitle(int graded) =>
+      'From your $graded graded ${graded == 1 ? 'answer' : 'answers'} '
+      'across practice, homework and quizzes.';
+
+  /// "4 missed of 7 answers".
+  static String missedOf(int misses, int attempts) =>
+      '$misses $missedUnit of $attempts '
+      '${attempts == 1 ? 'answer' : 'answers'}';
+
+  /// Spoken missed-answers row: "Systems, 4 missed of 7 answers, Weak".
+  static String missedSpoken(SkillMastery skill) =>
+      '${skill.name}, ${missedOf(skill.misses, skill.attempts)}, '
+      '${band(skill.band)}';
+
+  static String passMark(int mark) => LearningCopy.passMark(mark);
 
   static String topicSolved(int solved, int total) =>
       '$solved of $total solved';
@@ -143,9 +159,10 @@ abstract final class SkillsCopy {
 
   static String mastery(double value) => '${value.round()}';
 
-  static String trendSemantics(List<TrendPoint> points) =>
-      'Weekly mastery, ${points.length} weeks, from '
-      '${mastery(points.first.mastery)} to ${mastery(points.last.mastery)}';
+  static String trendSemantics(List<TrendPoint> points, {int? passMark}) =>
+      '$trendTitle, ${points.length} weeks, from '
+      '${mastery(points.first.mastery)} to ${mastery(points.last.mastery)}'
+      '${passMark == null ? '' : ', ${SkillsCopy.passMark(passMark)}'}';
 
   static String errorBody(String code) => code == ErrorCodes.network
       ? LearningCopy.networkBody

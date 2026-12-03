@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 
 /// Mastery level of a skill or topic. [thin] means too few answers to rate.
@@ -98,6 +100,48 @@ class SkillMastery extends Equatable {
     avgTime,
     history,
   ];
+}
+
+/// Wrong answers behind a skill's mastery.
+extension SkillMisses on SkillMastery {
+  /// `attempts - correct`, never below zero.
+  int get misses => math.max(0, attempts - correct);
+}
+
+/// Where the student loses answers, for the "costs you the most" block and
+/// the missed-answers chart.
+extension SkillsByMisses on List<SkillMastery> {
+  /// Skills with at least one miss, most misses first; ties go to more
+  /// attempts, then keep list order.
+  List<SkillMastery> get byMisses {
+    final missed =
+        [
+          for (final (index, skill) in indexed)
+            if (skill.misses > 0) (index, skill),
+        ]..sort((a, b) {
+          final byMisses = b.$2.misses.compareTo(a.$2.misses);
+          if (byMisses != 0) return byMisses;
+          final byAttempts = b.$2.attempts.compareTo(a.$2.attempts);
+          if (byAttempts != 0) return byAttempts;
+          return a.$1.compareTo(b.$1);
+        });
+    return [for (final (_, skill) in missed) skill];
+  }
+
+  /// The rated skill (mastery known) that costs the most answers; null when
+  /// no rated skill has a miss. Unrated skills still count in [byMisses].
+  SkillMastery? get costliest {
+    for (final skill in byMisses) {
+      if (skill.mastery != null) return skill;
+    }
+    return null;
+  }
+
+  /// [skill]'s misses as a share (0-1) of the most misses in this list.
+  double missShare(SkillMastery skill) {
+    final most = fold(0, (most, s) => math.max(most, s.misses));
+    return most == 0 ? 0 : skill.misses / most;
+  }
 }
 
 /// Mean mastery of one domain; [mean] is null while no skill is practised.
@@ -237,6 +281,15 @@ class SkillsOverview extends Equatable {
 
   /// Mean mastery per domain, for the radar; empty when nothing is tagged.
   final List<DomainMastery> domains;
+
+  /// Topic to practise skill [code] in, when the server named one (only weak
+  /// skills carry a topic).
+  String? practiseTopicFor(String code) {
+    for (final w in weak) {
+      if (w.code == code) return w.topicId;
+    }
+    return null;
+  }
 
   @override
   List<Object?> get props => [summary, skills, weak, trend, topics, domains];
