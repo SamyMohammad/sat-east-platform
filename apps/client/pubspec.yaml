@@ -42,7 +42,7 @@ dependencies:
   hive_ce: ^2.24.0
   hive_ce_flutter: ^2.6.0
   http: ^1.6.0
-  lottie: ^3.7.0
+  lottie: ^3.8.2
   lucide_icons_flutter: ^4.0.5
   pdfrx: 2.4.8
   posthog_flutter: ^5.53.0
@@ -50,7 +50,7 @@ dependencies:
   sentry_flutter: ^10.7.0
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.3
-  web: ^1.1.1
+  web: ^1.1.2
 
 dev_dependencies:
   bloc_test: ^10.0.1
