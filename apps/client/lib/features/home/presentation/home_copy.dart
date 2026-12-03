@@ -1,6 +1,6 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/presentation/learning_copy.dart';
-import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 

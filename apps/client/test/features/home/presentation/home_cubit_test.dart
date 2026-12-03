@@ -6,11 +6,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
-import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/domain/usecases/get_home_summary.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_state.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 
 class _GetSummary extends Mock implements GetHomeSummary {}
 

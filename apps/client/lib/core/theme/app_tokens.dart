@@ -117,6 +117,14 @@ abstract final class AppSize {
   static const double pathDiscHalo = 6;
   static const double railWidth = 2;
 
+  /// Page head (course map): width at which title and progress split into
+  /// two columns, and the progress column's width there.
+  static const double pageHeadSplit = 900;
+  static const double pageHeadProgress = 280;
+
+  /// Height of a segment in the current topic's mini step bar.
+  static const double miniStep = 4;
+
   /// Unlock celebration artboard (matches the Lottie composition).
   static const double unlockWidth = 184;
   static const double unlockHeight = 150;

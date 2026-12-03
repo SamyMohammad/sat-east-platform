@@ -44,6 +44,12 @@ class CourseMap extends Equatable {
   final List<MapUnit> units;
   final CourseAccess access;
 
+  /// Topics passed across every unit.
+  int get passedCount => units.fold(0, (sum, unit) => sum + unit.passedCount);
+
+  /// Every topic in the course.
+  int get topicCount => units.fold(0, (sum, unit) => sum + unit.topics.length);
+
   @override
   List<Object?> get props => [
     courseId,
@@ -79,6 +85,10 @@ class MapUnit extends Equatable {
 
   final String? title;
   final List<MapTopic> topics;
+
+  /// Topics in this unit whose quiz is passed.
+  int get passedCount =>
+      topics.where((topic) => topic.status == TopicStatus.completed).length;
 
   @override
   List<Object?> get props => [title, topics];

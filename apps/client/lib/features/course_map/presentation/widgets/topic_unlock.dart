@@ -2,25 +2,25 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:sat_east_client/core/theme/app_hues.dart';
+import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
-import 'package:sat_east_client/features/course_map/presentation/widgets/topic_path.dart';
 
 /// Only decorates the server-provided open state; never gates interaction.
+///
+/// The opening lock sits over the row's path disc, which starts at the row's
+/// leading edge, [discTop] below its top.
 class TopicUnlock extends StatefulWidget {
   const TopicUnlock({
     required this.active,
-    required this.connectFromPrevious,
-    required this.hue,
+    required this.discTop,
     required this.child,
     super.key,
     this.onComplete,
   });
 
   final bool active;
-  final bool connectFromPrevious;
-  final SubjectHue hue;
+  final double discTop;
   final Widget child;
   final VoidCallback? onComplete;
 
@@ -107,77 +107,40 @@ class _TopicUnlockState extends State<TopicUnlock>
     animation: _controller,
     builder: (context, child) {
       final progress = AppMotion.emphasized.transform(_controller.value);
-      return CustomPaint(
-        foregroundPainter: widget.connectFromPrevious
-            ? _Connector(
-                progress,
-                widget.hue.color(Theme.of(context).brightness),
-              )
-            : null,
-        child: Stack(
-          children: [
-            Opacity(
-              opacity:
-                  AppOpacity.eliminated +
-                  (1 - AppOpacity.eliminated) * progress,
-              child: child,
-            ),
-            if (widget.active && progress < 1)
-              PositionedDirectional(
-                start: AppSpace.s3,
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: ExcludeSemantics(
-                    child: Opacity(
-                      opacity: 1 - progress,
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: AppSize.iconTile,
-                          child: CustomPaint(
-                            painter: _OpeningLock(
-                              progress,
-                              widget.hue.color(Theme.of(context).brightness),
-                            ),
-                            key: const ValueKey('unlock-lock'),
-                          ),
+      return Stack(
+        children: [
+          Opacity(
+            opacity:
+                AppOpacity.eliminated + (1 - AppOpacity.eliminated) * progress,
+            child: child,
+          ),
+          if (widget.active && progress < 1)
+            PositionedDirectional(
+              start: 0,
+              top: widget.discTop,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Opacity(
+                    opacity: 1 - progress,
+                    child: SizedBox.square(
+                      dimension: AppSize.pathDisc,
+                      child: CustomPaint(
+                        painter: _OpeningLock(
+                          progress,
+                          context.appColors.rail,
                         ),
+                        key: const ValueKey('unlock-lock'),
                       ),
                     ),
                   ),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       );
     },
     child: widget.child,
   );
-}
-
-/// The solid half of the path above the tile; it draws in on unlock.
-class _Connector extends CustomPainter {
-  const _Connector(this.progress, this.color);
-  final double progress;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final end = size.height / 2 - AppSize.iconTile / 2;
-    if (end <= 0) return;
-    canvas.drawLine(
-      const Offset(topicPathX, 0),
-      Offset(topicPathX, end * progress),
-      Paint()
-        ..color = color
-        ..strokeWidth = AppStroke.strong
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Connector oldDelegate) =>
-      progress != oldDelegate.progress || color != oldDelegate.color;
 }
 
 class _OpeningLock extends CustomPainter {

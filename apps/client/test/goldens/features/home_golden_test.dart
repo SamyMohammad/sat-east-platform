@@ -7,11 +7,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
-import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_state.dart';
 import 'package:sat_east_client/features/home/presentation/screens/home_screen.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 
 import '../full_viewport_harness.dart';
 import 'feature_golden_harness.dart';

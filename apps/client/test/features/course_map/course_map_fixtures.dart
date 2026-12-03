@@ -51,6 +51,54 @@ CourseMap courseMapFixture({
       ],
 );
 
+/// A course mid-way: two passed topics (one with a best score), the
+/// continue topic, and a second unit locked behind it.
+CourseMap currentMapFixture() => courseMapFixture(
+  continueTopic: continueMapTopic,
+  units: const [
+    MapUnit(
+      title: 'Algebra',
+      topics: [
+        MapTopic(
+          id: 't0',
+          slug: 'expressions',
+          title: 'Expressions',
+          sortLabel: '1.0',
+          isFreePreview: false,
+          status: TopicStatus.completed,
+          lockReason: null,
+        ),
+        MapTopic(
+          id: 't1',
+          slug: 'linear',
+          title: 'Linear equations',
+          sortLabel: '1.1',
+          isFreePreview: false,
+          status: TopicStatus.completed,
+          lockReason: null,
+          bestScorePct: 92,
+        ),
+        openMapTopic,
+      ],
+    ),
+    MapUnit(
+      title: 'Advanced math',
+      topics: [
+        lockedMapTopic,
+        MapTopic(
+          id: 't4',
+          slug: 'exponentials',
+          title: 'Exponential functions',
+          sortLabel: '2.2',
+          isFreePreview: false,
+          status: TopicStatus.locked,
+          lockReason: PreviousQuiz('Quadratics'),
+        ),
+      ],
+    ),
+  ],
+);
+
 const continueMapTopic = ContinueTopic(
   topicId: 't2',
   slug: 'systems',

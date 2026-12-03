@@ -18,9 +18,13 @@ import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
+import 'package:sat_east_client/features/course_map/domain/usecases/get_course_map_overview.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_cubit.dart';
 import 'package:sat_east_client/features/course_map/presentation/screens/course_map_screen.dart';
 import 'package:sat_east_client/features/home/presentation/screens/home_screen.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart'
+    show TopicDetail;
+import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 import '../../features/activation/activation_fixtures.dart';
@@ -64,6 +68,13 @@ class _MapRepository implements CourseMapRepository {
         ? const Success(_map)
         : const Failure(AppError(ErrorCodes.notEnrolled));
   }
+}
+
+/// The map has no continue topic, so the topic is never read.
+class _TopicRepository implements TopicRepository {
+  @override
+  Future<Result<TopicDetail>> getTopic(String topicId) =>
+      throw UnimplementedError();
 }
 
 class _ActivationRepository implements ActivationRepository {
@@ -160,7 +171,7 @@ void main() {
       getIt
         ..registerFactory<CourseMapCubit>(() {
           createdMaps++;
-          return CourseMapCubit(maps);
+          return CourseMapCubit(GetCourseMapOverview(maps, _TopicRepository()));
         })
         ..registerFactory<ActivationCubit>(() => ActivationCubit(activation));
       addTearDown(() async {

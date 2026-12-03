@@ -1,10 +1,12 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/presentation/learning_copy.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 
 /// User-facing English copy for the course map (CLAUDE.md B.5: never show
 /// raw exception text).
 abstract final class CourseMapCopy {
-  static const continueTitle = 'Continue where you left off';
+  static const headSubtitle =
+      'Learn, practise, pass the quiz. Each pass opens the next topic.';
   static const continueButton = 'Continue';
   static const previewBanner =
       "You're previewing this course. "
@@ -12,7 +14,8 @@ abstract final class CourseMapCopy {
   static const activationNeeded = 'Activation needed';
   static const enterActivationCode = 'Enter activation code';
   static const freeChip = 'Free';
-  static const statusCompleted = 'Completed';
+  static const statusPassed = 'Passed';
+  static const statusInProgress = 'In progress';
   static const statusOpen = 'Open';
   static const statusLocked = 'Locked';
   static const emptyTitle = 'No topics yet';
@@ -25,14 +28,35 @@ abstract final class CourseMapCopy {
   static const String networkBody = LearningCopy.networkBody;
   static const String genericBody = LearningCopy.genericBody;
 
-  static String continueBody(String topicTitle, String? unitTitle) =>
-      [topicTitle, ?unitTitle].join(' \u00b7 ');
+  static const videoStep = 'Lesson video';
+  static const notesStep = 'Notes';
+  static const homeworkStep = 'Homework';
+  static const quizStep = 'Quiz';
 
-  static String progress(int completed, int total) =>
-      '$completed of $total topics completed';
+  static String progress(int passed, int total) =>
+      '$passed of $total topics passed';
+
+  static String headCount(int passed, int total) => '$passed/$total';
+
+  static String passed(int? bestScorePct) => bestScorePct == null
+      ? statusPassed
+      : '$statusPassed \u00b7 $bestScorePct%';
+
+  static String inProgress(CurrentStep? step) => step == null
+      ? statusInProgress
+      : '$statusInProgress \u00b7 step ${step.index} of ${CurrentStep.total}';
+
+  static String stepLine(CurrentStep step) => switch (step) {
+    VideoStep() => videoStep,
+    NotesStep() => notesStep,
+    PracticeStep(:final count, :final min) =>
+      'Practice \u00b7 $count of $min done',
+    HomeworkStep() => homeworkStep,
+    QuizStep() => quizStep,
+  };
 
   static String lockLine(String afterTitle) =>
-      'Pass the $afterTitle quiz to unlock';
+      'Pass the $afterTitle quiz to open';
 
   static String errorBody(String code) =>
       code == ErrorCodes.network ? networkBody : genericBody;
