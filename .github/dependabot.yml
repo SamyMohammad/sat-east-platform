@@ -17,3 +17,7 @@ updates:
     groups:
       pub:
         patterns: ["*"]
+    ignore:
+      # Pinned on purpose: pdfrx after 2.4.x needs a newer Flutter than the CI pin
+      # (docs/spikes/2026-10-08-pdf-viewer.md). Bump it with the Flutter SDK by hand.
+      - dependency-name: pdfrx
