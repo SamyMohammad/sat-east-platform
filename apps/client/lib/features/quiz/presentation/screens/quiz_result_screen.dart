@@ -29,8 +29,9 @@ class QuizResultScreen extends StatelessWidget {
   final String topicId;
   final QuizReport report;
 
-  /// Title of the quiz's topic, named in the pass heading. Null falls back to
-  /// a generic heading.
+  /// The quiz session title (server-numbered, e.g. "2.3 Systems of linear
+  /// equations"), named in the pass heading. Null falls back to a generic
+  /// heading.
   final String? topicTitle;
 
   @override
@@ -91,14 +92,8 @@ class _ResultBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s6,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s6,
-          children: [
-            QuizResultScore(report: report),
-            const Divider(),
-          ],
-        ),
+        QuizResultScore(report: report),
+        const Divider(),
         if (report.skills.isNotEmpty)
           SkillBreakdown(skills: report.skills, passMark: report.passMark),
         if (weakest != null) QuizSkillTip(skillName: weakest.name),

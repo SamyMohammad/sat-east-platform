@@ -8,6 +8,7 @@ import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_s
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
 import 'package:sat_east_client/shared/widgets/band_surface.dart';
 import 'package:sat_east_client/shared/widgets/growing_bar.dart';
+import 'package:sat_east_client/shared/widgets/rising_curve_progress.dart';
 import 'package:sat_east_client/shared/widgets/unlock_celebration.dart';
 
 const _skills = [
@@ -60,7 +61,7 @@ QuizReport _passWith({
 Future<void> _pump(
   WidgetTester tester,
   QuizReport report, {
-  String? topicTitle = 'Systems of linear equations',
+  String? topicTitle = '2.3 Systems of linear equations',
   double width = 360,
 }) async {
   tester.view.physicalSize = Size(width, 900);
@@ -96,7 +97,7 @@ void main() {
       expect(find.byType(BandSurface), findsOneWidget);
       expect(find.byType(UnlockCelebration), findsOneWidget);
       expect(
-        find.text('You passed Systems of linear equations'),
+        find.text('You passed 2.3 Systems of linear equations'),
         findsOneWidget,
       );
       expect(find.byType(AppIllustration), findsNothing);
@@ -110,7 +111,9 @@ void main() {
         tester.getTopLeft(open).dy,
         greaterThan(
           tester
-              .getTopLeft(find.text('You passed Systems of linear equations'))
+              .getTopLeft(
+                find.text('You passed 2.3 Systems of linear equations'),
+              )
               .dy,
         ),
       );
@@ -120,6 +123,36 @@ void main() {
       await _pump(tester, _passWith());
       expect(find.textContaining('is open'), findsNothing);
       expect(find.text('Back to course'), findsOneWidget);
+    });
+
+    testWidgets('no next topic shows the static curve, not the unlock', (
+      tester,
+    ) async {
+      await _pump(tester, _passWith());
+      expect(find.byType(UnlockCelebration), findsNothing);
+      expect(find.byType(RisingCurveProgress), findsOneWidget);
+    });
+
+    testWidgets('next topic needing access shows the static curve', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _passWith(
+          nextTopic: (id: 't2', title: 'Quadratics'),
+          nextNeedsAccess: true,
+        ),
+      );
+      expect(find.byType(UnlockCelebration), findsNothing);
+      expect(find.byType(RisingCurveProgress), findsOneWidget);
+    });
+
+    testWidgets('open next topic shows the unlock, not the curve', (
+      tester,
+    ) async {
+      await _pump(tester, _pass);
+      expect(find.byType(UnlockCelebration), findsOneWidget);
+      expect(find.byType(RisingCurveProgress), findsNothing);
     });
 
     testWidgets('next topic needing access hides the open line', (
@@ -203,7 +236,7 @@ void main() {
       await _pump(tester, _pass, width: 1280);
       expect(tester.takeException(), isNull);
       expect(
-        find.text('You passed Systems of linear equations'),
+        find.text('You passed 2.3 Systems of linear equations'),
         findsOneWidget,
       );
     });

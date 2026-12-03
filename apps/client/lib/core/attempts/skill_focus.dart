@@ -4,9 +4,11 @@ import 'package:sat_east_client/core/attempts/skill_result.dart';
 enum SkillStanding { mastered, onTrack, below }
 
 /// Perfect is [SkillStanding.mastered]; a ratio under [passMark] percent is
-/// [SkillStanding.below]; anything else is [SkillStanding.onTrack].
+/// [SkillStanding.below]; anything else is [SkillStanding.onTrack]. A skill
+/// with no questions shows nothing achieved, so it is [SkillStanding.below].
 SkillStanding skillStanding(SkillResult skill, int passMark) {
-  if (skill.total > 0 && skill.correct >= skill.total) {
+  if (skill.total <= 0) return SkillStanding.below;
+  if (skill.correct >= skill.total) {
     return SkillStanding.mastered;
   }
   // correct / total < passMark / 100, in integers.

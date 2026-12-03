@@ -7,10 +7,14 @@ import 'package:sat_east_client/core/theme/app_type.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/shared/widgets/band_surface.dart';
+import 'package:sat_east_client/shared/widgets/rising_curve_progress.dart';
 import 'package:sat_east_client/shared/widgets/unlock_celebration.dart';
 
-/// The quiz-pass moment (ADR-010): navy band, the unlock Lottie, the heading
-/// naming the passed topic and, when the next topic is open, a line saying so.
+/// The quiz-pass moment (ADR-010): navy band, a visual, the heading naming
+/// the passed topic and, when the next topic is open, a line saying so. The
+/// unlock Lottie plays only when that line shows; otherwise (last topic, or
+/// the next topic needs access) a static, fully drawn rising curve stands in,
+/// so no lock opens on something that stays locked.
 class QuizPassBand extends StatelessWidget {
   const QuizPassBand({required this.report, super.key, this.topicTitle});
 
@@ -30,6 +34,7 @@ class QuizPassBand extends StatelessWidget {
         : report.nextNeedsAccess
         ? QuizCopy.nextNeedsAccessLede
         : null;
+    final visualWidth = wide ? AppSize.unlockWidthWide : AppSize.unlockWidth;
     return BandSurface(
       padding: wide
           ? const EdgeInsets.symmetric(
@@ -42,9 +47,21 @@ class QuizPassBand extends StatelessWidget {
             ),
       child: Column(
         children: [
-          UnlockCelebration(
-            width: wide ? AppSize.unlockWidthWide : AppSize.unlockWidth,
-          ),
+          if (next != null)
+            UnlockCelebration(width: visualWidth)
+          else
+            ExcludeSemantics(
+              child: SizedBox(
+                width: visualWidth,
+                child: RisingCurveProgress(
+                  value: 1,
+                  semanticLabel: '',
+                  ground: RisingCurveGround.onBand,
+                  height:
+                      visualWidth * AppSize.unlockHeight / AppSize.unlockWidth,
+                ),
+              ),
+            ),
           const SizedBox(height: AppSpace.s2),
           Semantics(
             header: true,

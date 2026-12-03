@@ -563,7 +563,7 @@ Quiet, no confetti: a hand-authored Lottie (axes, the rising curve drawing, a lo
 
 ### Icons and illustration
 - Icons: Lucide only, through semantic names in `AppIcons` (`AppIcons.correct`, `AppIcons.hint`...). Add a name there; never use `Icons.*` or Lucide directly in features. Sizes: 18 (status), 20 (default, `iconSmall`), 32 (status icon).
-- `AppIllustration`: ten named unDraw SVGs, 200px by default. The unDraw accent `#6C63FF` maps to `brand`, and in dark mode the neutrals map to `ink`/`line`/`surface` roles. Use them for empty, success, error and onboarding moments, never in the question or answer area. They are decorative and excluded from semantics.
+- `AppIllustration`: nine named unDraw SVGs, 200px by default. The unDraw accent `#6C63FF` maps to `brand`, and in dark mode the neutrals map to `ink`/`line`/`surface` roles. Use them for empty, success, error and onboarding moments, never in the question or answer area. They are decorative and excluded from semantics.
 
 ### Motion (`AppMotion`)
 - Durations: press 120ms, state 200ms, enter 320ms, signature 500ms, stagger 40ms. Curves: `emphasized` Cubic(0.05, 0.7, 0.1, 1) for entrances, `standard` Cubic(0.2, 0, 0, 1) for state changes.

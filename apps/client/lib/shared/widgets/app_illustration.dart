@@ -12,7 +12,6 @@ enum AppIllustrationName {
   resetPassword('reset_password'),
   deviceLimit('device_limit'),
   practiceDone('practice_done'),
-  quizPassed('quiz_passed'),
   quizRetry('quiz_retry'),
   offline('offline'),
   builderEmpty('builder_empty');

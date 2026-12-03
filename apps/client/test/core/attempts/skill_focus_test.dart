@@ -54,5 +54,9 @@ void main() {
       expect(skillStanding(_skill('A', 1, 3), 75), SkillStanding.below);
       expect(skillStanding(_skill('A', 2, 3), 75), SkillStanding.below);
     });
+
+    test('no questions is below', () {
+      expect(skillStanding(_skill('A', 0, 0), 75), SkillStanding.below);
+    });
   });
 }
