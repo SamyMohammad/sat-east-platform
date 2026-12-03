@@ -74,19 +74,23 @@ class SkillsView extends StatelessWidget {
 }
 
 /// One scroll view for the whole page (the radar scrolls to a domain heading,
-/// which must exist even off screen): the head, then [main] and [side] side
-/// by side from [SkillsLayout.twoColumnWidth], or stacked below it.
+/// which must exist even off screen): the head, then [main] and the [side]
+/// widgets side by side from [SkillsLayout.twoColumnWidth], or stacked below
+/// it. [side] gets whether the page is wide enough for two columns.
 class _Page extends StatelessWidget {
-  const _Page({required this.main, this.side = const [], this.summary});
+  const _Page({required this.main, this.side = _noSide, this.summary});
 
   final List<Widget> main;
-  final List<Widget> side;
+  final List<Widget> Function({required bool wide}) side;
   final SkillsSummary? summary;
+
+  static List<Widget> _noSide({required bool wide}) => const [];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final wide = constraints.maxWidth >= SkillsLayout.twoColumnWidth;
+      final side = this.side(wide: wide);
       final split = wide && side.isNotEmpty;
       return SingleChildScrollView(
         padding: EdgeInsets.only(
@@ -191,40 +195,37 @@ class _LoadedState extends State<_Loaded> {
   Widget build(BuildContext context) {
     final overview = widget.overview;
     final costly = overview.skills.costliest;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // In two columns the trend opens the side column, so it takes the
-        // strong rule the costly block has in the main one.
-        final split = constraints.maxWidth >= SkillsLayout.twoColumnWidth;
-        return _Page(
+    return _Page(
+      summary: overview.summary,
+      main: [
+        if (costly != null)
+          CostlySkillBlock(
+            key: const ValueKey('skills-costly'),
+            skill: costly,
+            topicId: overview.practiseTopicFor(costly.code),
+            // The server lists weak skills weakest first.
+            weakest: overview.weak.firstOrNull,
+          ),
+        MissedAnswersSection(skills: overview.skills),
+        if (overview.domains.isNotEmpty)
+          DomainRadarCard(
+            domains: overview.domains,
+            strongAt: overview.summary.strongAt,
+            onSelectDomain: _scrollTo,
+            onFocusDomain: _focus,
+          ),
+      ],
+      // In two columns the trend opens the side column, so it takes the
+      // strong rule the costly block has in the main one.
+      side: ({required wide}) => [
+        MasteryTrendSection(
+          trend: overview.trend,
           summary: overview.summary,
-          main: [
-            if (costly != null)
-              CostlySkillBlock(
-                key: const ValueKey('skills-costly'),
-                skill: costly,
-                topicId: overview.practiseTopicFor(costly.code),
-              ),
-            MissedAnswersSection(skills: overview.skills),
-            if (overview.domains.isNotEmpty)
-              DomainRadarCard(
-                domains: overview.domains,
-                strongAt: overview.summary.strongAt,
-                onSelectDomain: _scrollTo,
-                onFocusDomain: _focus,
-              ),
-          ],
-          side: [
-            MasteryTrendSection(
-              trend: overview.trend,
-              summary: overview.summary,
-              rule: split ? SkillsSectionRule.strong : SkillsSectionRule.thin,
-            ),
-            _SkillsByDomain(skills: overview.skills, headingKey: _keyFor),
-            if (overview.topics.isNotEmpty) _Topics(topics: overview.topics),
-          ],
-        );
-      },
+          rule: wide ? SkillsSectionRule.strong : SkillsSectionRule.thin,
+        ),
+        _SkillsByDomain(skills: overview.skills, headingKey: _keyFor),
+        if (overview.topics.isNotEmpty) _Topics(topics: overview.topics),
+      ],
     );
   }
 }

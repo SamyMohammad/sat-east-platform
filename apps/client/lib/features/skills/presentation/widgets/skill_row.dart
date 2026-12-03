@@ -8,9 +8,10 @@ import 'package:sat_east_client/features/skills/presentation/skills_copy.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/mastery_band_chip.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/skill_sparkline.dart';
 
-/// One skill in "All skills": name and Domine score ("–" while too few
-/// answers), then the band icon and word, accuracy and speed, and the weekly
-/// sparkline with its change once there are two weeks of history.
+/// One skill in "All skills": name and Domine score ("–" while the band is
+/// thin: too few answers to rate, whatever mastery the server sends), then
+/// the band icon and word, accuracy and speed, and the weekly sparkline with
+/// its change once there are two weeks of history.
 class SkillRow extends StatelessWidget {
   const SkillRow({required this.skill, super.key});
 
@@ -20,7 +21,7 @@ class SkillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
-    final mastery = skill.mastery;
+    final mastery = skill.band == MasteryBand.thin ? null : skill.mastery;
     final stats = SkillsCopy.accuracyLine(skill);
     final delta = skill.history.spanDelta;
     return Semantics(

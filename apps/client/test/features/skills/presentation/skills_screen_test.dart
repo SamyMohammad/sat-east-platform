@@ -233,7 +233,8 @@ void main() {
                 code: 'GEO.CIR',
                 name: 'Circles',
                 domain: 'Geometry',
-                mastery: null,
+                // The server sends a mastery for thin skills too.
+                mastery: 33,
                 attempts: 3,
                 correct: 1,
                 band: MasteryBand.thin,
@@ -256,6 +257,95 @@ void main() {
       expect(find.byKey(const ValueKey('skills-costly')), findsNothing);
       expect(find.text('Missed answers by skill'), findsOneWidget);
       expect(find.byKey(const ValueKey('missed-GEO.CIR')), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: costly_and_missed_hidden_when_no_correct_is_known', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            skills: const [
+              SkillMastery(
+                code: 'ALG.SYS',
+                name: 'Systems of equations',
+                domain: 'Algebra',
+                mastery: 41,
+                attempts: 7,
+                band: MasteryBand.weak,
+              ),
+              SkillMastery(
+                code: 'ALG.LIN',
+                name: 'Linear equations',
+                domain: 'Algebra',
+                mastery: 82,
+                attempts: 9,
+                band: MasteryBand.strong,
+              ),
+            ],
+          ),
+          'c1',
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('skills-costly')), findsNothing);
+      expect(find.text('Missed answers by skill'), findsNothing);
+      expect(find.byKey(const ValueKey('ALG.SYS')), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: costly_without_topic_offers_the_weakest_skill', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            skills: const [
+              SkillMastery(
+                code: 'ALG.LIN',
+                name: 'Linear equations',
+                domain: 'Algebra',
+                mastery: 70,
+                attempts: 12,
+                correct: 5,
+                band: MasteryBand.building,
+              ),
+              SkillMastery(
+                code: 'ALG.SYS',
+                name: 'Systems of equations',
+                domain: 'Algebra',
+                mastery: 41,
+                attempts: 4,
+                correct: 2,
+                band: MasteryBand.weak,
+              ),
+            ],
+          ),
+          'c1',
+        ),
+      );
+
+      final costly = find.byKey(const ValueKey('skills-costly'));
+      expect(_in(costly, find.text('Linear equations')), findsOneWidget);
+      expect(find.text('Practise this skill'), findsNothing);
+      final weakest = _in(costly, find.text('Practise Systems of equations'));
+      expect(weakest, findsOneWidget);
+
+      await tester.ensureVisible(weakest);
+      await tester.tap(weakest);
+      await tester.pumpAndSettle();
+
+      expect(find.text('topic:t2'), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: costly_with_topic_has_no_weakest_link', (
+      tester,
+    ) async {
+      await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+
+      expect(find.text('Practise this skill'), findsOneWidget);
+      expect(find.textContaining('Practise Systems'), findsNothing);
     });
 
     testWidgets('ANL-01: missed_rows_sorted_with_count_and_status', (
@@ -390,6 +480,40 @@ void main() {
         _in(circles, find.text('Not enough answers yet')),
         findsOneWidget,
       );
+    });
+
+    testWidgets('ANL-01: all_skills_dash_for_a_thin_skill_with_mastery', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            skills: const [
+              SkillMastery(
+                code: 'GEO.CIR',
+                name: 'Circles',
+                domain: 'Geometry',
+                mastery: 12,
+                attempts: 2,
+                correct: 0,
+                band: MasteryBand.thin,
+              ),
+            ],
+          ),
+          'c1',
+        ),
+      );
+
+      final circles = find.byKey(const ValueKey('GEO.CIR'));
+      expect(_in(circles, find.text('–')), findsOneWidget);
+      expect(_in(circles, find.text('12')), findsNothing);
+      expect(
+        find.bySemanticsLabel('Circles, Not enough answers yet'),
+        findsOneWidget,
+      );
+      semantics.dispose();
     });
 
     testWidgets('ANL-01: topics_show_solved_and_level', (tester) async {

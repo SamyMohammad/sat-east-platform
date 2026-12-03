@@ -53,7 +53,8 @@ class SkillsSummary extends Equatable {
   ];
 }
 
-/// One skill with its mastery (0-100); [mastery] is null while [band] is thin.
+/// One skill with its mastery (0-100). A [MasteryBand.thin] skill is unrated
+/// (too few answers) even when the server sends a [mastery] for it.
 class SkillMastery extends Equatable {
   const SkillMastery({
     required this.code,
@@ -62,7 +63,7 @@ class SkillMastery extends Equatable {
     required this.mastery,
     required this.attempts,
     required this.band,
-    this.correct = 0,
+    this.correct,
     this.accuracy,
     this.avgTime,
     this.history = const [],
@@ -75,8 +76,9 @@ class SkillMastery extends Equatable {
   final int attempts;
   final MasteryBand band;
 
-  /// Correct answers behind [attempts]; misses are `attempts - correct`.
-  final int correct;
+  /// Correct answers behind [attempts]; null when the server does not send
+  /// it (older servers), and then the misses are unknown.
+  final int? correct;
 
   /// Share of correct answers (0-100); null when there are no attempts.
   final double? accuracy;
@@ -104,15 +106,20 @@ class SkillMastery extends Equatable {
 
 /// Wrong answers behind a skill's mastery.
 extension SkillMisses on SkillMastery {
-  /// `attempts - correct`, never below zero.
-  int get misses => math.max(0, attempts - correct);
+  /// `attempts - correct`, never below zero; 0 when [correct] is unknown, so
+  /// such a skill never counts as losing answers.
+  int get misses {
+    final correct = this.correct;
+    return correct == null ? 0 : math.max(0, attempts - correct);
+  }
 }
 
 /// Where the student loses answers, for the "costs you the most" block and
 /// the missed-answers chart.
 extension SkillsByMisses on List<SkillMastery> {
-  /// Skills with at least one miss, most misses first; ties go to more
-  /// attempts, then keep list order.
+  /// Skills with at least one known miss, most misses first; ties go to more
+  /// attempts, then keep list order. Skills with unknown `correct` are left
+  /// out.
   List<SkillMastery> get byMisses {
     final missed =
         [
@@ -128,11 +135,11 @@ extension SkillsByMisses on List<SkillMastery> {
     return [for (final (_, skill) in missed) skill];
   }
 
-  /// The rated skill (mastery known) that costs the most answers; null when
-  /// no rated skill has a miss. Unrated skills still count in [byMisses].
+  /// The rated skill (band not thin) that costs the most answers; null when
+  /// no rated skill has a miss. Thin skills still count in [byMisses].
   SkillMastery? get costliest {
     for (final skill in byMisses) {
-      if (skill.mastery != null) return skill;
+      if (skill.band != MasteryBand.thin) return skill;
     }
     return null;
   }
@@ -227,13 +234,8 @@ class TrendPoint extends Equatable {
   List<Object?> get props => [weekStart, mastery];
 }
 
-/// Week-over-week change.
+/// Change across a run of weeks.
 extension TrendDelta on List<TrendPoint> {
-  /// Rounded change between the last two points; null with fewer than two.
-  int? get weeklyDelta => length < 2
-      ? null
-      : (this[length - 1].mastery.round() - this[length - 2].mastery.round());
-
   /// Rounded change from the first to the last point (the span a sparkline
   /// shows); null with fewer than two points.
   int? get spanDelta =>

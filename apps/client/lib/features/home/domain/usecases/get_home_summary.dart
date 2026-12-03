@@ -110,7 +110,10 @@ class GetHomeSummary {
     if (skill == null || skill.attempts <= 0) return null;
     return HomeFocusSkill(
       name: weakest.name,
-      missed: (skill.attempts - skill.correct).clamp(0, skill.attempts),
+      missed: (skill.attempts - (skill.correct ?? 0)).clamp(
+        0,
+        skill.attempts,
+      ),
       attempts: skill.attempts,
       topicId: weakest.topicId,
     );

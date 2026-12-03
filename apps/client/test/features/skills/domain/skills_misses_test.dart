@@ -6,8 +6,9 @@ import '../skills_fixtures.dart';
 SkillMastery _s(
   String code, {
   required int attempts,
-  required int correct,
+  required int? correct,
   double? mastery = 50,
+  MasteryBand band = MasteryBand.building,
 }) => SkillMastery(
   code: code,
   name: code,
@@ -15,7 +16,7 @@ SkillMastery _s(
   mastery: mastery,
   attempts: attempts,
   correct: correct,
-  band: MasteryBand.building,
+  band: band,
 );
 
 TrendPoint _p(int day, double mastery) =>
@@ -33,6 +34,10 @@ void main() {
 
     test('ANL-01: no_attempts_is_no_misses', () {
       expect(_s('A', attempts: 0, correct: 0).misses, 0);
+    });
+
+    test('ANL-01: unknown_correct_counts_no_misses', () {
+      expect(_s('A', attempts: 6, correct: null).misses, 0);
     });
   });
 
@@ -87,9 +92,11 @@ void main() {
       expect(<SkillMastery>[].costliest, isNull);
     });
 
+    // Real thin skills carry a mastery (the server column is not null), so
+    // "unrated" is the thin band, not a null mastery.
     test('ANL-01: costliest_skips_an_unrated_skill', () {
       final skills = [
-        _s('THIN', attempts: 6, correct: 0, mastery: null),
+        _s('THIN', attempts: 6, correct: 0, mastery: 0, band: MasteryBand.thin),
         _s('A', attempts: 5, correct: 3),
       ];
 
@@ -99,12 +106,48 @@ void main() {
 
     test('ANL-01: costliest_is_null_when_only_unrated_skills_miss', () {
       final skills = [
-        _s('THIN', attempts: 3, correct: 1, mastery: null),
+        _s(
+          'THIN',
+          attempts: 3,
+          correct: 1,
+          mastery: 33,
+          band: MasteryBand.thin,
+        ),
         _s('A', attempts: 4, correct: 4),
       ];
 
       expect(skills.costliest, isNull);
       expect(skills.byMisses.map((s) => s.code), ['THIN']);
+    });
+
+    test('ANL-01: costliest_skips_a_thin_skill_with_zero_mastery', () {
+      final skills = [
+        _s('THIN', attempts: 2, correct: 0, mastery: 0, band: MasteryBand.thin),
+      ];
+
+      expect(skills.costliest, isNull);
+    });
+
+    test('ANL-01: unknown_correct_is_left_out_of_misses', () {
+      final skills = [
+        _s('OLD', attempts: 9, correct: null),
+        _s('A', attempts: 4, correct: 2),
+      ];
+
+      expect(skills.byMisses.map((s) => s.code), ['A']);
+      expect(skills.costliest?.code, 'A');
+      expect(skills.missShare(skills[0]), 0);
+      expect(skills.missShare(skills[1]), 1);
+    });
+
+    test('ANL-01: costliest_is_null_when_no_correct_is_known', () {
+      final skills = [
+        _s('OLD', attempts: 9, correct: null),
+        _s('OLD2', attempts: 5, correct: null),
+      ];
+
+      expect(skills.byMisses, isEmpty);
+      expect(skills.costliest, isNull);
     });
 
     test('ANL-01: miss_share_is_relative_to_the_most_misses', () {
@@ -135,11 +178,10 @@ void main() {
   });
 
   group('ANL-01: trend delta since the first week', () {
-    test('ANL-01: span_differs_from_weekly_with_three_weeks', () {
+    test('ANL-01: span_runs_from_the_first_week_to_the_last', () {
       final trend = [_p(5, 46), _p(12, 60), _p(19, 57)];
 
       expect(trend.spanDelta, 11);
-      expect(trend.weeklyDelta, -3);
     });
   });
 }

@@ -7,6 +7,10 @@ import 'package:sat_east_client/features/skills/domain/entities/skills_overview.
 abstract final class SkillsCopy {
   static const title = 'Where your points go';
   static const practiseSkill = 'Practise this skill';
+
+  /// Practise action for the weakest skill when the costliest one has no
+  /// topic: "Practise Systems of equations".
+  static String practiseNamed(String skill) => 'Practise $skill';
   static const costlyLead = 'Costs you the most: ';
   static const missedTitle = 'Missed answers by skill';
   static const missedUnit = 'missed';

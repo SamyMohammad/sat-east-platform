@@ -12,11 +12,13 @@ import 'package:sat_east_client/features/skills/presentation/widgets/skills_sect
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 /// The skill that costs the most answers, under a 2px ink rule, with a way
-/// to practise it when the server named a topic for it.
+/// to practise it when the server named a topic for it, or else a link to
+/// practise [weakest].
 class CostlySkillBlock extends StatelessWidget {
   const CostlySkillBlock({
     required this.skill,
     required this.topicId,
+    this.weakest,
     super.key,
   });
 
@@ -25,11 +27,16 @@ class CostlySkillBlock extends StatelessWidget {
   /// Where to practise [skill]; no button when null.
   final String? topicId;
 
+  /// The weakest skill, offered as a link when [topicId] is null so the
+  /// block still leads to practice; ignored while [topicId] is set.
+  final WeakSkill? weakest;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
     final topicId = this.topicId;
+    final weakest = topicId == null ? this.weakest : null;
     return SkillsSection(
       rule: SkillsSectionRule.strong,
       child: Column(
@@ -67,6 +74,14 @@ class CostlySkillBlock extends StatelessWidget {
               label: SkillsCopy.practiseSkill,
               icon: AppIcons.forward,
               onPressed: () => context.go(AppRoutes.topic(topicId)),
+            ),
+          if (weakest != null)
+            LoadingButton(
+              key: const ValueKey('skills-costly-weakest'),
+              label: SkillsCopy.practiseNamed(weakest.name),
+              icon: AppIcons.forward,
+              variant: AppButtonVariant.tertiary,
+              onPressed: () => context.go(AppRoutes.topic(weakest.topicId)),
             ),
         ],
       ),

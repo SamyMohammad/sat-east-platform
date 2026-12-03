@@ -63,7 +63,8 @@ void main() {
       expect(overview.summary.recentCorrect, 0);
       expect(overview.summary.recentWindowDays, 0);
       expect(overview.summary.passMark, isNull);
-      expect(overview.skills.map((s) => s.correct), everyElement(0));
+      expect(overview.skills.map((s) => s.correct), everyElement(isNull));
+      expect(overview.skills.costliest, isNull);
     });
 
     test('ANL-01: unknown_band_is_thin', () {
