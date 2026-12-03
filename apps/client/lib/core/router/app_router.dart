@@ -29,6 +29,7 @@ import 'package:sat_east_client/features/notes/presentation/screens/notes_viewer
 import 'package:sat_east_client/features/practice/presentation/screens/practice_screen.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_screen.dart';
 import 'package:sat_east_client/features/skills/presentation/screens/skills_screen.dart';
@@ -425,18 +426,29 @@ GoRouter createRouter({
                       ),
                       GoRoute(
                         path: 'topics/:topicId/quiz/result',
-                        redirect: (context, state) => state.extra is QuizReport
+                        redirect: (context, state) =>
+                            state.extra is QuizReport ||
+                                state.extra is QuizResultArgs
                             ? null
                             : AppRoutes.topic(state.pathParameters['topicId']!),
-                        pageBuilder: (context, state) => sharedAxisPage(
-                          context,
-                          key: state.pageKey,
-                          child: QuizResultScreen(
-                            topicId: state.pathParameters['topicId']!,
-                            // The redirect above requires a report.
-                            report: state.extra! as QuizReport,
-                          ),
-                        ),
+                        pageBuilder: (context, state) {
+                          // The redirect above requires a report.
+                          final args = switch (state.extra) {
+                            final QuizResultArgs args => args,
+                            final report => QuizResultArgs(
+                              report: report! as QuizReport,
+                            ),
+                          };
+                          return sharedAxisPage(
+                            context,
+                            key: state.pageKey,
+                            child: QuizResultScreen(
+                              topicId: state.pathParameters['topicId']!,
+                              report: args.report,
+                              topicTitle: args.topicTitle,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ],

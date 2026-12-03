@@ -136,7 +136,7 @@ void main() {
     expect(
       tester.getTopLeft(find.text('By skill')).dy,
       greaterThan(
-        tester.getTopLeft(find.text('9 of 12 correct · Pass mark 70%')).dy,
+        tester.getTopLeft(find.text('9 of 12 correct · pass mark 70%')).dy,
       ),
     );
     semantics.dispose();

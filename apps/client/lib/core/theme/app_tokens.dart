@@ -131,6 +131,9 @@ abstract final class AppSize {
   /// Unlock celebration artboard (matches the Lottie composition).
   static const double unlockWidth = 184;
   static const double unlockHeight = 150;
+
+  /// Unlock celebration width on the quiz-pass band at 1024px and wider.
+  static const double unlockWidthWide = 240;
 }
 
 enum AppLayout {

@@ -15,7 +15,7 @@ void _resultTests() {
       expect(find.text('Quiz passed'), findsOneWidget);
       expect(find.text('75%'), findsOneWidget);
       expect(
-        find.text('9 of 12 correct · Pass mark 70%'),
+        find.text('9 of 12 correct · pass mark 70%'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -56,7 +56,7 @@ void _resultTests() {
           alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
         );
         expect(find.text('Quiz not passed'), findsOneWidget);
-        expect(find.text('8 of 12 correct · Pass mark 70%'), findsOneWidget);
+        expect(find.text('8 of 12 correct · pass mark 70%'), findsOneWidget);
         expect(
           find.text('You can retake it after $date $time.'),
           findsOneWidget,

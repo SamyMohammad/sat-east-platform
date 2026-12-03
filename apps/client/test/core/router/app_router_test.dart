@@ -30,6 +30,7 @@ import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_screen.dart';
 import 'package:sat_east_client/features/teacher/course_builder/presentation/cubit/course_builder_cubit.dart';
@@ -750,6 +751,38 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('LRN-03: quiz result route accepts report with topic title', (
+    tester,
+  ) async {
+    const report = QuizReport(
+      attemptId: 'a1',
+      scoreRaw: 9,
+      scoreTotal: 12,
+      scorePct: 75,
+      passMark: 75,
+      passed: true,
+      nextTopic: null,
+      retakeAt: null,
+    );
+    _viewport(tester, 360);
+    final router = createRouter();
+    addTearDown(router.dispose);
+    await _pumpRouter(tester, router);
+    router.go(
+      AppRoutes.quizResult('x'),
+      extra: const QuizResultArgs(report: report, topicTitle: 'Algebra'),
+    );
+    await tester.pumpAndSettle();
+    final screen = tester.widget<QuizResultScreen>(
+      find.byType(QuizResultScreen),
+    );
+    expect(screen.report, same(report));
+    expect(screen.topicTitle, 'Algebra');
+    expect(find.text('You passed Algebra'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('PRC-03: wrong quiz extra returns to topic without starting', (
     tester,

@@ -24,10 +24,23 @@ abstract final class QuizCopy {
     return '$raw of $total correct \u00b7 $value%';
   }
 
-  static String passMark(int mark) => LearningCopy.passMark(mark);
+  static String passMark(int mark) => 'pass mark $mark%';
 
   static String resultDetail(int raw, int total, int mark) =>
       '$raw of $total correct · ${passMark(mark)}';
+
+  static String passedHeading(String? topicTitle) =>
+      topicTitle == null ? 'You passed the quiz' : 'You passed $topicTitle';
+
+  static String nextOpen(String nextTitle) => '$nextTitle is open';
+
+  static const nextOpenLede = 'Start it while the method is fresh.';
+  static const nextNeedsAccessLede =
+      'Enter an activation code to open the next topic.';
+
+  static const tipLead = 'One thing to tighten:';
+
+  static String tip(String skill) => ' $skill. Practise this skill next.';
 
   static String retake(String localTime) =>
       'You can retake it after $localTime.';
