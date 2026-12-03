@@ -5,17 +5,18 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/core/theme/app_hues.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_copy.dart';
+import 'package:sat_east_client/features/course_map/presentation/course_map_marks.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_cubit.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_state.dart';
 import 'package:sat_east_client/features/course_map/presentation/screens/course_map_screen.dart';
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_row.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
-import 'package:sat_east_client/shared/widgets/topic_number_tile.dart';
+import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
 import '../course_map_fixtures.dart';
 
@@ -24,6 +25,7 @@ Future<void> _pump(
   CourseMapState state, {
   Size size = const Size(360, 800),
   FakeCourseMapCubit? cubit,
+  bool reduced = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -63,11 +65,42 @@ Future<void> _pump(
     MaterialApp.router(
       theme: AppTheme.light(),
       routerConfig: router,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+        child: child!,
+      ),
     ),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
 }
+
+const _passedNoScore = MapTopic(
+  id: 't0',
+  slug: 'expressions',
+  title: 'Expressions',
+  sortLabel: '1.0',
+  isFreePreview: false,
+  status: TopicStatus.completed,
+  lockReason: null,
+);
+const _passedScored = MapTopic(
+  id: 't1',
+  slug: 'linear',
+  title: 'Linear equations',
+  sortLabel: '1.1',
+  isFreePreview: false,
+  status: TopicStatus.completed,
+  lockReason: null,
+  bestScorePct: 92,
+);
+const _twoUnits = [
+  MapUnit(
+    title: 'Algebra',
+    topics: [_passedNoScore, _passedScored, openMapTopic],
+  ),
+  MapUnit(title: 'Advanced math', topics: [lockedMapTopic]),
+];
 
 void main() {
   testWidgets('CRS-06: preview banner shows copy', (tester) async {
@@ -106,6 +139,7 @@ void main() {
           home: Scaffold(
             body: TopicRow(
               topic: openMapTopic,
+              mark: TopicMark.open,
               justUnlocked: active,
               onUnlockComplete: onComplete,
             ),
@@ -124,43 +158,40 @@ void main() {
     expect(find.byKey(const ValueKey('unlock-lock')), findsNothing);
   });
 
-  testWidgets('map_topic_tiles_follow_unit_hues', (tester) async {
-    await _pump(tester, CourseMapLoaded(courseMapFixture()));
-    expect(
-      tester
-          .widgetList<TopicNumberTile>(find.byType(TopicNumberTile))
-          .map((tile) => tile.hue),
-      [SubjectHue.blue, SubjectHue.blue, SubjectHue.teal],
-    );
-  });
-
-  testWidgets('map_rows_show_number_tile_and_outline_only_the_open_row', (
+  testWidgets('LRN-01: discs follow the topic marks and show numbers', (
     tester,
   ) async {
-    await _pump(tester, CourseMapLoaded(courseMapFixture()));
-    expect(find.byIcon(AppIcons.topic), findsNothing);
-    for (final number in ['1.1', '1.2', '2.1']) {
+    await _pump(
+      tester,
+      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+    );
+    expect(
+      tester
+          .widgetList<PathRailDisc>(find.byType(PathRailDisc))
+          .map((disc) => disc.state),
+      [PathDiscState.passed, PathDiscState.current, PathDiscState.locked],
+    );
+    for (final number in ['1.1', '1.2']) {
       expect(
         find.descendant(
-          of: find.byType(TopicNumberTile),
+          of: find.byType(PathRailDisc),
           matching: find.text(number),
         ),
         findsOneWidget,
       );
     }
-    final open = tester.widget<Container>(
-      find
-          .ancestor(
-            of: find.text('Systems'),
-            matching: find.byType(Container),
-          )
-          .first,
+  });
+
+  testWidgets('LRN-01: an open topic that is not the continue topic is open', (
+    tester,
+  ) async {
+    await _pump(tester, CourseMapLoaded(courseMapFixture()));
+    expect(
+      tester.widget<PathRailDisc>(find.byType(PathRailDisc).at(1)).state,
+      PathDiscState.open,
     );
-    final decoration = open.decoration! as BoxDecoration;
-    final border = decoration.border! as Border;
-    expect(border.isUniform, isTrue);
-    expect(border.top.width, 1);
-    expect(decoration.borderRadius, BorderRadius.circular(12));
+    expect(find.text('Open'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
   });
 
   testWidgets('unlock_reduced_motion_shows_open_state', (tester) async {
@@ -173,9 +204,8 @@ void main() {
           child: Scaffold(
             body: TopicRow(
               topic: openMapTopic,
+              mark: TopicMark.open,
               justUnlocked: true,
-              hue: SubjectHue.teal,
-              connectFromPrevious: true,
               onUnlockComplete: () => acknowledged++,
             ),
           ),
@@ -196,8 +226,8 @@ void main() {
         home: Scaffold(
           body: TopicRow(
             topic: openMapTopic,
+            mark: TopicMark.open,
             justUnlocked: true,
-            connectFromPrevious: true,
             onUnlockComplete: () => acknowledged++,
           ),
         ),
@@ -228,12 +258,17 @@ void main() {
                 child: SingleChildScrollView(
                   child: Column(
                     children: [
-                      for (final topic in [
-                        completedMapTopic,
-                        openMapTopic,
-                        lockedMapTopic,
+                      for (final (topic, mark) in [
+                        (completedMapTopic, TopicMark.passed),
+                        (openMapTopic, TopicMark.open),
+                        (lockedMapTopic, TopicMark.locked),
                       ])
-                        TopicRow(topic: topic),
+                        TopicRow(topic: topic, mark: mark),
+                      const TopicRow(
+                        topic: openMapTopic,
+                        mark: TopicMark.current,
+                        step: PracticeStep(6, 10),
+                      ),
                     ],
                   ),
                 ),
@@ -242,9 +277,10 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Passed'), findsOneWidget);
       expect(find.text('Open'), findsOneWidget);
       expect(find.text('Locked'), findsOneWidget);
+      expect(find.text('Practice · 6 of 10 done'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -287,14 +323,16 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, CourseMapLoaded(courseMapFixture()));
+    // Units fade in once; their rows join semantics as the reveal ends.
+    await tester.pumpAndSettle();
     expect(
-      find.bySemanticsLabel('1.1 Linear equations, Completed, Free'),
+      find.bySemanticsLabel('1.1 Linear equations, Passed, Free'),
       findsOne,
     );
     expect(find.bySemanticsLabel('1.2 Systems, Open'), findsOne);
     expect(
       find.bySemanticsLabel(
-        '2.1 Quadratics, Locked, Pass the Systems quiz to unlock',
+        '2.1 Quadratics, Locked, Pass the Systems quiz to open',
       ),
       findsOne,
     );
@@ -306,10 +344,11 @@ void main() {
   ) async {
     await _pump(tester, CourseMapLoaded(courseMapFixture()));
     expect(find.byIcon(AppIcons.correct), findsOneWidget);
-    expect(find.byIcon(AppIcons.locked), findsOneWidget);
+    // The locked disc and the locked status both show the lock.
+    expect(find.byIcon(AppIcons.locked), findsNWidgets(2));
     expect(find.byIcon(AppIcons.next), findsNWidgets(2));
     expect(find.text('Free'), findsOneWidget);
-    expect(find.text('Pass the Systems quiz to unlock'), findsOneWidget);
+    expect(find.text('Pass the Systems quiz to open'), findsOneWidget);
   });
 
   testWidgets('L-1: units without a title render no header', (tester) async {
@@ -349,24 +388,131 @@ void main() {
     expect(find.text('topic:t2'), findsOneWidget);
   });
 
-  testWidgets('L-1: continue card shows copy and navigates', (tester) async {
+  testWidgets('LRN-01: current topic card shows the step and continues', (
+    tester,
+  ) async {
     await _pump(
       tester,
-      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+      CourseMapLoaded(
+        courseMapFixture(continueTopic: continueMapTopic),
+        step: const PracticeStep(6, 10),
+      ),
     );
-    expect(find.text('Continue where you left off'), findsOneWidget);
-    expect(find.text('Systems · Algebra'), findsOneWidget);
+    expect(find.text('In progress · step 3 of 5'), findsOneWidget);
+    expect(find.text('Practice · 6 of 10 done'), findsOneWidget);
+    final filled = [
+      for (var i = 0; i < CurrentStep.total; i++)
+        tester.widget<Container>(find.byKey(ValueKey('mini-step-$i'))),
+    ].where((s) => (s.decoration! as BoxDecoration).color!.a == 1).length;
+    expect(filled, 3);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('topic:t2'), findsOneWidget);
   });
 
-  testWidgets('L-1: continue card is hidden when there is no continue topic', (
+  testWidgets('LRN-01: without a step the current card is a bare Continue', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+    );
+    expect(find.text('In progress'), findsOneWidget);
+    expect(find.textContaining('Practice'), findsNothing);
+    expect(find.byKey(const ValueKey('mini-step-0')), findsNothing);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('topic:t2'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: a finished course shows no current card', (
     tester,
   ) async {
     await _pump(tester, CourseMapLoaded(courseMapFixture()));
-    expect(find.text('Continue where you left off'), findsNothing);
+    expect(find.text('Continue'), findsNothing);
+    expect(find.textContaining('In progress'), findsNothing);
   });
+
+  testWidgets('LRN-01: head shows the course, method and X/Y passed', (
+    tester,
+  ) async {
+    await _pump(tester, CourseMapLoaded(courseMapFixture(units: _twoUnits)));
+    expect(find.text('SAT Math'), findsOneWidget);
+    expect(find.text(CourseMapCopy.headSubtitle), findsOneWidget);
+    expect(find.text('2/4'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: each unit shows its own X of Y topics passed', (
+    tester,
+  ) async {
+    await _pump(tester, CourseMapLoaded(courseMapFixture(units: _twoUnits)));
+    expect(find.text('2 of 3 topics passed'), findsOneWidget);
+    expect(find.text('0 of 1 topics passed'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: passed shows the best score, or just Passed', (
+    tester,
+  ) async {
+    await _pump(tester, CourseMapLoaded(courseMapFixture(units: _twoUnits)));
+    expect(find.text('Passed · 92%'), findsOneWidget);
+    expect(find.text('Passed'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: a lock reason names the quiz in the earlier unit', (
+    tester,
+  ) async {
+    await _pump(tester, CourseMapLoaded(courseMapFixture(units: _twoUnits)));
+    expect(find.text('Locked'), findsOneWidget);
+    expect(find.text('Pass the Systems quiz to open'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: reduced motion shows filled progress at once', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CourseMapLoaded(courseMapFixture(units: _twoUnits)),
+      reduced: true,
+    );
+    expect(
+      tester
+          .widget<FractionallySizedBox>(
+            find.byKey(const ValueKey('course-progress-fill')),
+          )
+          .widthFactor,
+      .5,
+    );
+    expect(
+      tester
+          .widget<FractionallySizedBox>(
+            find.byKey(const ValueKey('path-rail-fill')).first,
+          )
+          .heightFactor,
+      2 / 3,
+    );
+  });
+
+  for (final (width, wide) in [(360.0, false), (1280.0, true)]) {
+    testWidgets('LRN-01: head layout at ${width.toInt()} (wide: $wide)', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        CourseMapLoaded(courseMapFixture(units: _twoUnits)),
+        size: Size(width, 800),
+      );
+      final title = tester.widget<Text>(find.text('SAT Math'));
+      expect(title.style?.fontSize, wide ? 40 : 32);
+      final subtitle = tester.getRect(
+        find.text(CourseMapCopy.headSubtitle),
+      );
+      final count = tester.getRect(find.text('2/4'));
+      // Wide: progress sits beside the heading; narrow: below it.
+      expect(count.top < subtitle.bottom, wide);
+      expect(count.left > subtitle.right, wide);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('L-1: a course with no units shows the empty state', (
     tester,

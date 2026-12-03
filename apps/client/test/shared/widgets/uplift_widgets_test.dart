@@ -10,6 +10,7 @@ import 'package:sat_east_client/shared/widgets/painters/band_painter.dart';
 import 'package:sat_east_client/shared/widgets/painters/rising_curve_painter.dart';
 import 'package:sat_east_client/shared/widgets/path_rail.dart';
 import 'package:sat_east_client/shared/widgets/rising_curve_progress.dart';
+import 'package:sat_east_client/shared/widgets/tint_grid_surface.dart';
 import 'package:sat_east_client/shared/widgets/unlock_celebration.dart';
 
 Widget _host(Widget child, {bool reduced = false, bool dark = false}) =>
@@ -82,6 +83,30 @@ void main() {
         const Offset(16, 16),
       );
     });
+  });
+
+  group('TintGridSurface', () {
+    for (final dark in [false, true]) {
+      testWidgets('LRN-01: tint grid paints the grid alone ($dark)', (t) async {
+        final colors = dark ? AppColors.dark : AppColors.light;
+        await t.pumpWidget(
+          _host(const TintGridSurface(child: Text('Head')), dark: dark),
+        );
+        final painter = t
+            .widgetList<CustomPaint>(
+              find.descendant(
+                of: find.byType(TintGridSurface),
+                matching: find.byType(CustomPaint),
+              ),
+            )
+            .map((p) => p.painter)
+            .whereType<BandPainter>()
+            .single;
+        expect(painter.grid, colors.tintGrid);
+        expect(painter.glow, isNull);
+        expect(find.text('Head'), findsOneWidget);
+      });
+    }
   });
 
   group('RisingCurveProgress', () {
@@ -204,6 +229,27 @@ void main() {
               as BoxDecoration;
       expect(deco.boxShadow, hasLength(1));
       expect(find.text('1.4'), findsOneWidget);
+    });
+
+    testWidgets('LRN-01: open disc shows its number without the outer ring', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        _host(const PathRailDisc(state: PathDiscState.open, label: '1.6')),
+      );
+      final deco =
+          t
+                  .widget<DecoratedBox>(
+                    find.descendant(
+                      of: find.byType(PathRailDisc),
+                      matching: find.byType(DecoratedBox),
+                    ),
+                  )
+                  .decoration
+              as BoxDecoration;
+      expect(deco.boxShadow, isNull);
+      expect(deco.color, AppColors.light.background);
+      expect(find.text('1.6'), findsOneWidget);
     });
 
     testWidgets('uplift: locked disc shows the lock icon, not the number', (

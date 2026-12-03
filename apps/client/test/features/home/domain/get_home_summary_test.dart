@@ -7,15 +7,15 @@ import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
-import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
 import 'package:sat_east_client/features/home/domain/repositories/home_settings_repository.dart';
 import 'package:sat_east_client/features/home/domain/usecases/get_home_summary.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 
-import 'current_step_test.dart' as fixtures;
+import '../../topic/domain/current_step_test.dart' as fixtures;
 
 class _MapRepository extends Mock implements CourseMapRepository {}
 

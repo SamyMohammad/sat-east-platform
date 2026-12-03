@@ -7,14 +7,16 @@ import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/core/theme/app_type.dart';
 
 /// State of a topic disc on the path rail.
-enum PathDiscState { passed, current, locked }
+enum PathDiscState { passed, current, open, locked }
 
 /// A 40px topic disc on the path rail (the landing method path).
 ///
 /// Passed is a navy disc with a Baby Blue ring and the [label]; current is a
 /// ground disc with a `rail` ring and a soft outer ring; locked is a surface
-/// disc with the lock icon. Status is never colour alone: the caller shows
-/// the status word beside the disc, as the course map row does.
+/// disc with the lock icon; open is the current disc without the soft outer
+/// ring (an open topic that is not the one to continue). Status is never
+/// colour alone: the caller shows the status word beside the disc, as the
+/// course map row does.
 class PathRailDisc extends StatelessWidget {
   const PathRailDisc({required this.state, required this.label, super.key});
 
@@ -38,7 +40,7 @@ class PathRailDisc extends StatelessWidget {
         colors.bandAccent,
         AppStroke.strong,
       ),
-      PathDiscState.current => (
+      PathDiscState.current || PathDiscState.open => (
         colors.background,
         colors.ink,
         colors.rail,
@@ -70,10 +72,18 @@ class PathRailDisc extends StatelessWidget {
         child: Center(
           child: state == PathDiscState.locked
               ? Icon(AppIcons.locked, size: AppSize.iconStatus, color: ink)
-              : Text(
-                  label,
-                  textDirection: TextDirection.ltr,
-                  style: AppType.discLabel.copyWith(color: ink),
+              // The disc is a fixed size; large text scales the number
+              // down to fit instead of spilling over the ring.
+              : Padding(
+                  padding: const EdgeInsets.all(AppSpace.s1),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      textDirection: TextDirection.ltr,
+                      style: AppType.discLabel.copyWith(color: ink),
+                    ),
+                  ),
                 ),
         ),
       ),

@@ -4,8 +4,14 @@ import 'package:sat_east_client/features/topic/domain/entities/topic_homework.da
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 
+/// The step a student is on inside a topic: video, notes, practice,
+/// homework, then quiz.
 sealed class CurrentStep extends Equatable {
   const CurrentStep();
+
+  /// How many steps a topic has; [index] runs from 1 to [total].
+  static const int total = 5;
+
   int get index;
 }
 

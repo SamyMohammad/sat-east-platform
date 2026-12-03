@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
-import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';

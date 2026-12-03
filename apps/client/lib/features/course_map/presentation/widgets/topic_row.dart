@@ -2,53 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
-import 'package:sat_east_client/core/theme/app_hues.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_copy.dart';
-import 'package:sat_east_client/features/course_map/presentation/widgets/topic_path.dart';
+import 'package:sat_east_client/features/course_map/presentation/course_map_marks.dart';
+import 'package:sat_east_client/features/course_map/presentation/widgets/current_topic_card.dart';
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_unlock.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_chip.dart';
-import 'package:sat_east_client/shared/widgets/topic_number_tile.dart';
+import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
+/// Space above a row's disc; the unit rail starts from the first disc centre.
+const double topicRowTop = AppSpace.s2;
+
+/// One topic on the unit's path rail: disc, title, status line and, for the
+/// current topic, the inline card with its step and Continue.
 class TopicRow extends StatelessWidget {
   const TopicRow({
     required this.topic,
+    required this.mark,
     super.key,
-    this.hue = SubjectHue.blue,
+    this.step,
     this.justUnlocked = false,
-    this.connectFromPrevious = false,
-    this.hasPrevious = false,
-    this.hasNext = false,
-    this.nextLocked = false,
     this.onUnlockComplete,
   });
 
   final MapTopic topic;
-  final SubjectHue hue;
+  final TopicMark mark;
+
+  /// The current topic's step; only read when [mark] is current.
+  final CurrentStep? step;
   final bool justUnlocked;
-  final bool connectFromPrevious;
-
-  /// A topic sits above / below this one in the same unit; the row draws its
-  /// half of the path to it.
-  final bool hasPrevious;
-  final bool hasNext;
-  final bool nextLocked;
   final VoidCallback? onUnlockComplete;
-
-  void _open(BuildContext context) =>
-      context.go(AppRoutes.topic(topic.id), extra: topic.title);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final colors = context.appColors;
-    final status = topic.status;
-    final locked = status == TopicStatus.locked;
-    final open = status == TopicStatus.open;
-    final titleColor = locked ? colors.inkSecondary : scheme.onSurface;
+    final locked = mark == TopicMark.locked;
+    final current = mark == TopicMark.current;
     final reason = topic.lockReason;
     final lockLine = !locked
         ? null
@@ -60,108 +53,94 @@ class TopicRow extends StatelessWidget {
             null => null,
           };
     final canActivate = locked && reason is NeedsAccess;
-    final actionable = !locked || canActivate;
-    void onTap() =>
-        canActivate ? context.go(AppRoutes.activate) : _open(context);
+    final actionable = !current && (!locked || canActivate);
+    void onTap() => canActivate
+        ? context.go(AppRoutes.activate)
+        : context.go(AppRoutes.topic(topic.id), extra: topic.title);
 
-    final statusWord = switch (status) {
-      TopicStatus.completed => CourseMapCopy.statusCompleted,
-      TopicStatus.open => CourseMapCopy.statusOpen,
-      TopicStatus.locked => CourseMapCopy.statusLocked,
-    };
-    final statusIcon = switch (status) {
-      TopicStatus.completed => AppIcons.correct,
-      TopicStatus.open => AppIcons.unselected,
-      TopicStatus.locked => AppIcons.locked,
+    final statusWord = switch (mark) {
+      TopicMark.passed => CourseMapCopy.passed(topic.bestScorePct),
+      TopicMark.current => CourseMapCopy.inProgress(step),
+      TopicMark.open => CourseMapCopy.statusOpen,
+      TopicMark.locked => CourseMapCopy.statusLocked,
     };
 
-    final lineColor = hue.color(theme.brightness);
-    final dashColor = colors.inkTertiary;
-    TopicPathSegment segment({required bool solid}) =>
-        TopicPathSegment(solid: solid, color: solid ? lineColor : dashColor);
-    final solidIn = connectFromPrevious && !locked;
-    final body = Container(
-      constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.s3,
-        vertical: AppSpace.s3,
-      ),
-      decoration: BoxDecoration(
-        color: open ? colors.brandWash : null,
-        borderRadius: open ? BorderRadius.circular(AppRadius.card) : null,
-        border: open
-            ? Border.all(color: colors.brand)
-            : Border(bottom: BorderSide(color: colors.line)),
-      ),
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpace.s2),
+        Text(
+          topic.title,
+          style: locked
+              ? theme.textTheme.bodyLarge?.copyWith(
+                  color: colors.inkSecondary,
+                  fontWeight: FontWeight.w500,
+                )
+              : theme.textTheme.titleMedium?.copyWith(color: colors.ink),
+          textDirection: TextDirection.ltr,
+        ),
+        const SizedBox(height: AppSpace.s1),
+        Wrap(
+          spacing: AppSpace.s3,
+          runSpacing: AppSpace.s1,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _Status(mark: mark, word: statusWord),
+            if (lockLine != null)
+              Text(
+                lockLine,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.inkSecondary,
+                ),
+              ),
+            if (topic.isFreePreview)
+              const AppChip(label: CourseMapCopy.freeChip),
+          ],
+        ),
+      ],
+    );
+
+    final row = Padding(
+      padding: const EdgeInsets.only(top: topicRowTop, bottom: AppSpace.s4),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Opacity(
-            opacity: locked ? AppOpacity.eliminated : 1,
-            child: TopicNumberTile(topic.sortLabel, hue: hue),
+          PathRailDisc(
+            state: switch (mark) {
+              TopicMark.passed => PathDiscState.passed,
+              TopicMark.current => PathDiscState.current,
+              TopicMark.open => PathDiscState.open,
+              TopicMark.locked => PathDiscState.locked,
+            },
+            label: topic.sortLabel,
           ),
-          const SizedBox(width: AppSpace.s3),
+          const SizedBox(width: AppSpace.s4),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  topic.title,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: titleColor),
-                  textDirection: TextDirection.ltr,
-                ),
-                Wrap(
-                  spacing: AppSpace.s2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Icon(
-                      statusIcon,
-                      size: AppSize.iconSmall,
-                      color: status == TopicStatus.completed
-                          ? colors.correct
-                          : titleColor,
-                    ),
-                    Text(
-                      statusWord,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: titleColor,
+            child: current
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ExcludeSemantics(child: header),
+                      const SizedBox(height: AppSpace.s3),
+                      CurrentTopicCard(
+                        topicId: topic.id,
+                        topicTitle: topic.title,
+                        step: step,
                       ),
-                    ),
-                    if (topic.isFreePreview)
-                      const AppChip(label: CourseMapCopy.freeChip),
-                  ],
-                ),
-                if (lockLine != null)
-                  Text(
-                    lockLine,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.inkSecondary,
-                    ),
-                  ),
-              ],
-            ),
+                    ],
+                  )
+                : header,
           ),
-          if (!locked)
-            Icon(
-              AppIcons.next,
-              color: open ? scheme.primary : scheme.onSurfaceVariant,
+          if (actionable)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s2),
+              child: Icon(AppIcons.next, color: colors.inkTertiary),
             ),
         ],
       ),
     );
 
-    final content = CustomPaint(
-      foregroundPainter: TopicPathPainter(
-        upper: hasPrevious && !solidIn ? segment(solid: false) : null,
-        lower: hasNext
-            ? segment(
-                solid: status == TopicStatus.completed && !nextLocked,
-              )
-            : null,
-      ),
-      child: body,
-    );
-
-    // The row hides its children from semantics, so the label must carry
+    // The header is hidden from semantics, so the label must carry
     // everything a sighted user sees: status, the lock reason and the chip.
     final label = [
       '${topic.sortLabel} ${topic.title}',
@@ -172,18 +151,57 @@ class TopicRow extends StatelessWidget {
 
     return TopicUnlock(
       active: justUnlocked,
-      connectFromPrevious: solidIn,
-      hue: hue,
+      discTop: topicRowTop,
       onComplete: onUnlockComplete,
-      child: Semantics(
-        container: true,
-        label: label,
-        button: actionable,
-        enabled: actionable,
-        excludeSemantics: true,
-        onTap: actionable ? onTap : null,
-        child: !actionable ? content : InkWell(onTap: onTap, child: content),
-      ),
+      child: current
+          // The card keeps its own semantics so Continue stays reachable.
+          ? Semantics(container: true, label: label, child: row)
+          : Semantics(
+              container: true,
+              label: label,
+              button: actionable,
+              enabled: actionable,
+              excludeSemantics: true,
+              onTap: actionable ? onTap : null,
+              child: actionable ? InkWell(onTap: onTap, child: row) : row,
+            ),
+    );
+  }
+}
+
+/// Status icon and word; the word always carries the meaning.
+class _Status extends StatelessWidget {
+  const _Status({required this.mark, required this.word});
+
+  final TopicMark mark;
+  final String word;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final (icon, color) = switch (mark) {
+      TopicMark.passed => (AppIcons.correct, colors.correct),
+      TopicMark.locked => (AppIcons.locked, colors.inkTertiary),
+      TopicMark.open => (AppIcons.unselected, colors.inkSecondary),
+      TopicMark.current => (null, colors.inkSecondary),
+    };
+    final text = Text(
+      word,
+      style:
+          (icon == null
+                  ? theme.textTheme.bodySmall
+                  : theme.textTheme.labelLarge)
+              ?.copyWith(color: color),
+    );
+    if (icon == null) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: AppSize.iconStatus, color: color),
+        const SizedBox(width: AppSpace.s1),
+        Flexible(child: text),
+      ],
     );
   }
 }

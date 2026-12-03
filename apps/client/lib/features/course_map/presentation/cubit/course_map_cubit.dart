@@ -2,13 +2,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
-import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
+import 'package:sat_east_client/features/course_map/domain/usecases/get_course_map_overview.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_state.dart';
 
 class CourseMapCubit extends Cubit<CourseMapState> {
-  CourseMapCubit(this._repository) : super(const CourseMapLoading());
+  CourseMapCubit(this._getOverview) : super(const CourseMapLoading());
 
-  final CourseMapRepository _repository;
+  final GetCourseMapOverview _getOverview;
 
   int _loadVersion = 0;
   CourseMap? _previous;
@@ -19,10 +19,11 @@ class CourseMapCubit extends Cubit<CourseMapState> {
     _slug = slug;
     final version = ++_loadVersion;
     if (state is! CourseMapLoaded) emit(const CourseMapLoading());
-    final result = await _repository.getCourseMap(slug: slug);
+    final result = await _getOverview(slug: slug);
     if (isClosed || version != _loadVersion) return;
     switch (result) {
-      case Success(:final value):
+      case Success(value: final overview):
+        final value = overview.map;
         final previous = _previous;
         final locked = previous?.courseId == value.courseId
             ? {
@@ -38,7 +39,13 @@ class CourseMapCubit extends Cubit<CourseMapState> {
                 topic.id,
         };
         _previous = value;
-        emit(CourseMapLoaded(value, justUnlocked: Set.unmodifiable(unlocked)));
+        emit(
+          CourseMapLoaded(
+            value,
+            justUnlocked: Set.unmodifiable(unlocked),
+            step: overview.step,
+          ),
+        );
       case Failure(:final error):
         emit(CourseMapFailed(error));
     }
@@ -48,7 +55,7 @@ class CourseMapCubit extends Cubit<CourseMapState> {
     if (isClosed) return;
     final current = state;
     if (current is CourseMapLoaded && current.justUnlocked.isNotEmpty) {
-      emit(CourseMapLoaded(current.map));
+      emit(CourseMapLoaded(current.map, step: current.step));
     }
   }
 

@@ -1,6 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
-import 'package:sat_east_client/features/home/domain/entities/current_step.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 
 sealed class HomeSummary extends Equatable {
   const HomeSummary(this.firstName);
