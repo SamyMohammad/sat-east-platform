@@ -66,12 +66,23 @@ class AppChartTheme {
     ),
   );
 
-  /// Dashed pass-mark line at [y] in the correct colour.
-  HorizontalLine passMark(double y) => HorizontalLine(
+  /// Dashed pass-mark line at [y] in the correct colour, with [label] above
+  /// its end when given.
+  HorizontalLine passMark(double y, {String? label}) => HorizontalLine(
     y: y,
     color: colors.correct,
     strokeWidth: AppStroke.badge,
     dashArray: [AppStroke.dash.toInt(), AppStroke.dash.toInt()],
+    label: HorizontalLineLabel(
+      show: label != null,
+      alignment: Alignment.topRight,
+      padding: const EdgeInsets.only(bottom: AppSpace.s1),
+      style: axisLabel.copyWith(
+        color: colors.correct,
+        fontWeight: FontWeight.w600,
+      ),
+      labelResolver: (_) => label ?? '',
+    ),
   );
 
   /// Tooltip on a `raised` ground with `ink` text.

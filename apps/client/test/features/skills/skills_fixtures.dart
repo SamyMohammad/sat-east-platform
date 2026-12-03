@@ -7,6 +7,7 @@ const Map<String, Object?> skillsPayload = {
     'graded_answers': 31,
     'trend_min_answers': 10,
     'strong_at': 75,
+    'pass_mark': 75,
   },
   'skills': [
     {
@@ -15,6 +16,7 @@ const Map<String, Object?> skillsPayload = {
       'domain': 'Algebra',
       'mastery': 82.5,
       'attempts': 9,
+      'correct': 8,
       'band': 'strong',
       'accuracy': 82.0,
       'avg_time_ms': 72000,
@@ -29,6 +31,7 @@ const Map<String, Object?> skillsPayload = {
       'domain': 'Algebra',
       'mastery': 41,
       'attempts': 7,
+      'correct': 3,
       'band': 'weak',
       'accuracy': 50.0,
       'avg_time_ms': 45000,
@@ -40,6 +43,7 @@ const Map<String, Object?> skillsPayload = {
       'domain': 'Geometry',
       'mastery': null,
       'attempts': 2,
+      'correct': 1,
       'band': 'thin',
       'accuracy': null,
       'avg_time_ms': null,
@@ -108,6 +112,7 @@ final skillsOverviewFixture = SkillsOverview(
     gradedAnswers: 31,
     trendMinAnswers: 10,
     strongAt: 75,
+    passMark: 75,
   ),
   skills: [
     SkillMastery(
@@ -116,6 +121,7 @@ final skillsOverviewFixture = SkillsOverview(
       domain: 'Algebra',
       mastery: 82.5,
       attempts: 9,
+      correct: 8,
       band: MasteryBand.strong,
       accuracy: 82,
       avgTime: const Duration(seconds: 72),
@@ -130,6 +136,7 @@ final skillsOverviewFixture = SkillsOverview(
       domain: 'Algebra',
       mastery: 41,
       attempts: 7,
+      correct: 3,
       band: MasteryBand.weak,
       accuracy: 50,
       avgTime: Duration(seconds: 45),
@@ -140,6 +147,7 @@ final skillsOverviewFixture = SkillsOverview(
       domain: 'Geometry',
       mastery: null,
       attempts: 2,
+      correct: 1,
       band: MasteryBand.thin,
     ),
   ],

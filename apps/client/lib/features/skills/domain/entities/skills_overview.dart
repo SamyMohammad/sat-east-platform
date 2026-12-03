@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 
 /// Mastery level of a skill or topic. [thin] means too few answers to rate.
@@ -51,7 +53,8 @@ class SkillsSummary extends Equatable {
   ];
 }
 
-/// One skill with its mastery (0-100); [mastery] is null while [band] is thin.
+/// One skill with its mastery (0-100). A [MasteryBand.thin] skill is unrated
+/// (too few answers) even when the server sends a [mastery] for it.
 class SkillMastery extends Equatable {
   const SkillMastery({
     required this.code,
@@ -60,7 +63,7 @@ class SkillMastery extends Equatable {
     required this.mastery,
     required this.attempts,
     required this.band,
-    this.correct = 0,
+    this.correct,
     this.accuracy,
     this.avgTime,
     this.history = const [],
@@ -73,8 +76,9 @@ class SkillMastery extends Equatable {
   final int attempts;
   final MasteryBand band;
 
-  /// Correct answers behind [attempts]; misses are `attempts - correct`.
-  final int correct;
+  /// Correct answers behind [attempts]; null when the server does not send
+  /// it (older servers), and then the misses are unknown.
+  final int? correct;
 
   /// Share of correct answers (0-100); null when there are no attempts.
   final double? accuracy;
@@ -98,6 +102,53 @@ class SkillMastery extends Equatable {
     avgTime,
     history,
   ];
+}
+
+/// Wrong answers behind a skill's mastery.
+extension SkillMisses on SkillMastery {
+  /// `attempts - correct`, never below zero; 0 when [correct] is unknown, so
+  /// such a skill never counts as losing answers.
+  int get misses {
+    final correct = this.correct;
+    return correct == null ? 0 : math.max(0, attempts - correct);
+  }
+}
+
+/// Where the student loses answers, for the "costs you the most" block and
+/// the missed-answers chart.
+extension SkillsByMisses on List<SkillMastery> {
+  /// Skills with at least one known miss, most misses first; ties go to more
+  /// attempts, then keep list order. Skills with unknown `correct` are left
+  /// out.
+  List<SkillMastery> get byMisses {
+    final missed =
+        [
+          for (final (index, skill) in indexed)
+            if (skill.misses > 0) (index, skill),
+        ]..sort((a, b) {
+          final byMisses = b.$2.misses.compareTo(a.$2.misses);
+          if (byMisses != 0) return byMisses;
+          final byAttempts = b.$2.attempts.compareTo(a.$2.attempts);
+          if (byAttempts != 0) return byAttempts;
+          return a.$1.compareTo(b.$1);
+        });
+    return [for (final (_, skill) in missed) skill];
+  }
+
+  /// The rated skill (band not thin) that costs the most answers; null when
+  /// no rated skill has a miss. Thin skills still count in [byMisses].
+  SkillMastery? get costliest {
+    for (final skill in byMisses) {
+      if (skill.band != MasteryBand.thin) return skill;
+    }
+    return null;
+  }
+
+  /// [skill]'s misses as a share (0-1) of the most misses in this list.
+  double missShare(SkillMastery skill) {
+    final most = fold(0, (most, s) => math.max(most, s.misses));
+    return most == 0 ? 0 : skill.misses / most;
+  }
 }
 
 /// Mean mastery of one domain; [mean] is null while no skill is practised.
@@ -183,13 +234,8 @@ class TrendPoint extends Equatable {
   List<Object?> get props => [weekStart, mastery];
 }
 
-/// Week-over-week change.
+/// Change across a run of weeks.
 extension TrendDelta on List<TrendPoint> {
-  /// Rounded change between the last two points; null with fewer than two.
-  int? get weeklyDelta => length < 2
-      ? null
-      : (this[length - 1].mastery.round() - this[length - 2].mastery.round());
-
   /// Rounded change from the first to the last point (the span a sparkline
   /// shows); null with fewer than two points.
   int? get spanDelta =>
@@ -237,6 +283,15 @@ class SkillsOverview extends Equatable {
 
   /// Mean mastery per domain, for the radar; empty when nothing is tagged.
   final List<DomainMastery> domains;
+
+  /// Topic to practise skill [code] in, when the server named one (only weak
+  /// skills carry a topic).
+  String? practiseTopicFor(String code) {
+    for (final w in weak) {
+      if (w.code == code) return w.topicId;
+    }
+    return null;
+  }
 
   @override
   List<Object?> get props => [summary, skills, weak, trend, topics, domains];

@@ -260,19 +260,4 @@ void main() {
       expect(SkillsCopy.domainValue(_d('A', null)), 'Not started');
     });
   });
-
-  group('ANL-01b: TrendDelta', () {
-    test('ANL-01b: delta_of_last_two_points', () {
-      expect([_p(5, 40), _p(12, 50), _p(19, 56)].weeklyDelta, 6);
-    });
-
-    test('ANL-01b: negative_delta', () {
-      expect([_p(12, 60), _p(19, 57)].weeklyDelta, -3);
-    });
-
-    test('ANL-01b: fewer_than_two_points_has_no_delta', () {
-      expect([_p(19, 57)].weeklyDelta, isNull);
-      expect(<TrendPoint>[].weeklyDelta, isNull);
-    });
-  });
 }

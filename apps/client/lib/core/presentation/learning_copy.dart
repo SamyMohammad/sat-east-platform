@@ -8,4 +8,7 @@ abstract final class LearningCopy {
   static const expiredBody = 'Your access has ended. Contact your teacher.';
   static const networkBody = 'Check your connection and try again.';
   static const genericBody = 'Something went wrong. Try again.';
+
+  /// "Pass mark 75%" (quiz result, skills trend).
+  static String passMark(int mark) => 'Pass mark $mark%';
 }

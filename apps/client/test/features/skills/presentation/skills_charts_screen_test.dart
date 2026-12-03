@@ -16,7 +16,6 @@ import 'package:sat_east_client/features/skills/presentation/widgets/domain_rada
 import 'package:sat_east_client/features/skills/presentation/widgets/mastery_band_chip.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/mastery_trend_chart.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/skill_sparkline.dart';
-import 'package:sat_east_client/shared/widgets/growing_bar.dart';
 
 import '../skills_fixtures.dart';
 
@@ -207,14 +206,17 @@ void main() {
       expect(tester.getRect(row).right, lessThanOrEqualTo(360));
     });
 
-    testWidgets('ANL-01b: narrow_radar_fills_the_card_width', (tester) async {
+    testWidgets('ANL-01b: narrow_radar_fills_the_section_width', (
+      tester,
+    ) async {
       await _pump(tester, _overview(domains: _fourDomains));
 
+      // Flat section (ADR-010): no card padding around the plot.
       final card = tester.getRect(find.byType(DomainRadarCard));
       final plot = tester.getRect(
         find.byKey(const ValueKey('radar-plot')),
       );
-      expect(plot.width, closeTo(card.width - 2 * 16, 0.5));
+      expect(plot.width, closeTo(card.width, 0.5));
       expect(plot.height, greaterThan(plot.width * 0.9));
     });
 
@@ -316,10 +318,15 @@ void main() {
       );
       expect(find.textContaining('Focus next'), findsNothing);
 
+      // The radar now sits below the missed answers: bring it on screen.
+      await tester.ensureVisible(chip);
+      await tester.pumpAndSettle();
+      final before = _scrollOffset(tester);
+
       await tester.tap(chip);
       await tester.pumpAndSettle();
 
-      expect(_scrollOffset(tester), greaterThan(0));
+      expect(_scrollOffset(tester), greaterThan(before));
       expect(find.text('topic:t2'), findsNothing);
     });
 
@@ -337,47 +344,74 @@ void main() {
       expect(find.text('Domain mastery'), findsNothing);
     });
 
-    testWidgets('ANL-01b: radar_sits_right_after_the_header', (tester) async {
+    testWidgets('ANL-01: radar_follows_missed_answers_in_main_column', (
+      tester,
+    ) async {
       await _pump(tester, _overview(domains: _fourDomains));
 
       final radar = tester.getTopLeft(find.text('Domain mastery')).dy;
-      final summary = tester
-          .getTopLeft(find.text('12 of 40 questions solved'))
-          .dy;
-      expect(radar, lessThan(summary));
+      final missed = tester.getTopLeft(find.text('Missed answers by skill')).dy;
+      final trend = tester.getTopLeft(find.text('Weekly mastery')).dy;
+      expect(radar, greaterThan(missed));
+      expect(radar, lessThan(trend));
     });
 
     testWidgets('ANL-01b: tapping_a_legend_row_scrolls_to_the_domain', (
       tester,
     ) async {
       await _pump(tester, _overview(domains: _fourDomains), height: 600);
-      expect(_scrollOffset(tester), 0);
+      final legend = find.byKey(const ValueKey('radar-legend-Geometry'));
+      await tester.ensureVisible(legend);
+      await tester.pumpAndSettle();
+      final before = _scrollOffset(tester);
 
-      await tester.tap(find.byKey(const ValueKey('radar-legend-Geometry')));
+      await tester.tap(legend);
       await tester.pumpAndSettle();
 
-      expect(_scrollOffset(tester), greaterThan(0));
-      expect(tester.getTopLeft(find.text('Geometry').last).dy, lessThan(600));
+      expect(_scrollOffset(tester), greaterThan(before));
+      final heading = tester.getTopLeft(find.text('Geometry').last).dy;
+      expect(heading, inInclusiveRange(0, 600));
     });
 
     testWidgets('ANL-01b: tapping_an_axis_label_scrolls_to_the_domain', (
       tester,
     ) async {
+      // Enough Algebra rows that the Geometry heading in the side column
+      // starts well below the radar.
       await _pump(
         tester,
-        _overview(domains: _fourDomains),
+        _overview(
+          domains: _fourDomains,
+          skills: [
+            for (var i = 0; i < 12; i++)
+              SkillMastery(
+                code: 'ALG.$i',
+                name: 'Algebra skill $i',
+                domain: 'Algebra',
+                mastery: 70,
+                attempts: 6,
+                correct: 6,
+                band: MasteryBand.building,
+              ),
+            skillsOverviewFixture.skills.last,
+          ],
+        ),
         width: 1280,
         height: 600,
       );
-      expect(_scrollOffset(tester), 0);
+      final label = find.text('Geometry · 41 · Weak');
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      final before = _scrollOffset(tester);
 
-      await tester.tap(find.text('Geometry · 41 · Weak'));
+      await tester.tap(label);
       await tester.pumpAndSettle();
 
-      expect(_scrollOffset(tester), greaterThan(0));
+      // The heading sits in the side column; the tap brings it on screen.
+      expect(_scrollOffset(tester), greaterThan(before));
       expect(
         tester.getTopLeft(find.text('Geometry')).dy,
-        lessThan(600),
+        inInclusiveRange(0, 600),
       );
     });
 
@@ -573,8 +607,8 @@ void main() {
       expect(find.textContaining('this week'), findsNothing);
     });
 
-    for (final strongAt in [null, 0, 101]) {
-      testWidgets('ANL-01b: trend_builds_with_strong_at_$strongAt', (
+    for (final passMark in [null, 0, 101]) {
+      testWidgets('ANL-01: trend_builds_with_pass_mark_$passMark', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -583,7 +617,7 @@ void main() {
             home: Scaffold(
               body: MasteryTrendChart(
                 points: skillsOverviewFixture.trend,
-                strongAt: strongAt?.toDouble(),
+                passMark: passMark,
               ),
             ),
           ),
@@ -600,7 +634,7 @@ void main() {
       expect(find.byKey(const ValueKey('trend-delta')), findsNothing);
     });
 
-    testWidgets('ANL-01b: trend_chart_still_builds_without_strong_at', (
+    testWidgets('ANL-01b: trend_chart_still_builds_without_pass_mark', (
       tester,
     ) async {
       final overview = SkillsOverview(
@@ -690,67 +724,38 @@ void main() {
       expect(find.textContaining('correct'), findsNothing);
     });
 
-    testWidgets('ANL-01b: sparkline_sits_beside_the_bar_when_wide', (
-      tester,
-    ) async {
-      await _pump(tester, _overview(), width: 1280);
+    for (final width in [360.0, 1280.0]) {
+      testWidgets('ANL-01: sparkline_sits_in_the_status_line_$width', (
+        tester,
+      ) async {
+        await _pump(tester, _overview(), width: width);
 
-      final spark = tester.getRect(find.byType(SkillSparkline));
-      final bar = tester.getRect(
-        find.descendant(
-          of: find.byKey(const ValueKey('ALG.LIN')),
-          matching: find.byType(GrowingBar),
-        ),
-      );
-      expect(spark.size, const Size(56, 20));
-      expect(spark.top, lessThan(bar.bottom));
-      expect(spark.left, greaterThan(bar.left));
-    });
-
-    testWidgets('ANL-01b: sparkline_joins_the_chip_row_at_360', (tester) async {
-      await _pump(tester, _overview());
-
-      final row = find.byKey(const ValueKey('ALG.LIN'));
-      final bar = tester.getRect(
-        find.descendant(of: row, matching: find.byType(GrowingBar)),
-      );
-      final spark = tester.getRect(
-        find.descendant(of: row, matching: find.byType(SkillSparkline)),
-      );
-      final wrap = find.descendant(of: row, matching: find.byType(Wrap));
-      expect(spark.top, greaterThanOrEqualTo(bar.bottom));
-      expect(
-        find.descendant(of: wrap, matching: find.byType(SkillSparkline)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: wrap, matching: find.byType(MasteryBandChip)),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: wrap,
-          matching: find.text('82% correct · 1m 12s avg'),
-        ),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('ANL-01b: sparkline_stays_out_of_the_wrap_when_wide', (
-      tester,
-    ) async {
-      await _pump(tester, _overview(), width: 1280);
-
-      final row = find.byKey(const ValueKey('ALG.LIN'));
-      expect(
-        find.descendant(
-          of: find.descendant(of: row, matching: find.byType(Wrap)),
-          matching: find.byType(SkillSparkline),
-        ),
-        findsNothing,
-      );
-    });
+        final row = find.byKey(const ValueKey('ALG.LIN'));
+        final wrap = find.descendant(of: row, matching: find.byType(Wrap));
+        expect(
+          find.descendant(of: wrap, matching: find.byType(SkillSparkline)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: wrap, matching: find.byType(MasteryBandStatus)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: wrap,
+            matching: find.text('82% correct · 1m 12s avg'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getSize(
+            find.descendant(of: row, matching: find.byType(SkillSparkline)),
+          ),
+          const Size(56, 20),
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     for (final width in [360.0, 1280.0]) {
       testWidgets('ANL-01b: sparkline_up_delta_has_icon_and_number_$width', (

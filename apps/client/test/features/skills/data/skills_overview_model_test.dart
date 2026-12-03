@@ -49,13 +49,22 @@ void main() {
     });
 
     test('ANL-01: missing_recent_fields_default_for_older_servers', () {
-      final overview = skillsOverviewFromJson(skillsPayload);
+      final summary = {...skillsPayload['summary']! as Map<String, Object?>}
+        ..remove('pass_mark');
+      final skills = [
+        for (final skill in skillsPayload['skills']! as List<Object?>)
+          {...skill! as Map<String, Object?>}..remove('correct'),
+      ];
+      final overview = skillsOverviewFromJson(
+        skillsPayloadWith({'summary': summary, 'skills': skills}),
+      );
 
       expect(overview.summary.recentAnswers, 0);
       expect(overview.summary.recentCorrect, 0);
       expect(overview.summary.recentWindowDays, 0);
       expect(overview.summary.passMark, isNull);
-      expect(overview.skills.map((s) => s.correct), everyElement(0));
+      expect(overview.skills.map((s) => s.correct), everyElement(isNull));
+      expect(overview.skills.costliest, isNull);
     });
 
     test('ANL-01: unknown_band_is_thin', () {

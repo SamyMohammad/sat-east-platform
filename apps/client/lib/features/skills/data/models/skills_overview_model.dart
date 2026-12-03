@@ -51,7 +51,7 @@ SkillMastery _skill(Map<String, Object?> json) => SkillMastery(
   mastery: _optNum(json, 'mastery'),
   attempts: attemptJsonInt(json, 'attempts'),
   band: _band(json['band']),
-  correct: _optInt(json, 'correct') ?? 0,
+  correct: _optInt(json, 'correct'),
   accuracy: _optNum(json, 'accuracy'),
   avgTime: _optDuration(json, 'avg_time_ms'),
   history: [

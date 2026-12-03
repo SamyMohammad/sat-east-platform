@@ -45,6 +45,11 @@ void main() {
 
       expect(chart.passMark(70).color, colors.correct);
       expect(chart.passMark(70).y, 70);
+      expect(chart.passMark(70).label.show, isFalse);
+      final labelled = chart.passMark(70, label: 'Pass mark 70%');
+      expect(labelled.label.show, isTrue);
+      expect(labelled.label.labelResolver(labelled), 'Pass mark 70%');
+      expect(labelled.label.style?.color, colors.correct);
       expect(
         chart.tooltip.getTooltipColor(LineBarSpot(line, 0, line.spots[0])),
         colors.raised,

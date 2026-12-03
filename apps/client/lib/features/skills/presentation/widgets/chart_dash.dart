@@ -4,8 +4,8 @@ import 'package:flutter/widgets.dart';
 
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 
-/// The strong threshold to draw as a target, or null when it is missing or
-/// outside 1-100 (nothing sensible to draw).
+/// A 0-100 target to draw as a line or ring (strong threshold, pass mark),
+/// or null when it is missing or outside 1-100 (nothing sensible to draw).
 double? validStrongAt(double? value) =>
     value != null && value > 0 && value <= 100 ? value : null;
 
