@@ -71,6 +71,14 @@ import 'fake_topic_cubit.dart';
 part 'fake_quiz_cubit.dart';
 
 void main() {
+  // Teacher, mock, notes and video routes are deferred (ADR-011). A deferred
+  // load can't reliably complete inside the tester's fake async zone, so
+  // load them once for real; the routes then find them loaded. Registration
+  // stays per test: the fakes below are registered first and win.
+  setUpAll(() async {
+    await preloadDeferredModules();
+    await preloadDeferredRoutes();
+  });
   setUp(() => getIt.registerSingleton<Captcha>(const NoCaptcha()));
   tearDown(() => getIt.unregister<Captcha>());
 

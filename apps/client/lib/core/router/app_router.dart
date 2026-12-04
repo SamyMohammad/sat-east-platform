@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
+import 'package:sat_east_client/core/router/deferred_route.dart';
+import 'package:sat_east_client/core/router/mock_routes.dart'
+    deferred as mock_routes;
+import 'package:sat_east_client/core/router/teacher_routes.dart'
+    deferred as teacher_routes;
 import 'package:sat_east_client/core/router/transitions.dart';
 import 'package:sat_east_client/features/activation/presentation/screens/activate_screen.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/screens/attempt_review_screen.dart';
@@ -22,8 +28,6 @@ import 'package:sat_east_client/features/course_map/presentation/screens/course_
 import 'package:sat_east_client/features/design_gallery/presentation/gallery_screen.dart';
 import 'package:sat_east_client/features/home/presentation/screens/home_screen.dart';
 import 'package:sat_east_client/features/homework/presentation/screens/homework_screen.dart';
-import 'package:sat_east_client/features/mock/presentation/screens/mock_hub_screen.dart';
-import 'package:sat_east_client/features/mock/presentation/screens/mock_pre_exam_screen.dart';
 import 'package:sat_east_client/features/notes/presentation/screens/notes_viewer_screen.dart'
     deferred as notes_viewer;
 import 'package:sat_east_client/features/practice/presentation/screens/practice_screen.dart';
@@ -33,17 +37,6 @@ import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_screen.dart';
 import 'package:sat_east_client/features/skills/presentation/screens/skills_screen.dart';
-import 'package:sat_east_client/features/teacher/course_builder/presentation/screens/course_builder_screen.dart';
-import 'package:sat_east_client/features/teacher/mock/presentation/screens/mock_form_screen.dart';
-import 'package:sat_east_client/features/teacher/mock/presentation/screens/mock_overview_screen.dart';
-import 'package:sat_east_client/features/teacher/notes/presentation/screens/teacher_notes_screen.dart';
-import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_bank_screen.dart';
-import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_editor_screen.dart';
-import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_import_screen.dart';
-import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
-import 'package:sat_east_client/features/teacher/settings/presentation/screens/teacher_settings_screen.dart';
-import 'package:sat_east_client/features/teacher/shell/teacher_shell.dart';
-import 'package:sat_east_client/features/teacher/videos/presentation/screens/teacher_videos_screen.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
 import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart'
     deferred as video_player;
@@ -111,16 +104,31 @@ GoRouter createRouter({
   assert(refresh == null || auth != null, 'refresh requires auth');
   final galleryEnabled = !Env.isProd && (includeGallery ?? true);
   final videoKey = GlobalKey<_DeferredVideoPlayerState>();
-  final newEditorKey = GlobalKey<QuestionEditorScreenState>();
-  final editorKey = GlobalKey<QuestionEditorScreenState>();
-  Future<bool> confirmEditorExit(
-    GlobalKey<QuestionEditorScreenState> key,
-  ) async {
+  // The teacher area and the mock hub are deferred (ADR-011): their code
+  // and DI load on first visit. One loader per router shares that load.
+  final teacher = DeferredLoader(() async {
+    await ensureTeacher();
+    await teacher_routes.loadLibrary();
+  });
+  final mock = DeferredLoader(() async {
+    await ensureMock();
+    await mock_routes.loadLibrary();
+  });
+  // Callers pass closures, not tear-offs: tearing off a deferred function
+  // throws before its library has loaded.
+  Widget teacherRoute(Widget Function() build) =>
+      DeferredRoute(loader: teacher, builder: (_) => build());
+  Widget mockRoute(Widget Function() build) =>
+      DeferredRoute(loader: mock, builder: (_) => build());
+  // Set by the open question editor; null until its code has loaded.
+  Future<bool> Function()? confirmNewEditorLeave;
+  Future<bool> Function()? confirmEditorLeave;
+  Future<bool> confirmEditorExit(Future<bool> Function()? confirmLeave) async {
     if (auth != null) {
       final session = auth.state;
       if (session is! AuthSignedIn || !session.user.isTeacher) return true;
     }
-    return await key.currentState?.confirmLeave() ?? true;
+    return await confirmLeave?.call() ?? true;
   }
 
   late final GoRouter router;
@@ -162,7 +170,7 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const TeacherShell(child: CourseBuilderScreen()),
+          child: teacherRoute(() => teacher_routes.courseBuilder()),
         ),
       ),
       GoRoute(
@@ -170,8 +178,8 @@ GoRouter createRouter({
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: TeacherShell(
-            child: CourseBuilderScreen(
+          child: teacherRoute(
+            () => teacher_routes.courseBuilder(
               courseId: state.pathParameters['courseId'],
             ),
           ),
@@ -182,7 +190,7 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const TeacherShell(child: ReviewQueueScreen()),
+          child: teacherRoute(() => teacher_routes.reviewQueue()),
         ),
       ),
       GoRoute(
@@ -190,7 +198,7 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const TeacherShell(child: MockOverviewScreen()),
+          child: teacherRoute(() => teacher_routes.mockOverview()),
         ),
       ),
       GoRoute(
@@ -198,8 +206,8 @@ GoRouter createRouter({
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: TeacherShell(
-            child: MockFormScreen(
+          child: teacherRoute(
+            () => teacher_routes.mockForm(
               setNo: state.pathParameters['setNo']!,
               formNo: state.pathParameters['formNo']!,
             ),
@@ -211,7 +219,7 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const TeacherShell(child: TeacherSettingsScreen()),
+          child: teacherRoute(() => teacher_routes.teacherSettings()),
         ),
       ),
       GoRoute(
@@ -219,7 +227,7 @@ GoRouter createRouter({
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: const TeacherShell(child: QuestionImportScreen()),
+          child: teacherRoute(() => teacher_routes.questionImport()),
         ),
       ),
       GoRoute(
@@ -227,7 +235,7 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const TeacherShell(child: QuestionBankScreen()),
+          child: teacherRoute(() => teacher_routes.questionBank()),
         ),
       ),
       GoRoute(
@@ -235,31 +243,35 @@ GoRouter createRouter({
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: TeacherShell(child: QuestionEditorScreen(key: newEditorKey)),
+          child: teacherRoute(
+            () => teacher_routes.questionEditor(
+              onConfirmLeave: (confirm) => confirmNewEditorLeave = confirm,
+            ),
+          ),
         ),
-        onExit: (context, state) => confirmEditorExit(newEditorKey),
+        onExit: (context, state) => confirmEditorExit(confirmNewEditorLeave),
       ),
       GoRoute(
         path: '${AppRoutes.teacherQuestions}/:id',
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: TeacherShell(
-            child: QuestionEditorScreen(
-              key: editorKey,
+          child: teacherRoute(
+            () => teacher_routes.questionEditor(
               questionId: state.pathParameters['id'],
+              onConfirmLeave: (confirm) => confirmEditorLeave = confirm,
             ),
           ),
         ),
-        onExit: (context, state) => confirmEditorExit(editorKey),
+        onExit: (context, state) => confirmEditorExit(confirmEditorLeave),
       ),
       GoRoute(
         path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId/notes',
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: TeacherShell(
-            child: TeacherNotesScreen(
+          child: teacherRoute(
+            () => teacher_routes.teacherNotes(
               courseId: state.pathParameters['courseId']!,
               topicId: state.pathParameters['topicId']!,
             ),
@@ -271,8 +283,8 @@ GoRouter createRouter({
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: TeacherShell(
-            child: TeacherVideosScreen(
+          child: teacherRoute(
+            () => teacher_routes.teacherVideos(
               courseId: state.pathParameters['courseId']!,
               topicId: state.pathParameters['topicId']!,
             ),
@@ -322,7 +334,9 @@ GoRouter createRouter({
                       ),
                       AppShellDestination.home => const HomeScreen(),
                       AppShellDestination.skills => const SkillsScreen(),
-                      AppShellDestination.mockExams => const MockHubScreen(),
+                      AppShellDestination.mockExams => mockRoute(
+                        () => mock_routes.mockHub(),
+                      ),
                       AppShellDestination.profile => const AccountScreen(),
                     },
                   ),
@@ -333,7 +347,7 @@ GoRouter createRouter({
                         pageBuilder: (context, state) => sharedAxisPage(
                           context,
                           key: state.pageKey,
-                          child: const MockPreExamScreen(),
+                          child: mockRoute(() => mock_routes.mockPreExam()),
                         ),
                       ),
                     if (destination == AppShellDestination.courses) ...[
@@ -685,6 +699,18 @@ class _DeferredVideoPlayerState extends State<_DeferredVideoPlayer> {
       );
     },
   );
+}
+
+/// Loads every deferred route library for real, so routes later find them
+/// loaded. Widget tests call it, with `preloadDeferredModules`, in
+/// `setUpAll`: a deferred load can't reliably complete inside the tester's
+/// fake async zone.
+@visibleForTesting
+Future<void> preloadDeferredRoutes() async {
+  await teacher_routes.loadLibrary();
+  await mock_routes.loadLibrary();
+  await notes_viewer.loadLibrary();
+  await video_player.loadLibrary();
 }
 
 String? _preserveCourseQuery(Uri previous, Uri next) {

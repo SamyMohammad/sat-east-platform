@@ -29,4 +29,6 @@ This is an approved exception to CLAUDE.md B.6: registrations may live in deferr
 ## Consequences
 - First visit to a teacher or mock page shows a short loading state while its part downloads.
 - Router tests that pre-register fakes keep working because the register functions are idempotent.
+- Widget tests call the `@visibleForTesting` `preloadDeferredModules()` (injection) and `preloadDeferredRoutes()` (router) in `setUpAll`: a `loadLibrary()` inside the tester's fake-async zone can hang, and deferred prefixes belong to the importing library, so tests can't load them directly.
+- Measured (P5 PR 1): `main.dart.js` 5,129,135 → 4,730,701 bytes (−398 KB); teacher and mock hub code sits in `*.part.js`.
 - Later candidates for the same pattern (only if measured): `VideoPlayerCubit`, `NotesViewerCubit` and the HLS web engine, whose screens are already deferred but whose DI is not.
