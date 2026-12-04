@@ -49,7 +49,7 @@ Daily workflow (per-story loop, Phase 0 order, which skill to use when): `docs/1
 3. **Domain purity:** nothing under `domain/` imports `package:flutter/...` or `package:supabase_flutter/...`.
 4. **Feature layout:** `lib/features/<feature>/{data,domain,presentation}` with inner folders per the `flutter-feature` skill (ADR-007 §4).
 5. **Error contract:** data sources catch `PostgrestException` / `FunctionException` / `AuthException` and map them to `AppError` with a code from `docs/07` §9. Repositories return `Result<T>` (`Success` / `Failure`, `lib/core/errors/result.dart`). Presentation maps error codes to user-facing English copy — never show raw exception text.
-6. **DI:** `get_it`, registered only in `lib/core/di/injection.dart` — lazy singletons for services/repos, factories for cubits. Never instantiate them by hand in widgets.
+6. **DI:** `get_it`, registered only in `lib/core/di/injection.dart` (or the deferred modules under `lib/core/di/` it loads, ADR-011) — lazy singletons for services/repos, factories for cubits. Never instantiate them by hand in widgets.
 7. **Build discipline:** `const` wherever possible. Never create `TextEditingController`, `AnimationController`, `FocusNode`, `ScrollController` or streams in `build()`; create in `initState`, dispose in `dispose()`. No heavy work in `build()`. Small composed widgets; `BlocBuilder`/`BlocSelector` on the smallest subtree, never at the top of a screen.
 8. **Navigation:** `go_router` only (`lib/core/router/`); no `Navigator.push` with ad-hoc routes.
 9. **Layout & text:** check web at 360 px and 1280 px. All content renders LTR in English — rule 8.
