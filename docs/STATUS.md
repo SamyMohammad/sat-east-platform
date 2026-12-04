@@ -2,7 +2,7 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-12-02
+> Last updated: 2026-12-03
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
@@ -14,6 +14,7 @@ The first closed-beta slice (activation codes, no Paymob) is done and staging-ch
 | B | Ask AI (free: Cloudflare Workers AI, Groq fallback) → review-set screen (S-23) → regrade after a key fix (student's favour only) | brainstorm next (router, 2026-12-02) |
 | C | PostHog NFR-18 events → staff course preview → `register-device` Edge Function (intro video off YouTube done by VID-01, #96) | spec next |
 | D | ~~SEC-03+ capture protection~~ done (#111) | — |
+| E | ~~Wave-1 visual uplift ([ADR-010](adr/ADR-010-app-visual-uplift.md)): foundation, server fields, Home, Course map, Quiz result, Skills~~ done (#114, #115, #117, #118, #119, #120). Web `main.dart.js` 4.71 → 5.13 MB (+415 KB: fl_chart, lottie, new screens); feed into P5 deferred imports. Open: quiz-result heading keeps the topic number (needs an unprefixed `topic_title` from the quiz RPCs) | — |
 | — | Desmos calculator on every question | on hold until Desmos answers on commercial use (owner writes to them) |
 
 Setup and content, in parallel:
