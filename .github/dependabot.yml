@@ -21,3 +21,9 @@ updates:
       # Pinned on purpose: pdfrx after 2.4.x needs a newer Flutter than the CI pin
       # (docs/spikes/2026-10-08-pdf-viewer.md). Bump it with the Flutter SDK by hand.
       - dependency-name: pdfrx
+      # lottie 3.8+ and web 1.1.2+ need Dart 3.13; the project is on 3.12.1
+      # (CI pin flutter 3.44.1). Lift these with the Flutter SDK bump.
+      - dependency-name: lottie
+        versions: [">=3.8.0"]
+      - dependency-name: web
+        versions: [">=1.1.2"]
