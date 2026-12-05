@@ -38,14 +38,14 @@ dependencies:
   flutter_math_fork: 0.7.4
   flutter_svg: ^2.5.1
   get_it: ^9.3.0
-  go_router: ^18.0.2
+  go_router: ^18.1.5
   hive_ce: ^2.24.0
   hive_ce_flutter: ^2.6.0
   http: ^1.6.0
   lottie: ^3.7.0
   lucide_icons_flutter: ^4.0.5
   pdfrx: 2.4.8
-  posthog_flutter: ^5.53.0
+  posthog_flutter: ^6.3.0
   screen_protector: ^1.5.3
   sentry_flutter: ^10.7.0
   supabase_flutter: ^2.18.3
@@ -57,7 +57,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   mocktail: ^1.0.5
-  very_good_analysis: ^10.3.0
+  very_good_analysis: ^11.1.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
