@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
 import 'package:sat_east_client/core/router/deferred_route.dart';
 import 'package:sat_east_client/core/router/mock_routes.dart'
@@ -94,11 +95,12 @@ abstract final class AppRoutes {
 /// a stream-backed one is created and never disposed (tests only).
 /// Auth screens read the [AuthCubit] from a `BlocProvider` above the app.
 /// With [auth] set, the router redirects by session state; without it (tests)
-/// there is no guard.
+/// there is no guard. [reporter] receives failed deferred loads (ADR-011).
 GoRouter createRouter({
   String? initialLocation,
   bool? includeGallery,
   AuthCubit? auth,
+  ErrorReporter reporter = const NoopErrorReporter(),
   Listenable? refresh,
 }) {
   assert(refresh == null || auth != null, 'refresh requires auth');
@@ -106,14 +108,22 @@ GoRouter createRouter({
   final videoKey = GlobalKey<_DeferredVideoPlayerState>();
   // The teacher area and the mock hub are deferred (ADR-011): their code
   // and DI load on first visit. One loader per router shares that load.
-  final teacher = DeferredLoader(() async {
-    await ensureTeacher();
-    await teacher_routes.loadLibrary();
-  });
-  final mock = DeferredLoader(() async {
-    await ensureMock();
-    await mock_routes.loadLibrary();
-  });
+  final teacher = DeferredLoader(
+    () async {
+      await ensureTeacher();
+      await teacher_routes.loadLibrary();
+    },
+    reporter: reporter,
+    hint: 'deferred teacher load',
+  );
+  final mock = DeferredLoader(
+    () async {
+      await ensureMock();
+      await mock_routes.loadLibrary();
+    },
+    reporter: reporter,
+    hint: 'deferred mock load',
+  );
   // Callers pass closures, not tear-offs: tearing off a deferred function
   // throws before its library has loaded.
   Widget teacherRoute(Widget Function() build) =>

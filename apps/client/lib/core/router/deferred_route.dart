@@ -1,14 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/presentation/deferred_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_progress.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 
 /// Loads a deferred part of the app once (ADR-011). Concurrent calls share
-/// one load; a failed load is forgotten so the next call retries it.
+/// one load; a failed load is reported to [ErrorReporter] and forgotten, so
+/// the next call retries it.
 class DeferredLoader {
-  DeferredLoader(this._load);
+  DeferredLoader(
+    this._load, {
+    this._reporter = const NoopErrorReporter(),
+    this._hint = 'deferred load',
+  });
 
   final Future<void> Function() _load;
+  final ErrorReporter _reporter;
+  final String _hint;
   Future<void>? _pending;
   bool _isLoaded = false;
 
@@ -20,10 +30,13 @@ class DeferredLoader {
 
   Future<void> _run() async {
     try {
-      await _load();
+      // Future.sync turns a synchronous throw into a failed future, so the
+      // catch below runs after `load` has stored this future and can clear it.
+      await Future<void>.sync(_load);
       _isLoaded = true;
-    } catch (_) {
+    } catch (error, stack) {
       _pending = null;
+      unawaited(_reporter.captureError(error, stack, hint: _hint));
       rethrow;
     }
   }
