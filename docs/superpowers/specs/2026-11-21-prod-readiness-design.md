@@ -64,9 +64,13 @@ User first: restore `sat-prod`, add prod + prod-backup secrets (`docs/setup/prod
 4. PostHog NFR-18 events stay in **lane C** (feature lane); P4 only checks CSP + DSN wiring for it.
 
 ## P5 — Performance
-1. Cache headers in `_headers`: `no-cache` for `index.html`, `flutter_bootstrap.js`, `version.json`, `flutter_service_worker.js`, `main.dart.js` (unhashed); long `immutable` for `canvaskit/*`, `assets/fonts/*`, vendored versioned files.
-2. Deferred imports for the teacher area and quiz/mock routes (`app_router.dart:25-44`) per NFR-03; measure `main.dart.js` size before/after.
-3. Notes PDF client cache keyed by (asset id, version) — skip re-download of the signed URL.
+1. ~~Cache headers in `_headers`~~ done (P3a, #99).
+2. Deferred loading for the teacher area and the student mock hub (owner, 2026-12-04: quiz stays in the main bundle so it opens instantly). Their DI registrations move into deferred modules under `lib/core/di/` ([ADR-011](../../adr/ADR-011-deferred-di-modules.md)); otherwise `injection.dart` keeps them in `main.dart.js`. Verify with a release build: size before/after (baseline 5.13 MB) and one teacher-only string absent from `main.dart.js`.
+3. Notes PDF device cache (owner, 2026-12-04): keep recently opened PDFs, capped by a new setting `notes_cache_max_mb` = 50, oldest dropped first.
+   - Key: user id + asset id. A notes asset's file never changes (no replace or upsert; a new file is a new asset), so no version is needed.
+   - Access first: before serving cached bytes, the client checks the object through the same Storage RLS policy (`notes: read accessible object`) without downloading it; denied means evict and show the normal error. An expired student or another student on a shared device never sees cached notes.
+   - A cache hit still calls `mark_notes_opened`.
+   - Storage: hive_ce `LazyBox` for bytes plus a small index box for LRU and total size; cleared on sign-out.
 4. k6 load run on staging (`load-staging.yml`, needs `STAGING_JWT_SECRET` from owner) → compare with NFR-01/02 p95, top 10 `pg_stat_statements` → fix indexes if needed.
 
 ## P6 — Go-live
