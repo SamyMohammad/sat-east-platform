@@ -7,9 +7,13 @@ import 'package:sat_east_client/features/auth/domain/entities/sign_up_outcome.da
 import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  AuthRepositoryImpl(this._remote);
+  /// `clearDeviceData` clears data kept on the device for the signed-in user
+  /// (the notes cache). It runs on sign-out whatever the result, and on session
+  /// loss; it must not throw.
+  AuthRepositoryImpl(this._remote, {this._clearDeviceData});
 
   final AuthRemoteDataSource _remote;
+  final Future<void> Function()? _clearDeviceData;
 
   @override
   AppUser? get currentUser => _remote.currentUser;
@@ -65,5 +69,12 @@ class AuthRepositoryImpl implements AuthRepository {
   );
 
   @override
-  Future<Result<void>> signOut() => _remote.signOut();
+  Future<Result<void>> signOut() async {
+    final result = await _remote.signOut();
+    await clearDeviceData();
+    return result;
+  }
+
+  @override
+  Future<void> clearDeviceData() async => _clearDeviceData?.call();
 }

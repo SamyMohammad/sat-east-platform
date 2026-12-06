@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
+import 'package:sat_east_client/features/notes/data/datasources/notes_remote_data_source.dart';
+import 'package:sat_east_client/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_cubit.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_state.dart';
 
@@ -127,5 +129,37 @@ void main() {
     await old;
     expect((cubit.state as NotesViewerReady).bytes, [1, 2, 3]);
     expect(repo.marks, ['a2']);
+  });
+  test('L-3: a cached open skips the download and still marks', () async {
+    final downloads = <String>[];
+    final rpcs = <(String, Map<String, Object?>)>[];
+    final cache = FakeNotesCache()
+      ..entries['u1:t1/a1.pdf'] = Uint8List.fromList([4, 2]);
+    final cached = NotesViewerCubit(
+      NotesRepositoryImpl(
+        NotesRemoteDataSource(
+          (path) async {
+            downloads.add(path);
+            return Uint8List.fromList([9]);
+          },
+          (fn, params) async {
+            rpcs.add((fn, params));
+            return {'notes_opened_at': '2026-12-04T00:00:00Z'};
+          },
+          exists: (_) async => true,
+        ),
+        cache: cache,
+        userId: () => 'u1',
+        reporter: RecordingReporter(),
+      ),
+      auth,
+      () => DateTime.utc(2026, 12, 4),
+    );
+    addTearDown(cached.close);
+    await cached.load('t1', 'a1');
+    expect((cached.state as NotesViewerReady).bytes, [4, 2]);
+    expect(downloads, isEmpty);
+    expect(rpcs.single.$1, 'mark_notes_opened');
+    expect(rpcs.single.$2, {'p_asset_id': 'a1'});
   });
 }

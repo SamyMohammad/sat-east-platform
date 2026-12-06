@@ -67,6 +67,51 @@ void main() {
       expect(await repository.signOut(), isA<Success<void>>());
     });
 
+    test('L-3: signOut clears device data such as the notes cache', () async {
+      var clears = 0;
+      final withHook = AuthRepositoryImpl(
+        remote,
+        clearDeviceData: () async => clears++,
+      );
+      when(() => remote.signOut()).thenAnswer((_) async => const Success(null));
+
+      expect(await withHook.signOut(), isA<Success<void>>());
+      expect(clears, 1);
+    });
+
+    test('L-3: signOut clears device data even when sign-out fails', () async {
+      var clears = 0;
+      final withHook = AuthRepositoryImpl(
+        remote,
+        clearDeviceData: () async => clears++,
+      );
+      when(
+        () => remote.signOut(),
+      ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
+
+      final result = await withHook.signOut();
+
+      expect((result as Failure<void>).error.code, ErrorCodes.network);
+      expect(clears, 1);
+    });
+
+    test('L-3: clearDeviceData runs the hook (session loss)', () async {
+      var clears = 0;
+      final withHook = AuthRepositoryImpl(
+        remote,
+        clearDeviceData: () async => clears++,
+      );
+
+      await withHook.clearDeviceData();
+
+      expect(clears, 1);
+      verifyNever(() => remote.signOut());
+    });
+
+    test('L-3: clearDeviceData without a hook completes', () async {
+      await expectLater(repository.clearDeviceData(), completes);
+    });
+
     test(
       'ADM-01: session restore preserves the resolved teacher role',
       () async {

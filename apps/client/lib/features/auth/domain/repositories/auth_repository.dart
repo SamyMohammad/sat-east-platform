@@ -28,5 +28,12 @@ abstract interface class AuthRepository {
     required String fullName,
     String? captchaToken,
   });
+
+  /// Signs out and clears device data ([clearDeviceData]).
   Future<Result<void>> signOut();
+
+  /// Clears data kept on this device for the signed-in user (the notes
+  /// cache). [signOut] already does this; call it when the session ends
+  /// without a sign-out (session loss).
+  Future<void> clearDeviceData();
 }

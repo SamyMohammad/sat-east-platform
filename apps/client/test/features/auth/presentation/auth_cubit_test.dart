@@ -57,6 +57,7 @@ void main() {
     when(auth.getCurrentUser).thenAnswer((_) async => auth.currentUser);
     when(() => auth.currentUser).thenReturn(_user);
     when(() => auth.signOut()).thenAnswer((_) async => const Success(null));
+    when(auth.clearDeviceData).thenAnswer((_) async {});
     when(() => reporter.setUser(any())).thenAnswer((_) async {});
     when(() => reporter.clearUser()).thenAnswer((_) async {});
     when(
@@ -1415,6 +1416,78 @@ void main() {
           hint: any(named: 'hint'),
         ),
       ).called(1);
+    });
+
+    test(
+      'L-3: session loss clears device data such as the notes cache',
+      () async {
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.start();
+
+        users.add(null);
+        await pumpEventQueue();
+
+        expect(cubit.state, const AuthSignedOut());
+        verify(auth.clearDeviceData).called(1);
+      },
+    );
+
+    test('L-3: device data is cleared even when clearUser throws', () async {
+      when(
+        () => reporter.captureError(
+          any<Object>(),
+          any(),
+          hint: any(named: 'hint'),
+        ),
+      ).thenAnswer((_) async {});
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      when(() => reporter.clearUser()).thenThrow(StateError('boom'));
+
+      users.add(null);
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedOut());
+      verify(auth.clearDeviceData).called(1);
+    });
+
+    test('L-3: clearDeviceData throwing still signs out and reports', () async {
+      when(
+        () => reporter.captureError(
+          any<Object>(),
+          any(),
+          hint: any(named: 'hint'),
+        ),
+      ).thenAnswer((_) async {});
+      when(auth.clearDeviceData).thenThrow(StateError('boom'));
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      users.add(null);
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedOut());
+      verify(
+        () => reporter.captureError(
+          any<Object>(),
+          any(),
+          hint: any(named: 'hint'),
+        ),
+      ).called(1);
+    });
+
+    test('L-3: explicit sign-out leaves clearing to the repository', () async {
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      await cubit.signOut();
+
+      verify(() => auth.signOut()).called(1);
+      verifyNever(auth.clearDeviceData);
     });
 
     test('P1-2: operations are rejected while a session loss runs', () async {

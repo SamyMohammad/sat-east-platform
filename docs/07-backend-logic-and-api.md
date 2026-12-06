@@ -174,6 +174,9 @@ Notes (L-3): the private `notes` Storage bucket accepts PDFs only, limited by
 `<topic_id>/<asset_id>.pdf`; Storage RLS uses `has_access_topic` and requires active course access or a free preview
 with no course enrolment row, an open/completed
 topic and a ready asset, or the teacher role. Pending notes are hidden from students.
+The client keeps opened PDFs in a device cache capped by `settings.notes_cache_max_mb`
+(50 MB, least recently used dropped first, cleared on sign-out); a cache hit is served only
+after a Storage `exists` check passes the same RLS.
 Opening any ready notes once completes the notes step; topics without ready notes skip it.
 Teacher notes writes are audited as `notes.create`, `notes.confirm`, `notes.update`,
 `notes.reorder` and `notes.delete`. All six new RPCs require authentication; the five

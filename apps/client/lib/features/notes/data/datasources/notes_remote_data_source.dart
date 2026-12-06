@@ -8,10 +8,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 typedef NotesDownload = Future<Uint8List> Function(String path);
 
+/// Storage `exists` (a HEAD request): the same `notes: read accessible object`
+/// RLS as the download, without the bytes. Storage hides a denied object, so
+/// denied reads as false.
+typedef NotesExists = Future<bool> Function(String path);
+
 class NotesRemoteDataSource {
-  NotesRemoteDataSource(this._download, this._rpc);
+  NotesRemoteDataSource(this._download, this._rpc, {this._exists});
   final NotesDownload _download;
   final RpcCaller _rpc;
+  final NotesExists? _exists;
+
+  /// Whether the signed-in user may still read [path]. Without an [NotesExists]
+  /// the answer is unknown, reported as `internal` so callers fall back to the
+  /// download.
+  Future<Result<bool>> canRead(String path) => _call(() async {
+    final exists = _exists;
+    if (exists == null) throw const FormatException('no access check');
+    return exists(path);
+  });
   Future<Result<Uint8List>> download(String path) => _call(() async {
     final bytes = await _download(path);
     if (bytes.isEmpty) throw const FormatException('empty notes');
