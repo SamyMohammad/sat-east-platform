@@ -71,6 +71,14 @@ import 'fake_topic_cubit.dart';
 part 'fake_quiz_cubit.dart';
 
 void main() {
+  // Teacher, mock, notes and video routes are deferred (ADR-011). A deferred
+  // load can't reliably complete inside the tester's fake async zone, so
+  // load them once for real; the routes then find them loaded. Registration
+  // stays per test: the fakes below are registered first and win.
+  setUpAll(() async {
+    await preloadDeferredModules();
+    await preloadDeferredRoutes();
+  });
   setUp(() => getIt.registerSingleton<Captcha>(const NoCaptcha()));
   tearDown(() => getIt.unregister<Captcha>());
 
@@ -321,6 +329,80 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       });
     }
+  }
+
+  for (final path in ['/teacher/questions/q1', '/teacher/questions/new']) {
+    Future<GoRouter> pumpTeacherEditor(WidgetTester tester) async {
+      final auth = auth_screens.mockCubit(
+        const AuthSignedIn(
+          AppUser(id: 'u1', email: 'email', isTeacher: true),
+        ),
+      );
+      final refresh = ValueNotifier(0);
+      addTearDown(refresh.dispose);
+      final router = createRouter(
+        initialLocation: path,
+        auth: auth,
+        refresh: refresh,
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        router.dispose();
+      });
+      _viewport(tester, 1280);
+      await tester.pumpWidget(
+        BlocProvider<AuthCubit>.value(
+          value: auth,
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('QB-06: leaving a dirty editor at $path asks first', (
+      tester,
+    ) async {
+      final router = await pumpTeacherEditor(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('editor-stem_md')),
+        'Changed',
+      );
+      await tester.pumpAndSettle();
+      router.go(AppRoutes.teacherQuestions);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, path);
+      router.go(AppRoutes.teacherQuestions);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Discard').last);
+      await tester.pumpAndSettle();
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutes.teacherQuestions,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('QB-06: leaving a clean editor at $path does not ask', (
+      tester,
+    ) async {
+      final router = await pumpTeacherEditor(tester);
+      router.go(AppRoutes.teacherQuestions);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        AppRoutes.teacherQuestions,
+      );
+      expect(tester.takeException(), isNull);
+    });
   }
 
   for (final (role, from, expected) in <(String, String, String)>[

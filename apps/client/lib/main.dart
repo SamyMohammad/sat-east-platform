@@ -73,6 +73,7 @@ Future<void> _start(ErrorReporter errorReporter) async {
       auth: getIt<AuthCubit>(),
       themeMode: getIt<ThemeModeCubit>(),
       secureScreen: getIt<SecureScreenCubit>(),
+      reporter: getIt<ErrorReporter>(),
     ),
   );
 }

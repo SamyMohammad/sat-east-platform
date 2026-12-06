@@ -2,7 +2,7 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-12-03
+> Last updated: 2026-12-04
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
@@ -10,7 +10,7 @@ The first closed-beta slice (activation codes, no Paymob) is done and staging-ch
 
 | Lane | Projects, in order | State |
 |------|--------------------|-------|
-| A | SAT mock exam ([spec](superpowers/specs/2026-11-12-mock-sat-design.md)): assembly server → teacher review → exam screen → report | parts 1–3 merged: assembly (#87), teacher screen (#88), engine (#89) + hardening (#91), student screens with a basic finished screen (#92), unlock after all topics (MCK-09, #93). Next: part 4 report (decide Open: Mock bank in skill totals) |
+| A | SAT mock exam ([spec](superpowers/specs/2026-11-12-mock-sat-design.md)): assembly server → teacher review → exam screen → report | parts 1–3 merged: assembly (#87), teacher screen (#88), engine (#89) + hardening (#91), student hub + pre-exam pages (#92), unlock after all topics (MCK-09, #93). **Gap (found 2026-12-04): the exam screen itself (`/mock-exams/run/:groupId`) was never built: no route, `MockExamCubit` unused, so Start leads to an error page. Next after P5: build it**, then part 4 report (decide Open: Mock bank in skill totals) |
 | B | Ask AI (free: Cloudflare Workers AI, Groq fallback) → review-set screen (S-23) → regrade after a key fix (student's favour only) | brainstorm next (router, 2026-12-02) |
 | C | PostHog NFR-18 events → staff course preview → `register-device` Edge Function (intro video off YouTube done by VID-01, #96) | spec next |
 | D | ~~SEC-03+ capture protection~~ done (#111) | — |
@@ -34,7 +34,7 @@ Review verdict: keep Supabase + Flutter (target is 2,000 students / 300 concurre
 
 | Phase | Items | Owner |
 |-------|-------|-------|
-| R0 — before the first real student | **Superseded by the [prod readiness plan](superpowers/specs/2026-11-21-prod-readiness-design.md) (2026-11-21):** closed beta, web, **$0** (Free Supabase, `*.pages.dev`, Brevo SMTP, Healthchecks.io + UptimeRobot + Sentry → email/Telegram). Phases: ~~P0 VID-01~~ done (#96) · ~~P1 CI ≤ 4 min + branch protection~~ done (#95) · P2 prod alive on Free: code done (backup alerts #101, restore drill + Free-limit watch #102); running it waits on `sat-prod` + secrets · ~~P3 security~~ done (headers #99, read-only API roles #103, student delete #104, Privacy/Terms #105 + #110, Turnstile + enforced CSP + password policy #107) · ~~P4 monitoring~~ code done (Sentry release + source maps, `GET /health`, #108) · **P5 performance next** (deferred imports, notes PDF cache, k6 run) · P6 go-live after `sat-prod` is restored | router; owner actions listed in the spec |
+| R0 — before the first real student | **Superseded by the [prod readiness plan](superpowers/specs/2026-11-21-prod-readiness-design.md) (2026-11-21):** closed beta, web, **$0** (Free Supabase, `*.pages.dev`, Brevo SMTP, Healthchecks.io + UptimeRobot + Sentry → email/Telegram). Phases: ~~P0 VID-01~~ done (#96) · ~~P1 CI ≤ 4 min + branch protection~~ done (#95) · P2 prod alive on Free: code done (backup alerts #101, restore drill + Free-limit watch #102); running it waits on `sat-prod` + secrets · ~~P3 security~~ done (headers #99, read-only API roles #103, student delete #104, Privacy/Terms #105 + #110, Turnstile + enforced CSP + password policy #107) · ~~P4 monitoring~~ code done (Sentry release + source maps, `GET /health`, #108) · **P5 performance in progress** (deferred teacher + mock hub per ADR-011, notes PDF cache; k6 run waits on `STAGING_JWT_SECRET`) · P6 go-live after `sat-prod` is restored | router; owner actions listed in the spec |
 | R1 — load | ~~R1a: FK indexes, expire-cron partial index, cron history purge~~ done (#81, #82). Per-row RLS rewrite dropped — the only direct `topic_assets` read filters by `topic_id`, so the index is the fix. R1b rate-limit rollback closed by design: Postgres has no autonomous transactions, the only fixes are a `dblink` loopback (DB password inside the DB) or rewriting ~18 RPCs, and the one guess-style RPC (`redeem_activation_code`) already returns errors; flood protection belongs at the edge. R1c k6 load test workflow (#83) — first runs pending the `STAGING_JWT_SECRET` secret | router |
 | R2 — video | **VID-01 done (#96):** teachers upload from the Videos screen; the browser transcodes with ffmpeg.wasm (540p encrypted HLS, same output as the CLI) and uploads to R2 with presigned URLs; YouTube removed server + client; caps `video_upload_max_source_mb` 500 / `video_upload_max_duration_s` 900. Spike: ~0.36x realtime (10 min video ≈ 28 min, tab must stay open). Staging upload + playback checked by the owner (2026-11-25); prod gets the migration with the first prod deploy. Managed provider (Bunny/Cloudflare Stream, ABR, resumable, mobile) stays a later option; owner decides the "$0 R2 bill" anti-goal | user decides, router builds |
 | R3 — mobile release | Real Android release signing; iOS flavors + matching bundle ids; ~~FLAG_SECURE + iOS capture blocking~~ done (SEC-03, #111) | router |

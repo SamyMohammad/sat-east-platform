@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:hive_ce/hive.dart';
-import 'package:http/http.dart' as http;
 import 'package:sat_east_client/core/analytics/analytics_service.dart';
 import 'package:sat_east_client/core/attempts/data/hive_pending_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/captcha/turnstile_captcha.dart';
+import 'package:sat_east_client/core/di/mock_module.dart'
+    deferred as mock_module;
+import 'package:sat_east_client/core/di/teacher_module.dart'
+    deferred as teacher_module;
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/links/external_link_launcher.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
@@ -60,11 +64,6 @@ import 'package:sat_east_client/features/homework/data/datasources/homework_remo
 import 'package:sat_east_client/features/homework/data/repositories/homework_repository_impl.dart';
 import 'package:sat_east_client/features/homework/domain/repositories/homework_repository.dart';
 import 'package:sat_east_client/features/homework/presentation/cubit/homework_cubit.dart';
-import 'package:sat_east_client/features/mock/data/datasources/mock_remote_data_source.dart';
-import 'package:sat_east_client/features/mock/data/repositories/mock_repository_impl.dart';
-import 'package:sat_east_client/features/mock/domain/repositories/mock_repository.dart';
-import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
-import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_cubit.dart';
 import 'package:sat_east_client/features/notes/data/datasources/notes_remote_data_source.dart';
 import 'package:sat_east_client/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:sat_east_client/features/notes/domain/repositories/notes_repository.dart';
@@ -81,63 +80,6 @@ import 'package:sat_east_client/features/skills/data/datasources/skills_remote_d
 import 'package:sat_east_client/features/skills/data/repositories/skills_repository_impl.dart';
 import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_cubit.dart';
-import 'package:sat_east_client/features/teacher/course_builder/data/datasources/course_builder_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/course_builder/data/repositories/course_builder_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/course_builder/domain/repositories/course_builder_repository.dart';
-import 'package:sat_east_client/features/teacher/course_builder/presentation/cubit/course_builder_cubit.dart';
-import 'package:sat_east_client/features/teacher/mock/data/datasources/teacher_mock_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/mock/data/repositories/teacher_mock_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/mock/domain/repositories/teacher_mock_repository.dart';
-import 'package:sat_east_client/features/teacher/mock/domain/usecases/find_sat_course.dart';
-import 'package:sat_east_client/features/teacher/mock/presentation/cubit/mock_form_cubit.dart';
-import 'package:sat_east_client/features/teacher/mock/presentation/cubit/mock_overview_cubit.dart';
-import 'package:sat_east_client/features/teacher/notes/data/datasources/teacher_notes_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/notes/data/repositories/teacher_notes_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/notes/data/services/pdfrx_page_counter.dart';
-import 'package:sat_east_client/features/teacher/notes/domain/repositories/teacher_notes_repository.dart';
-import 'package:sat_east_client/features/teacher/notes/domain/services/pdf_page_counter.dart';
-import 'package:sat_east_client/features/teacher/notes/domain/usecases/teacher_notes_actions.dart';
-import 'package:sat_east_client/features/teacher/notes/presentation/cubit/teacher_notes_cubit.dart';
-import 'package:sat_east_client/features/teacher/questions/data/datasources/question_bank_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/questions/data/datasources/question_editor_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/questions/data/datasources/question_import_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/questions/data/repositories/question_bank_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/questions/data/repositories/question_editor_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/questions/data/repositories/question_import_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/questions/data/services/bank_timer_scheduler.dart';
-import 'package:sat_east_client/features/teacher/questions/data/services/file_picker.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_bank_repository.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_editor_repository.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_import_repository.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/services/file_picker_service.dart';
-import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_bank_cubit.dart';
-import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
-import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_cubit.dart';
-import 'package:sat_east_client/features/teacher/review/data/datasources/review_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/review/data/repositories/review_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/review/domain/repositories/review_repository.dart';
-import 'package:sat_east_client/features/teacher/review/domain/usecases/review_actions.dart';
-import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_counts_cubit.dart';
-import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_queue_cubit.dart';
-import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_reports_cubit.dart';
-import 'package:sat_east_client/features/teacher/settings/data/datasources/teacher_settings_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/settings/data/repositories/teacher_settings_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/settings/domain/repositories/teacher_settings_repository.dart';
-import 'package:sat_east_client/features/teacher/settings/presentation/cubit/delete_student_cubit.dart';
-import 'package:sat_east_client/features/teacher/settings/presentation/cubit/teacher_settings_cubit.dart';
-import 'package:sat_east_client/features/teacher/videos/data/datasources/teacher_videos_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/videos/data/datasources/video_upload_remote_data_source.dart';
-import 'package:sat_east_client/features/teacher/videos/data/repositories/teacher_videos_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/videos/data/repositories/video_upload_repository_impl.dart';
-import 'package:sat_east_client/features/teacher/videos/data/services/http_video_uploader.dart';
-import 'package:sat_east_client/features/teacher/videos/data/services/video_picker.dart';
-import 'package:sat_east_client/features/teacher/videos/data/services/video_transcoder.dart';
-import 'package:sat_east_client/features/teacher/videos/domain/repositories/teacher_videos_repository.dart';
-import 'package:sat_east_client/features/teacher/videos/domain/repositories/video_upload_repository.dart';
-import 'package:sat_east_client/features/teacher/videos/domain/services/video_picker.dart';
-import 'package:sat_east_client/features/teacher/videos/domain/usecases/publish_video.dart';
-import 'package:sat_east_client/features/teacher/videos/presentation/cubit/teacher_videos_cubit.dart';
-import 'package:sat_east_client/features/teacher/videos/presentation/cubit/upload_video_cubit.dart';
 import 'package:sat_east_client/features/topic/data/datasources/topic_remote_data_source.dart';
 import 'package:sat_east_client/features/topic/data/repositories/topic_repository_impl.dart';
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
@@ -259,28 +201,6 @@ void configureDependencies({
     ..registerFactory<SkillsCubit>(
       () =>
           SkillsCubit(getIt<SkillsRepository>(), getIt<CourseMapRepository>()),
-    )
-    ..registerLazySingleton<MockRemoteDataSource>(
-      () => MockRemoteDataSource(
-        getIt<RpcCaller>(),
-        readResult: supabaseMockResultReader(getIt<SupabaseClient>()),
-      ),
-    )
-    ..registerLazySingleton<MockRepository>(
-      () => MockRepositoryImpl(
-        getIt<MockRemoteDataSource>(),
-        listEnrollments: getIt<AuthRepository>().listMyEnrollments,
-      ),
-    )
-    ..registerFactory<MockHubCubit>(() => MockHubCubit(getIt<MockRepository>()))
-    ..registerFactoryParam<MockExamCubit, String, void>(
-      (groupId, _) => MockExamCubit(
-        getIt<MockRepository>(),
-        DateTime.now,
-        defaultTicker,
-        getIt<PendingAnswers>(),
-        groupId,
-      ),
     )
     ..registerLazySingleton<QuizRemoteDataSource>(
       () => QuizRemoteDataSource(
@@ -418,104 +338,6 @@ void configureDependencies({
         getIt<CheckCoursePreview>(),
       ),
     )
-    ..registerLazySingleton<CourseBuilderRemoteDataSource>(
-      () => CourseBuilderRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<CourseBuilderRepository>(
-      () => CourseBuilderRepositoryImpl(getIt<CourseBuilderRemoteDataSource>()),
-    )
-    ..registerFactory<CourseBuilderCubit>(
-      () => CourseBuilderCubit(getIt<CourseBuilderRepository>()),
-    )
-    ..registerLazySingleton<TeacherSettingsRemoteDataSource>(
-      () => TeacherSettingsRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<TeacherSettingsRepository>(
-      () => TeacherSettingsRepositoryImpl(
-        getIt<TeacherSettingsRemoteDataSource>(),
-      ),
-    )
-    ..registerFactory<TeacherSettingsCubit>(
-      () => TeacherSettingsCubit(getIt<TeacherSettingsRepository>()),
-    )
-    ..registerFactory<DeleteStudentCubit>(
-      () => DeleteStudentCubit(getIt<TeacherSettingsRepository>()),
-    )
-    ..registerLazySingleton<FilePickerService>(createFilePicker)
-    ..registerLazySingleton<QuestionImportRemoteDataSource>(
-      () => QuestionImportRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<QuestionImportRepository>(
-      () =>
-          QuestionImportRepositoryImpl(getIt<QuestionImportRemoteDataSource>()),
-    )
-    ..registerFactory<QuestionImportCubit>(
-      () => QuestionImportCubit(
-        getIt<QuestionImportRepository>(),
-        getIt<FilePickerService>(),
-      ),
-    )
-    ..registerLazySingleton<QuestionBankRemoteDataSource>(
-      () => QuestionBankRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<QuestionBankRepository>(
-      () => QuestionBankRepositoryImpl(getIt<QuestionBankRemoteDataSource>()),
-    )
-    ..registerFactory<QuestionBankCubit>(
-      () => QuestionBankCubit(
-        getIt<QuestionBankRepository>(),
-        schedule: scheduleBankSearch,
-      ),
-    )
-    ..registerLazySingleton<QuestionEditorRemoteDataSource>(
-      () => QuestionEditorRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<QuestionEditorRepository>(
-      () =>
-          QuestionEditorRepositoryImpl(getIt<QuestionEditorRemoteDataSource>()),
-    )
-    ..registerFactory<QuestionEditorCubit>(
-      () => QuestionEditorCubit(
-        getIt<QuestionEditorRepository>(),
-        getIt<QuestionBankRepository>(),
-      ),
-    )
-    ..registerLazySingleton<TeacherMockRemoteDataSource>(
-      () => TeacherMockRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<TeacherMockRepository>(
-      () => TeacherMockRepositoryImpl(getIt<TeacherMockRemoteDataSource>()),
-    )
-    ..registerLazySingleton<FindSatCourse>(
-      () => FindSatCourse(getIt<CourseBuilderRepository>()),
-    )
-    ..registerFactory<MockOverviewCubit>(
-      () => MockOverviewCubit(
-        getIt<TeacherMockRepository>(),
-        getIt<FindSatCourse>(),
-      ),
-    )
-    ..registerFactoryParam<MockFormCubit, ({int setNo, int formNo}), void>(
-      (key, _) => MockFormCubit(
-        getIt<TeacherMockRepository>(),
-        getIt<QuestionEditorRepository>(),
-        getIt<FindSatCourse>(),
-        setNo: key.setNo,
-        formNo: key.formNo,
-      ),
-    )
     ..registerFactory<VideoPlayerCubit>(
       () => VideoPlayerCubit(
         getIt<VideoRepository>(),
@@ -555,114 +377,28 @@ void configureDependencies({
         getIt<AuthRepository>(),
         DateTime.now,
       ),
-    )
-    ..registerLazySingleton<TeacherVideosRemoteDataSource>(
-      () => TeacherVideosRemoteDataSource(
-        rpc: getIt<RpcCaller>(),
-        edge: getIt<EdgeCaller>(instanceName: edgeCallerInstanceName),
-      ),
-    )
-    ..registerLazySingleton<TeacherVideosRepository>(
-      () => TeacherVideosRepositoryImpl(getIt<TeacherVideosRemoteDataSource>()),
-    )
-    ..registerLazySingleton<VideoUploadRemoteDataSource>(
-      () => VideoUploadRemoteDataSource(
-        rpc: getIt<RpcCaller>(),
-        edge: getIt<EdgeCaller>(instanceName: edgeCallerInstanceName),
-        readSettings: () => getIt<SupabaseClient>()
-            .from('settings')
-            .select('key,value')
-            .inFilter('key', [
-              'video_upload_max_source_mb',
-              'video_upload_max_duration_s',
-            ]),
-      ),
-    )
-    ..registerLazySingleton<VideoUploadRepository>(
-      () => VideoUploadRepositoryImpl(getIt<VideoUploadRemoteDataSource>()),
-    )
-    ..registerLazySingleton<VideoPicker>(createVideoPicker)
-    // Stateful (cancel flag, progress stream): a new one per upload.
-    ..registerFactory<PublishVideo>(
-      () => PublishVideo(
-        videos: getIt<TeacherVideosRepository>(),
-        uploads: getIt<VideoUploadRepository>(),
-        transcoder: createVideoTranscoder(),
-        uploader: HttpVideoUploader(http.Client()),
-      ),
-    )
-    ..registerFactory<TeacherVideosCubit>(
-      () => TeacherVideosCubit(getIt<TeacherVideosRepository>()),
-    )
-    ..registerFactory<UploadVideoCubit>(
-      () => UploadVideoCubit(
-        picker: getIt<VideoPicker>(),
-        uploads: getIt<VideoUploadRepository>(),
-        publish: getIt<PublishVideo>(),
-      ),
-    )
-    ..registerLazySingleton<TeacherNotesRemoteDataSource>(
-      () => TeacherNotesRemoteDataSource(
-        rpc: (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-        readNotes: (topicId) => getIt<SupabaseClient>()
-            .from('topic_assets')
-            .select('id,title,subtopic_id,page_count,ready')
-            .eq('topic_id', topicId)
-            .eq('kind', 'notes')
-            .order('sort')
-            .order('id'),
-        readLimit: () => getIt<SupabaseClient>()
-            .from('settings')
-            .select('value')
-            .eq('key', 'notes_max_mb')
-            .single(),
-        uploadBytes: (path, bytes) async {
-          await getIt<SupabaseClient>().storage
-              .from('notes')
-              .uploadBinary(
-                path,
-                bytes,
-                fileOptions: const FileOptions(contentType: 'application/pdf'),
-              );
-        },
-        removeObject: (path) async {
-          await getIt<SupabaseClient>().storage.from('notes').remove([path]);
-        },
-      ),
-    )
-    ..registerLazySingleton<TeacherNotesRepository>(
-      () => TeacherNotesRepositoryImpl(getIt<TeacherNotesRemoteDataSource>()),
-    )
-    ..registerLazySingleton<PdfPageCounter>(PdfrxPageCounter.new)
-    ..registerLazySingleton<TeacherNotesActions>(
-      () => TeacherNotesActions(
-        getIt<TeacherNotesRepository>(),
-        getIt<QuestionBankRepository>(),
-        getIt<FilePickerService>(),
-        getIt<PdfPageCounter>(),
-      ),
-    )
-    ..registerFactory<TeacherNotesCubit>(
-      () => TeacherNotesCubit(getIt<TeacherNotesActions>()),
-    )
-    ..registerLazySingleton<ReviewRemoteDataSource>(
-      () => ReviewRemoteDataSource(
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-      ),
-    )
-    ..registerLazySingleton<ReviewRepository>(
-      () => ReviewRepositoryImpl(getIt<ReviewRemoteDataSource>()),
-    )
-    ..registerLazySingleton<ReviewActions>(
-      () => ReviewActions(getIt<ReviewRepository>()),
-    )
-    ..registerFactory<ReviewQueueCubit>(
-      () => ReviewQueueCubit(getIt<ReviewActions>()),
-    )
-    ..registerFactory<ReviewReportsCubit>(
-      () => ReviewReportsCubit(getIt<ReviewActions>()),
-    )
-    ..registerFactory<ReviewCountsCubit>(
-      () => ReviewCountsCubit(getIt<ReviewActions>()),
     );
+}
+
+/// Loads the teacher area's code and registers its dependencies (ADR-011).
+/// Safe to call on every teacher route: registration is idempotent.
+Future<void> ensureTeacher() async {
+  await teacher_module.loadLibrary();
+  teacher_module.registerTeacher(getIt);
+}
+
+/// Loads the student mock hub's code and registers its dependencies
+/// (ADR-011). Safe to call on every mock route: registration is idempotent.
+Future<void> ensureMock() async {
+  await mock_module.loadLibrary();
+  mock_module.registerMock(getIt);
+}
+
+/// Loads the deferred DI modules without registering anything. Widget tests
+/// call it in `setUpAll`: a deferred load can't reliably complete inside the
+/// tester's fake async zone.
+@visibleForTesting
+Future<void> preloadDeferredModules() async {
+  await teacher_module.loadLibrary();
+  await mock_module.loadLibrary();
 }
