@@ -202,6 +202,7 @@ void main() {
         'cooldown',
         QuizCooldown(availableAt: DateTime.utc(2026, 10, 18, 12, 30)),
       ),
+      ('review needed', const QuizReviewNeeded()),
     ]) {
       testWidgets('PRC-03: $name fits $width', (tester) async {
         await _pump(tester, _loaded(quiz), width: width);
@@ -211,6 +212,27 @@ void main() {
       });
     }
   }
+
+  testWidgets('LRN-01: review needed explains and disables the quiz', (
+    tester,
+  ) async {
+    await _pump(tester, _loaded(const QuizReviewNeeded()));
+    expect(
+      find.text('Review your missed skills before retaking the quiz.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<ButtonStyleButton>(
+            find.ancestor(
+              of: find.text('Start quiz'),
+              matching: find.bySubtype<ButtonStyleButton>(),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+  });
 
   for (final (quiz, label) in <(QuizStatus, String)>[
     (const QuizAvailable(), 'Start quiz'),

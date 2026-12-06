@@ -118,3 +118,12 @@ final class QuizCooldown extends QuizStatus {
 final class QuizHomeworkNeeded extends QuizStatus {
   const QuizHomeworkNeeded({super.bestScorePct, super.passed});
 }
+
+final class QuizReviewNeeded extends QuizStatus {
+  const QuizReviewNeeded({this.availableAt, super.bestScorePct, super.passed});
+
+  final DateTime? availableAt;
+
+  @override
+  List<Object?> get props => [...super.props, availableAt];
+}

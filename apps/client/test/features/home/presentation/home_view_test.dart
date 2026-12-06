@@ -151,6 +151,7 @@ void main() {
       (QuizCooldown(availableAt: DateTime.utc(2026, 11, 3)), true),
       (const QuizPracticeNeeded(count: 0, min: 5), true),
       (const QuizHomeworkNeeded(), true),
+      (const QuizReviewNeeded(), true),
     ]) {
       final action = homeStepAction(QuizStep(quiz), 'topic-id');
       expect(action.opensTopic, opensTopic);
@@ -395,6 +396,7 @@ void main() {
   for (final quiz in [
     const QuizPracticeNeeded(count: 0, min: 5),
     const QuizHomeworkNeeded(),
+    const QuizReviewNeeded(),
   ]) {
     testWidgets('LRN-07: ${quiz.runtimeType} opens topic', (tester) async {
       await _pump(tester, HomeLoaded(_ready(step: QuizStep(quiz))));

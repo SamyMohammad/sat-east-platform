@@ -66,6 +66,13 @@ QuizStatus _quiz(Map<String, Object?> json) {
       bestScorePct: score,
       passed: passed,
     ),
+    'review_needed' => QuizReviewNeeded(
+      availableAt: json['available_at'] == null
+          ? null
+          : _instant(json, 'available_at'),
+      bestScorePct: score,
+      passed: passed,
+    ),
     'cooldown' => QuizCooldown(
       availableAt: _instant(json, 'available_at'),
       bestScorePct: score,
