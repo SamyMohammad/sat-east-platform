@@ -147,6 +147,7 @@ class _SprInputState extends State<SprInput> {
                         valueStyle,
                         hinted: hint != null,
                         height: fieldHeight,
+                        lineHeight: scaledLineHeight,
                       ),
               ),
             ),
@@ -170,6 +171,7 @@ class _SprInputState extends State<SprInput> {
     TextStyle? valueStyle, {
     required bool hinted,
     required double height,
+    required double lineHeight,
   }) {
     final scheme = context.appColors;
     final disabled = widget.state == SprInputState.disabled;
@@ -201,13 +203,18 @@ class _SprInputState extends State<SprInput> {
         onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
         decoration: InputDecoration(
           constraints: BoxConstraints.tightFor(height: height),
+          // Collapsed + explicit vertical padding: centres the value and hint
+          // in the fixed-height box (the default padding pushed them low and
+          // clipped the hint's descenders).
+          isCollapsed: true,
           hintText: 'Type answer',
           hintStyle: valueStyle?.copyWith(
             fontWeight: FontWeight.w400,
             color: scheme.inkTertiary,
           ),
-          contentPadding: const EdgeInsets.symmetric(
+          contentPadding: EdgeInsets.symmetric(
             horizontal: AppSpace.s4,
+            vertical: (height - lineHeight) / 2,
           ),
           filled: disabled,
           fillColor: scheme.surface,
