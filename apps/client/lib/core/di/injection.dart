@@ -64,6 +64,7 @@ import 'package:sat_east_client/features/homework/data/datasources/homework_remo
 import 'package:sat_east_client/features/homework/data/repositories/homework_repository_impl.dart';
 import 'package:sat_east_client/features/homework/domain/repositories/homework_repository.dart';
 import 'package:sat_east_client/features/homework/presentation/cubit/homework_cubit.dart';
+import 'package:sat_east_client/features/notes/data/datasources/notes_cache.dart';
 import 'package:sat_east_client/features/notes/data/datasources/notes_remote_data_source.dart';
 import 'package:sat_east_client/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:sat_east_client/features/notes/domain/repositories/notes_repository.dart';
@@ -98,14 +99,31 @@ final GetIt getIt = GetIt.instance;
 ///
 /// [errorReporter] and [analytics] are built in `main.dart` because they must
 /// exist before the app starts (ADR-008). [deviceBox] is the opened Hive box
-/// that persists the device id.
+/// that persists the device id. The notes cache boxes are null when they could
+/// not be opened; notes then always download.
 void configureDependencies({
   required ErrorReporter errorReporter,
   required AnalyticsService analytics,
   required Box<String> deviceBox,
   required Box<String> settingsBox,
   required Box<String> pendingAnswersBox,
+  LazyBox<Uint8List>? notesPdfBox,
+  Box<String>? notesPdfIndexBox,
 }) {
+  if (notesPdfBox != null && notesPdfIndexBox != null) {
+    getIt.registerLazySingleton<NotesCache>(
+      () => NotesCache(
+        bytes: notesPdfBox,
+        index: notesPdfIndexBox,
+        readLimit: () => getIt<SupabaseClient>()
+            .from('settings')
+            .select('value')
+            .eq('key', 'notes_cache_max_mb')
+            .single(),
+        reporter: getIt<ErrorReporter>(),
+      ),
+    );
+  }
   getIt
     ..registerLazySingleton<SupabaseClient>(() => Supabase.instance.client)
     ..registerLazySingleton<RpcCaller>(
@@ -153,7 +171,14 @@ void configureDependencies({
       ),
     )
     ..registerLazySingleton<AuthRepository>(
-      () => AuthRepositoryImpl(getIt<AuthRemoteDataSource>()),
+      () => AuthRepositoryImpl(
+        getIt<AuthRemoteDataSource>(),
+        clearDeviceData: () async {
+          if (getIt.isRegistered<NotesCache>()) {
+            await getIt<NotesCache>().clear();
+          }
+        },
+      ),
     )
     ..registerLazySingleton<DeviceRepository>(
       () => DeviceRepositoryImpl(
@@ -366,10 +391,17 @@ void configureDependencies({
       () => NotesRemoteDataSource(
         (path) => getIt<SupabaseClient>().storage.from('notes').download(path),
         (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
+        exists: (path) =>
+            getIt<SupabaseClient>().storage.from('notes').exists(path),
       ),
     )
     ..registerLazySingleton<NotesRepository>(
-      () => NotesRepositoryImpl(getIt<NotesRemoteDataSource>()),
+      () => NotesRepositoryImpl(
+        getIt<NotesRemoteDataSource>(),
+        cache: getIt.isRegistered<NotesCache>() ? getIt<NotesCache>() : null,
+        userId: () => getIt<AuthRepository>().currentUser?.id,
+        reporter: getIt<ErrorReporter>(),
+      ),
     )
     ..registerFactory<NotesViewerCubit>(
       () => NotesViewerCubit(

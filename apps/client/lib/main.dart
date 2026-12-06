@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
@@ -46,6 +47,7 @@ Future<void> _start(ErrorReporter errorReporter) async {
   final deviceBox = await Hive.openBox<String>('device');
   final settingsBox = await _openSettingsBox();
   final pendingAnswersBox = await _openPendingAnswersBox();
+  final notesCacheBoxes = await _openNotesCacheBoxes(errorReporter);
   await Supabase.initialize(
     url: Env.supabaseUrl,
     publishableKey: Env.supabasePublishableKey,
@@ -61,6 +63,8 @@ Future<void> _start(ErrorReporter errorReporter) async {
     deviceBox: deviceBox,
     settingsBox: settingsBox,
     pendingAnswersBox: pendingAnswersBox,
+    notesPdfBox: notesCacheBoxes?.bytes,
+    notesPdfIndexBox: notesCacheBoxes?.index,
   );
   getIt<PendingAnswers>().pruneOlderThan(
     DateTime.now().subtract(const Duration(days: 7)),
@@ -97,5 +101,35 @@ Future<Box<String>> _openPendingAnswersBox() async {
   } on Object {
     await Hive.deleteBoxFromDisk('pending_answers');
     return Hive.openBox<String>('pending_answers');
+  }
+}
+
+/// Notes PDF cache (P5). A corrupt cache is reset like settings; the two boxes
+/// are reset together so the index never outlives its bytes. Unlike settings, a
+/// second failure (IndexedDB unavailable, e.g. a private window) is reported
+/// and the app starts without the cache: notes then always download.
+Future<({LazyBox<Uint8List> bytes, Box<String> index})?> _openNotesCacheBoxes(
+  ErrorReporter reporter,
+) async {
+  Future<({LazyBox<Uint8List> bytes, Box<String> index})> open() async => (
+    // Evicted PDFs are large, so compact the file after any deletion rather
+    // than Hive's default count threshold (no-op on web, IndexedDB).
+    bytes: await Hive.openLazyBox<Uint8List>(
+      'notes_pdf',
+      compactionStrategy: (entries, deleted) => deleted > 0,
+    ),
+    index: await Hive.openBox<String>('notes_pdf_index'),
+  );
+  try {
+    return await open();
+  } on Object {
+    try {
+      await Hive.deleteBoxFromDisk('notes_pdf');
+      await Hive.deleteBoxFromDisk('notes_pdf_index');
+      return await open();
+    } on Object catch (error, stack) {
+      await reporter.captureError(error, stack, hint: 'Open notes cache');
+      return null;
+    }
   }
 }

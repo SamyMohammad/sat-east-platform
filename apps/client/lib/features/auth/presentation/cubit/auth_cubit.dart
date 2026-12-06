@@ -319,6 +319,13 @@ class AuthCubit extends Cubit<AuthState> {
       failure = e;
       failureTrace = st;
     }
+    // Separate step so a failed cleanup above never leaves cached notes.
+    try {
+      await _auth.clearDeviceData();
+    } on Object catch (e, st) {
+      failure ??= e;
+      failureTrace ??= st;
+    }
     try {
       if (!_stale(mine)) {
         _expiredRecovery = recovering;
