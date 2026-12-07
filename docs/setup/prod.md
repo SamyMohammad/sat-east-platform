@@ -116,7 +116,7 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    set `SENTRY_ENVIRONMENT` to `prod`. For App Check, use the production Firebase
    project number when configured and start `APP_CHECK_MODE` in `monitor`; plan
    enforcement after monitoring. An unset project number means App Check is not
-   configured. No Paymob/LLM/Desmos secret is read by the current functions.
+   configured. No Brevo/LLM/Desmos secret is read by the current functions.
 
 ## 5. Configure GitHub environments, variables and secrets
 
@@ -226,7 +226,8 @@ database rows, dumps or activation codes into logs, issues or artifacts.
 ## 7. Run one restore drill before inviting students
 
 **Scripted drill:** `scripts/restore-drill.ps1` automates steps 2-7 below on a trusted
-Windows machine with Docker and gpg: `scripts/restore-drill.ps1 -DumpFile .estore.dump.gpg`
+Windows machine with Docker and gpg: `scripts/restore-drill.ps1 -DumpFile .
+estore.dump.gpg`
 (or `-R2Object prod/<object>.dump.gpg` with the R2 env vars and `aws`). It decrypts,
 restores into a throwaway `postgres:17` container, prints core row counts, fails on
 empty `questions`/`question_keys` or unexpected restore errors, and always removes

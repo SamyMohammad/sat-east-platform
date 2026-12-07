@@ -32,20 +32,22 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | ID | Requirement | Pri |
 |----|-------------|-----|
 | PAY-01 | Public catalogue + course landing page (description, syllabus, free topic, price). | P0 |
-| PAY-02 | Checkout via payment gateway: cards (local + international), mobile wallets. | P0 |
-| PAY-03 | Enrolment is created **only** from a verified gateway webhook (never from the client). | P0 |
-| PAY-04 | Prices per currency (EGP / USD) chosen by student country (`settings.currency_by_country`; rule in `docs/07` §7). | P0 |
+| PAY-02 | Checkout = an in-app payment request: the student sees the amount and the teacher's InstaPay / mobile-wallet details, pays outside the app, then uploads proof (transaction reference, sender, receipt screenshot). No payment gateway (ADR-003). | P0 |
+| PAY-03 | Enrolment is created **only** from a server-side approval by the teacher or an assistant (never from the client). | P0 |
+| PAY-04 | Prices in EGP for now. USD / per-country prices are deferred until an international payment option exists (ADR-003). | P0 (EGP) · deferred (USD) |
 | PAY-05 | Coupons: % or fixed, expiry, max uses, course-scoped. | P0 |
 | PAY-06 | Activation codes (teacher generates codes for cash / InstaPay / offline payments). | P0 |
 | PAY-07 | Access window = target test date + grace days, with minimum duration (Proposed; all values in config). | P0 |
-| PAY-08 | Renewal purchase at discounted price extends access and unlocks a new mock set. | P1 |
-| PAY-09 | Bundle (SAT + EST) price. | P1 |
-| PAY-10 | Receipts by email; order history for student; sales report for teacher. | P0 |
-| PAY-11 | Refund handling is manual (teacher marks refunded → access revoked). | P1 |
+| PAY-08 | Renewal purchase at discounted price extends access and unlocks a new mock set. Deferred: needs a second mock set. | P1 (deferred) |
+| PAY-09 | Bundle (SAT + EST) price. Deferred: needs EST content and a bundle price (Q-09). | P1 (deferred) |
+| PAY-10 | Receipts by email (the approval email is the receipt); order history for student; sales report for teacher. | P0 |
+| PAY-11 | Refund within 24 h of approval (`refund_window_hours`), teacher only: order `refunded` → access revoked. Money goes back outside the platform. In scope now. | P0 |
 
 **Acceptance (PAY-03)**
-- Given a successful payment, when the gateway's signed webhook arrives, then exactly one enrolment is created (idempotent on transaction id) and the student sees the course within 10 seconds.
-- A forged or unsigned callback creates nothing and is logged.
+- Given an order under review, when the teacher or an assistant approves it, then exactly one enrolment is created in the same transaction (idempotent: a second approval changes nothing) and the student sees the course within 10 seconds.
+- A student, or any other client call, cannot approve an order or create an enrolment. An assistant cannot refund, edit prices, coupons, codes or transfer details.
+- A rejected order needs a reason; the student can resubmit proof on the same order. An order without proof expires after `order_expiry_hours`.
+- One open order per student per course; no new order while the student has an active enrolment.
 
 ## Module CRS — Course Structure & Content
 
@@ -177,9 +179,10 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | ADM-02 | Upload video (to host via direct upload), notes PDF, book. | P0 |
 | ADM-03 | Question bank browser, editor, import, review queue, reports queue. | P0 |
 | ADM-04 | Student list, profile, progress, devices, enrolments, manual enrol/extend. | P0 |
-| ADM-05 | Coupons, activation codes, prices. | P0 |
+| ADM-05 | Coupons, activation codes, prices, and payment settings (InstaPay address, wallet number, receiver names) in one Sales area. | P0 |
 | ADM-06 | Settings: pass mark, cooldowns, device limit, pool split, access window rules. | P0 |
 | ADM-07 | Sales & enrolment dashboard. | P1 |
+| ADM-08 | Assistant role: the teacher assigns or removes an assistant by the email of an existing account. An assistant sees only the payment-request review screen and can approve or reject requests; no other access. | P0 |
 
 ---
 

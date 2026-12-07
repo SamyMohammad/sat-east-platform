@@ -2,11 +2,11 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-12-04
+> Last updated: 2026-12-07
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
-The first closed-beta slice (activation codes, no Paymob) is done and staging-checked. The owner widened the beta scope: the SAT mock, Ask AI and the small gaps ship before the first student. Web only. Scope, decisions and order: [pre-beta roadmap](superpowers/specs/2026-11-12-pre-beta-roadmap-design.md). Each project still gets its own brainstorm → spec → plan.
+The first closed-beta slice (activation codes, no online payment) is done and staging-checked. The owner widened the beta scope: the SAT mock, Ask AI and the small gaps ship before the first student. Web only. Scope, decisions and order: [pre-beta roadmap](superpowers/specs/2026-11-12-pre-beta-roadmap-design.md). Each project still gets its own brainstorm → spec → plan.
 
 | Lane | Projects, in order | State |
 |------|--------------------|-------|
@@ -15,6 +15,7 @@ The first closed-beta slice (activation codes, no Paymob) is done and staging-ch
 | C | PostHog NFR-18 events → staff course preview → `register-device` Edge Function (intro video off YouTube done by VID-01, #96) | spec next |
 | D | ~~SEC-03+ capture protection~~ done (#111) | — |
 | E | ~~Wave-1 visual uplift ([ADR-010](adr/ADR-010-app-visual-uplift.md)): foundation, server fields, Home, Course map, Quiz result, Skills~~ done (#114, #115, #117, #118, #119, #120). Web `main.dart.js` 4.71 → 5.13 MB (+415 KB: fl_chart, lottie, new screens); feed into P5 deferred imports. Open: quiz-result heading keeps the topic number (needs an unprefixed `topic_title` from the quiz RPCs) | — |
+| F | Payments without a gateway ([spec](superpowers/specs/2026-12-07-pay-manual-transfer-design.md), [ADR-003](adr/ADR-003-payments.md)): (1) DB: order lifecycle, proofs, `assistant` role, RPCs, cron, tests → (2) student checkout UI (web) → (3) teacher Sales area: requests, prices and transfer details, assistants → (4) coupons (PAY-05) + codes tab → (5) Brevo emails + refund (PAY-11). Renewal, bundle and USD deferred | brainstorm done (owner, 2026-12-07); story 1 plan next |
 | — | Desmos calculator on every question | on hold until Desmos answers on commercial use (owner writes to them) |
 
 Setup and content, in parallel:
@@ -44,7 +45,7 @@ Later: content (R-01: 10 topics × 100 questions) is still the real critical pat
 
 ## Next — after launch
 
-Deferred for the closed beta (user, 2026-10-25), in the order chosen on 2026-11-12: (1) Paymob (P-2/P-3, blocked on Q-03), coupons, SMTP emails (Resend), Google sign-in (A-1); (2) live sessions, announcements, completion matrix (ANL-05); (3) quiz spiral + difficulty blueprint, homework E/M/H blueprint; (4) mobile release (R2, R3). Steps 2–4 are the router's proposed order.
+Deferred for the closed beta (user, 2026-10-25), in the order chosen on 2026-11-12: (1) Google sign-in (A-1) (payments are lane F; Paymob dropped, no commercial register); (2) live sessions, announcements, completion matrix (ANL-05); (3) quiz spiral + difficulty blueprint, homework E/M/H blueprint; (4) mobile release (R2, R3). Steps 2–4 are the router's proposed order.
 
 ### How we work (lanes)
 Up to 3 lanes at once, each in its own `git worktree` branched from `main` (never stacked). Each lane goes brainstorm → plan → Codex → review → PR.
@@ -77,7 +78,7 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 | Login type size | Login screens use labelLarge 14/600 vs design 13/600 |
 | Login a11y | Verify AuthTextField semantics with a screen reader on staging |
 | Video CLI on Windows | Scoop's ffmpeg shim fails on the dev machine; prepend `%LOCALAPPDATA%\Microsoft\WinGet\Links` to PATH before `tools/video-pipeline` |
-| Teacher asks | `15` §0 list — Paymob onboarding, taxonomy, pilot topic block launch more than code |
+| Teacher asks | `15` §0 list — InstaPay/wallet details for checkout, taxonomy, pilot topic block launch more than code |
 
 ## Done
 

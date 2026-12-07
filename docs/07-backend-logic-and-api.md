@@ -81,6 +81,16 @@ All RPCs are Postgres functions called with `supabase.rpc(name, params)`; Edge F
 | `teacher_swap_mock_question` | p_course_id uuid, p_set_no int, p_form_no int, p_old_id uuid, p_new_id uuid | `{ok:true}` | MCK-03; teacher only; replaces `p_old_id` in the same module and slot; `p_new_id` must be an unused eligible question of the slot's cell else `invalid_input`; published form: `mock_form_published` |
 | `teacher_delete_mock_draft` | p_course_id uuid, p_set_no int, p_form_no int | `{ok:true}` | MCK-03; teacher only; deletes the form's three rows, freeing its questions; unknown form: `invalid_input`; published form: `mock_form_published` |
 | `teacher_publish_mock_form` | p_course_id uuid, p_set_no int, p_form_no int | `{ok:true}` or `{ok:false,stale:[question ids]}` | MCK-03; teacher only; re-checks all 66 questions (published mock_reserve, one blueprint domain, still in their slot's cell); stale ids in module then slot order, nothing changes; else status `published` and one `published_at` on the three rows; already published: `mock_form_published` |
+| `create_order` (planned) | p_course_id uuid, p_method text, p_coupon_code text? | `{order_id,amount_minor,currency,expires_at,receiver}` | PAY-02 / PAY-05; authenticated, web purchase flow; the server computes the amount (price minus coupon) and locks it; no client amount; one open order per student per course (`order_open_exists`); active enrolment: `already_enrolled`; coupon re-checked here, its `used_count` rises on approval; rate limited; status `awaiting_payment` |
+| `submit_payment_proof` (planned) | p_order_id uuid, p_reference text, p_sender text, p_screenshot_path text | `{ok:true,status:'under_review'}` | PAY-02; own order in `awaiting_payment` or `rejected` (resubmit); reference unique per method (`duplicate_reference`); the screenshot is already in the private proof bucket under the caller's prefix; expired order: `order_expired`; rate limited; notifies the teacher |
+| `list_payment_requests` (planned) | p_status text?, p_page int | `{total,page,page_size,rows}` | PAY-03; `can_review_payments()` (teacher or assistant); returns proof fields and a signed-URL path for the screenshot; no other teacher data |
+| `approve_payment_request` (planned) | p_order_id uuid | `{ok:true,enrollment_id}` | PAY-03; `can_review_payments()`; order must be `under_review`; creates the enrolment in the same transaction with the PAY-07 window; increments the coupon `used_count`; records `reviewed_by` and `decided_at`; audit row; triggers the approval email |
+| `reject_payment_request` (planned) | p_order_id uuid, p_reason text | `{ok:true}` | PAY-03; `can_review_payments()`; reason required; order `under_review` → `rejected`; the student may resubmit proof on the same order; audit row; triggers the rejection email |
+| `teacher_refund_order` (planned) | p_order_id uuid | `{ok:true}` | PAY-11; teacher only (not the assistant); order `approved` and within `settings.refund_window_hours` of `decided_at` else `refund_window_closed`; order → `refunded`, enrolment revoked; the money goes back outside the platform; audit row |
+| `teacher_set_assistant` (planned) | p_email text, p_enabled boolean | `{ok:true}` | ADM-08; teacher only; looks up an existing account by email (`student_not_found`); sets role `assistant`, or back to `student` on removal; never changes a teacher; audit row |
+| `teacher_list_coupons`, `teacher_save_coupon` (planned) | filter / coupon fields | rows / `{id}` | PAY-05 / ADM-05; teacher only; % or fixed amount, expiry, max uses, course scope |
+| `teacher_set_price` (planned) | p_course_id uuid, p_amount_minor int | `{ok:true}` | ADM-05; teacher only; EGP price only for now |
+| `teacher_get_payment_settings`, `teacher_save_payment_settings` (planned) | none / `p_methods jsonb` | `payment_methods` value / `{ok:true}` | ADM-05; teacher only; InstaPay IPA, wallet number, receiver names; the student sees them on the checkout screen |
 
 Teacher-only `teacher_*` RPCs may read/write keys for the teacher only.
 
@@ -98,14 +108,14 @@ the request. Durable cleanup after a rejected request requires a separate succes
 
 ### 1.2 Edge Functions
 
-Deployed as three functions (16 §8): `api` (Hono router for the routes below), `payment-webhook`, `ai-tutor`.
+Deployed as two functions (16 §8): `api` (Hono router for the routes below), `ai-tutor`. `payment-webhook` is dropped (no gateway, ADR-003).
 Sensitive routes (`video-otp`, `pdf-url`, `register-device`, `ai-tutor`) verify a Firebase App Check token (ADR-008).
 
 | Name | Purpose |
 |------|---------|
 | `register-device` | Validate device fingerprint against limit; insert/revoke; returns `ok` or `limit_reached` + device list |
-| `create-checkout` | Compute price (currency, coupon), create `orders(pending)`, create Paymob payment intention, return checkout URL |
-| `payment-webhook` | Verify Paymob HMAC; idempotent on `gateway_txn_id`; mark order paid; create/extend enrollment; send receipt |
+| `notify-payment` | Planned: sends the payment emails through Brevo (API key in Edge Function secrets). New request → teacher; approved → student (this email is the receipt, PAY-10); rejected → student with the reason. Called after the RPC commits, never grants access itself |
+| ~~`create-checkout`~~, ~~`payment-webhook`~~ | Dropped (2026-12-07): they belonged to the Paymob design. Order creation and approval are RPCs (§1.1) |
 | `health` | GET /api/health, uptime-monitor target. No JWT, no App Check, no data: `{ok:true}` 200 when an anon PostgREST read (`courses?select=id&limit=1`) succeeds, else `{ok:false}` 503. `cache-control: no-store`; the ping result is cached 10 s per isolate |
 | `video-otp` | Planned L-2a EF: POST /api/video-otp {asset_id}; JWT → App Check → caller video_playback_grant; returns provider/hls_url/expires_at/watermark {name,short_id}/resume_s. URL uses SUPABASE_URL; token carries iat, playlist TTL settings.video_playlist_ttl_s |
 | `v/*` | Planned L-2a EF: GET /api/v/:token/master.m3u8, /:name.m3u8 and /key; signed path token; playlists/segments use playlist TTL, key also enforces settings.video_key_ttl_s since iat; after token verification, service-role-only public.service_video_key returns key_hex/r2_prefix for server-side hex decoding; key and playlists no-store; segment GETs presigned; restricted filenames and CORS |
@@ -244,14 +254,38 @@ Guardrails: refuse non-math/off-course, never reveal keys of unsubmitted items (
 log everything for teacher review.
 
 ## 7. Payments (ADR-003)
-- **Currency (PAY-04):** `private.currency_for(country)` maps through `settings.currency_by_country`
-  (`{"EG":"EGP","default":"USD"}`). The country is `profiles.country` for a signed-in user, else
-  the client's hint (locale/timezone), else `default`. The hint changes only what is displayed;
-  `create-checkout` recomputes with the same helper. A course without a price in that currency
-  shows its `default`-currency price; with neither, `price` is null ("Coming soon").
-- Prices stored as minor units. `create-checkout` recomputes the amount server-side (never trusts client).
-- Webhook: verify HMAC → `insert ... on conflict (gateway_txn_id) do nothing` → if new and success:
-  create enrollment (or extend for renewal: `expires_at = greatest(expires_at, new_target + grace)`, `mock_set_no += 1`).
+No payment gateway. The student pays by InstaPay or a mobile wallet outside the app; a teacher or an
+`assistant` approves the request. Design: `docs/superpowers/specs/2026-12-07-pay-manual-transfer-design.md`.
+- **Currency (PAY-04):** display is unchanged: `private.currency_for(country)` maps through
+  `settings.currency_by_country`, with the same fallbacks as before. Checkout accepts EGP only:
+  `create_order` refuses a non-EGP price until an international option exists (ADR-003).
+- **Amount:** prices are minor units. `create_order` computes price minus coupon on the server and locks it on
+  the order. The client never sends an amount.
+- **Lifecycle** (`orders.status`):
+  ```
+  awaiting_payment -> under_review   student submits proof
+  awaiting_payment -> expired        no proof within order_expiry_hours (48), pg_cron
+  under_review     -> approved       reviewer approves; enrolment created in the same transaction
+  under_review     -> rejected       reviewer rejects, reason required
+  rejected         -> under_review   student resubmits proof on the same order
+  approved         -> refunded       teacher refunds within refund_window_hours (24); enrolment revoked
+  ```
+- **Rules:** one open order (`awaiting_payment` / `under_review` / `rejected`) per student per course; no new
+  order while the student has an active enrolment in that course. The reference is unique per method.
+- **Approval (PAY-03):** only `approve_payment_request` creates the enrolment, with the PAY-07 window (same rule
+  as code redemption). Reviewers are `teacher` and `assistant` (`can_review_payments()`); who and when are
+  recorded. The reviewer screen warns to check the transfer in the bank or wallet app first.
+- **Proof:** reference, sender and a receipt screenshot in the private proof bucket (path
+  `{user_id}/{order_id}/...`, size and MIME limits). Reviewers read it through a signed URL. pg_cron deletes
+  screenshots `proof_retention_days` (90) after the decision.
+- **Refund (PAY-11):** teacher only, within `refund_window_hours` of approval; later refunds are done by hand
+  in SQL. The money goes back outside the platform.
+- **Coupons (PAY-05):** re-checked at order creation; `used_count` rises on approval; the locked amount is
+  honoured at approval.
+- **Rate limits:** order creation and proof submission use the `private` rate-limit table.
+- **Notifications:** in-app (pending-count badge, request status) and email through Brevo (`notify-payment`).
+- Deferred: renewal (PAY-08), bundle (PAY-09), USD, any gateway. The gateway columns on `orders` stay
+  nullable and unused ("reserved for a future gateway", `docs/06`).
 - **Activation codes (PAY-06):** call `redeem_activation_code` directly as an RPC; no Edge
   Function or third-party secret is needed. Business failures are returned as `{ok:false,error}`
   so wrong guesses count toward the quota; the sixth attempt in one minute raises `rate_limited`.
@@ -263,10 +297,6 @@ log everything for teacher review.
   minimum: access lasts through the end of the grace day, with expiration at the following
   midnight UTC, or the minimum window if later. The server computes and stores the window.
   Test date is read-only for students after activation; teacher changes and paid renewals follow later.
-- Reconciliation cron: orders `pending` > 1h → query gateway status.
-- Webhook matches the order by the **signed** gateway order id + amount + currency (never by
-  `merchant_order_id`). A declined attempt keeps the order `pending` (the gateway allows a retry).
-  Spike findings: `docs/spikes/2026-10-08-paymob.md`.
 
 ## 8. Device limit (AUTH-04, AUTH-05)
 - The app makes a random install id (16–128 chars `[A-Za-z0-9_-]`) on first launch and keeps it in
@@ -308,8 +338,10 @@ log everything for teacher review.
 `notes_needed` (ready notes exist but notes_opened_at is null; exempt when practice_count >= settings.practice_min or quiz_passed_at is set, which also makes get_topic.notes_done true),
 `practice_needed` (practice_count below settings.practice_min), `homework_needed` (submit homework before starting the quiz; exempt when no published practice questions or quiz already passed), `review_needed` (finish the review set before a quiz retake), `attempt_not_submitted` (quiz/homework review requires a submitted attempt), `attempt_closed`, `deadline_passed`, `device_limit`, `device_revoked`, `cooldown_active`, `pool_exhausted`,
 `quota_exceeded` (video reservation exceeds settings.video_storage_cap_mb; returned with used_mb and cap_mb, never raised),
-`rate_limited`, `payment_invalid`, `code_invalid` (unknown code or unpublished course),
-`code_used` (already redeemed), `already_enrolled` (any existing enrollment for the course),
+`rate_limited`, `payment_invalid` (old gateway code, unused now), `code_invalid` (unknown code or unpublished course),
+`code_used` (already redeemed), `already_enrolled` (any existing enrollment for the course; also returned by `create_order`),
+`order_open_exists` (create_order: the student already has an open order for the course), `order_expired` (submit_payment_proof: the order passed `order_expiry_hours` without proof),
+`duplicate_reference` (submit_payment_proof: that transaction reference was already used for the method), `refund_window_closed` (teacher_refund_order: past `refund_window_hours` since approval),
 `invalid_key` (malformed answer key — content error), `internal` (unexpected failure: an Edge Function error, or an RPC that found invalid server data such as a broken mock blueprint or scale table).
 `mock_route_invalid` and `mock_raw_invalid` are raised only by `private.mock_score` on impossible input; no client call can pass them, so treat them as `internal`.
 

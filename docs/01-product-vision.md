@@ -77,7 +77,7 @@ These are hypotheses for a new product with no baseline; revisit after the first
 ## 7. Business model
 
 - **One-time price per course** (SAT, EST), optional bundle discount for both.
-- Display price in EGP for Egypt, USD for international (Paymob settles in EGP — see ADR-003).
+- Prices in EGP for now; USD for international is deferred (no gateway, manual transfer — see ADR-003).
 - **Access window (Proposed):** student picks their target test date at purchase; access lasts until
   that date + 14 days, with a minimum of 60 days. Renewal for another test date at a discount
   (e.g. 40–50%) unlocks a fresh set of mock exams the student has not seen.
