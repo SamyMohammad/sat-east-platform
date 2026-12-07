@@ -32,12 +32,15 @@ insert into setting_cases values
   ('mock_unlock_step_topics','Mock','Extra topics per next mock','topics',0,50,17,3),
   ('mock_gap_s','Mock','Break between modules','seconds',0,900,18,120),
   ('mock_warn_s','Mock','Mock time warning at','seconds left',0,1800,19,300),
-  ('sat_scale_margin','Mock','Score range margin','points',0,100,20,30);
+  ('sat_scale_margin','Mock','Score range margin','points',0,100,20,30),
+  ('order_expiry_hours','Payments','Order expires after','hours',1,168,21,48),
+  ('proof_retention_days','Payments','Keep payment proofs','days',1,365,22,90),
+  ('refund_window_hours','Payments','Refund window','hours',0,168,23,24);
 grant select on setting_cases to authenticated;
 update public.settings s set value = to_jsonb(c.value),
   updated_at = '2020-01-01'::timestamptz from setting_cases c where s.key = c.key;
 select is((select count(*)::int from public.settings s join setting_cases c using(key)),
-  20,'ADM-06: every editable setting already exists');
+  23,'ADM-06: every editable setting already exists');
 
 select tests.authenticate_as('settings_student');
 select throws_ok($$ select public.teacher_get_settings() $$,
