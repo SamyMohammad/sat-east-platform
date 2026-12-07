@@ -39,7 +39,7 @@ and laptop; UI and all content are English-only for international schools.
 | ADR | [Architecture Decision Records](adr/) | Architect | When questioning a tech choice |
 | — | [SQL / Edge Function templates](../supabase/templates/README.md) | Dev | Start every new SQL file here (CLAUDE.md rule 10) + review checklist |
 | — | [Implementation plans](superpowers/plans/) | Dev | Per-story plans from `/superpowers:writing-plans` |
-| — | [Spike findings](spikes/) | Dev | Phase 0 spikes: encrypted HLS, Paymob, PDF viewer |
+| — | [Spike findings](spikes/) | Dev | Phase 0 spikes: encrypted HLS, Paymob (superseded), PDF viewer |
 | — | [Setup](setup/) | Dev | Accounts and keys: Sentry, PostHog, Firebase (F-5) |
 
 There is also a [`CLAUDE.md`](../CLAUDE.md) at the repo root with conventions for AI-assisted coding.
@@ -66,7 +66,7 @@ There is also a [`CLAUDE.md`](../CLAUDE.md) at the repo root with conventions fo
 | Client | Flutter (web + Android + iOS), one codebase | Decided |
 | Backend | Supabase (Postgres, Auth, Storage, Edge Functions) | Decided |
 | Video hosting | MVP: encrypted HLS on Cloudflare R2 + watermark overlay; upgrade: VdoCipher DRM | Proposed — ADR-002 |
-| Payments | Paymob (cards incl. international, wallets) | Proposed — ADR-003 |
+| Payments | Manual InstaPay/wallet transfer + teacher/assistant approval, activation codes (no gateway) | Accepted — ADR-003 |
 | Calculator | Desmos API — paid commercial plan required | Proposed — ADR-004 |
 | AI tutor | LLM grounded in teacher-approved solutions; escalates to teacher | Proposed — ADR-005 |
 | Human staff | Teacher works alone — no assistant | Decided |

@@ -41,7 +41,7 @@ profiles 1─* topic_progress *─1 topics
 profiles 1─* skill_mastery *─1 skills
 mock_templates 1─* mock_forms (M1, M2E, M2H) ; attempts(kind=mock_module) ─ mock_forms
 profiles 1─* ai_threads 1─* ai_messages ; ai_threads ─ escalations
-orders 1─1 enrollments ; coupons ; activation_codes
+orders 1─1 enrollments ; orders 1─* payment_proofs (planned) ; coupons ; activation_codes
 live_sessions ; announcements ; notifications ; settings ; question_reports ; audit_log
 ```
 
@@ -49,6 +49,7 @@ live_sessions ; announcements ; notifications ; settings ; question_reports ; au
 
 ```sql
 create type user_role        as enum ('student','teacher','parent');
+-- planned (pay-manual-transfer): add 'assistant' (reviews payment requests only; not is_teacher())
 create type course_code      as enum ('SAT','EST');
 create type question_type    as enum ('mcq','spr');
 create type difficulty       as enum ('E','M','H');
@@ -58,7 +59,9 @@ create type attempt_kind     as enum ('practice','homework','quiz','review','moc
 create type attempt_status   as enum ('in_progress','submitted','expired','abandoned');
 create type step_kind        as enum ('video','notes','practice','homework','quiz');
 create type enrollment_status as enum ('active','expired','refunded','suspended');
-create type order_status     as enum ('pending','paid','failed','refunded');
+create type order_status     as enum ('pending','paid','failed','refunded');  -- current
+-- planned (pay-manual-transfer): ('awaiting_payment','under_review','approved','rejected','expired','refunded');
+-- lifecycle in docs/07 §7. The old gateway values (pending/paid/failed) are dropped.
 create type error_type       as enum ('concept','careless','time');
 ```
 
@@ -99,6 +102,19 @@ orders(id uuid pk, user_id fk, course_id fk, price_id fk, coupon_id fk null,
   amount_minor int, currency char(3), status order_status,
   gateway text, gateway_order_id text, gateway_txn_id text unique,
   raw_payload jsonb, created_at, paid_at)
+  -- planned (pay-manual-transfer): the gateway columns (gateway, gateway_order_id, gateway_txn_id,
+  --   raw_payload, paid_at) stay but become nullable — "reserved for a future gateway", unused now;
+  --   new columns: payment_method text check in ('instapay','wallet'), reviewed_by uuid fk profiles null,
+  --   decided_at timestamptz null, reject_reason text null, refunded_at timestamptz null,
+  --   refunded_by uuid fk profiles null.
+  --   amount_minor is locked server-side at creation (price minus coupon). Default status 'awaiting_payment'.
+  --   One open order (awaiting_payment / under_review / rejected) per user per course (partial unique index).
+
+payment_proofs(id uuid pk, order_id fk orders, method text, reference text not null,
+  sender text not null, screenshot_path text not null, created_at,
+  unique(method, reference))                     -- planned; a resubmit after a reject adds a row
+  -- screenshot_path points into the private `payment-proofs` bucket, path {user_id}/{order_id}/...;
+  -- size and MIME limits; deleted `proof_retention_days` after the decision (pg_cron).
 
 activation_codes(id uuid pk, code text unique, course_id fk, created_by fk,
   redeemed_by uuid null, redeemed_at timestamptz null, note text)
@@ -278,7 +294,9 @@ dashboard or an Edge Function. Agreed in row 3 (docs/15 §1, 2026-10-07).
 | topic_assets, video_chapters | — | select metadata if `has_access_topic`; `storage_path` and `video_provider_id` are not granted (URLs via EF) |
 | skills, subtopic_skills | — | select all (taxonomy) |
 | enrollments | — | select own |
-| orders | — | select own, every column except `raw_payload` |
+| orders | — | select own, every column except `raw_payload` (planned: reviewers — teacher and `assistant` — select all through `can_review_payments()`; writes by RPC only) |
+| payment_proofs (planned) | — | select own (via own order); insert by `submit_payment_proof` RPC only; reviewers select all |
+| storage `payment-proofs` bucket (planned, private) | — | student reads and uploads only under their own `{user_id}/` prefix; reviewers read through a signed URL |
 | attempts | — | select own; `mock_module` rows only once their group has a `mock_results` row |
 | attempt_answers | — | select own, only when the attempt is no longer `in_progress` (rule 1); `mock_module` answers also only once the group has a `mock_results` row |
 | topic_progress, video_progress, skill_mastery, skill_mastery_daily, mistake_notebook, mock_results | — | select own |
@@ -294,7 +312,10 @@ dashboard or an Edge Function. Agreed in row 3 (docs/15 §1, 2026-10-07).
 
 Helpers (in `public`, `security definer`, `stable`, `grant execute … to authenticated` — policies
 run as the caller, 16 §1):
-- `is_teacher()` — the caller's `profiles.role = 'teacher'`.
+- `is_teacher()` — the caller's `profiles.role = 'teacher'`. The planned `assistant` role does not pass it.
+- `can_review_payments()` (planned) — true for `teacher` and `assistant`. The assistant gets only the
+  payment-request list, approve and reject; nothing else (no refunds, codes, coupons, prices, transfer
+  details, content).
 - `has_access(course_id)` — the caller has an enrollment with `status = 'active'` and
   `now() < expires_at`. The device check (`x-device-id`, 07 §8) is added by the device story (S1).
 - `has_access_topic(topic_id)` — the topic and its course are published, and either `has_access`
@@ -343,8 +364,12 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `device_changes_30d` | 2 | Q-14 | `remove_device` |
 | `capture_event_rate_limit` | 20 | SEC-06 | `log_capture_event` calls per user per window (hidden, not teacher-editable) |
 | `capture_event_rate_window_s` | 60 | SEC-06 | `log_capture_event` window length in seconds |
-| `currency_by_country` | `{"EG":"EGP","default":"USD"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create-checkout` (07 §7) |
+| `currency_by_country` | `{"EG":"EGP","default":"USD"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create_order` (07 §7) |
 | `device_header_required` | false | 07 §8 | `has_access`: missing `x-device-id` denied when true (flip after A-1) |
+| `payment_methods` (planned) | `{"instapay":{"ipa":"","receiver_name":""},"wallet":{"number":"","provider":"","receiver_name":""}}` | PAY-02 | receiver details on the checkout screen; teacher edits in the Sales area |
+| `order_expiry_hours` (planned) | 48 | PAY-02 | `awaiting_payment` → `expired` (pg_cron) |
+| `proof_retention_days` (planned) | 90 | PAY-02 | proof screenshots deleted after the decision (pg_cron) |
+| `refund_window_hours` (planned) | 24 | PAY-11 | `teacher_refund_order` |
 
 Other tunables (quiz/review/drill sizes and mixes, rate limits, mock blueprints) are seeded by the
 story that first reads them.

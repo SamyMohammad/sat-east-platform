@@ -16,14 +16,14 @@
                 │ Realtime · Cron  │
                 └──┬────┬────┬─────┘
                    │    │    │
-        webhooks   │    │    │ HTTPS
+                   │    │    │ HTTPS
    ┌───────────────┘    │    └───────────────┐
    ▼                    ▼                    ▼
 ┌────────┐       ┌────────────┐        ┌──────────┐
-│ Paymob │       │ LLM API    │        │ Email    │
-│ payments│      │ (AI tutor) │        │ (Resend) │
-└────────┘       └────────────┘        │ FCM push │
-                                       └──────────┘
+│ (none) │       │ LLM API    │        │ Email    │
+│ no gate-│      │ (AI tutor) │        │ (Brevo)  │
+│ way    │       └────────────┘        │ FCM push │
+└────────┘                             └──────────┘
 ```
 
 Offline / internal: **Content pipeline** (Python scripts + LLM) turns teacher PDFs into reviewed
@@ -38,7 +38,7 @@ question JSON → imported via the teacher area. See 09.
 | Architecture | Clean Architecture, feature-first folders | — |
 | Backend | Supabase: Postgres 15+, Auth, Storage, Edge Functions (Deno/TS), pg_cron, Realtime | ADR-001 |
 | Video | MVP: AES-128 encrypted HLS on Cloudflare R2 + Flutter watermark overlay; upgrade: VdoCipher DRM behind `VideoSource` | ADR-002 |
-| Payments | Paymob (cards incl. international, wallets) + activation codes | ADR-003 |
+| Payments | Manual InstaPay/wallet transfer + teacher/assistant approval + activation codes; no gateway | ADR-003 |
 | Calculator | Desmos API, commercial plan, loaded in WebView/iframe | ADR-004 |
 | AI tutor | LLM via Edge Function, grounded on stored solutions | ADR-005 |
 | Math rendering | LaTeX via `flutter_math_fork` (inline + block) | — |
@@ -88,24 +88,23 @@ lib/
 |-----------|----------------|
 | Postgres + RLS | All data; policies per role (06 §4) |
 | RPC functions (SQL) | `start_attempt`, `save_answer`, `submit_attempt`, `compute_unlocks`, `redeem_activation_code`, analytics aggregation |
-| Edge Functions | Three "fat" functions (16 §8): `api` (Hono router: checkout, video-otp, pdf-url, register-device, import-questions, assemble-mock, send-email/push helpers) · `payment-webhook` · `ai-tutor` (streaming) |
+| Edge Functions | Three "fat" functions (16 §8): `api` (Hono router: video-otp, pdf-url, register-device, import-questions, assemble-mock, payment emails via Brevo, push helpers) · `ai-tutor` (streaming) |
 | Storage buckets | `notes` (private), `question-images` (public-read via CDN, unguessable paths), `book` (private) |
 | pg_cron | nightly analytics rollups, inactivity nudges, access expiry, cleanup |
 | Realtime | teacher dashboard live updates (optional) |
 
 ## 5. Key sequence diagrams
 
-### 5.1 Purchase
+### 5.1 Purchase (manual transfer, ADR-003)
 ```
-Client            create-checkout(EF)       Paymob            payment-webhook(EF)      DB
-  │──start(course,coupon)──▶│                  │                     │                  │
-  │                         │──order+intention▶│                     │                  │
-  │◀──payment URL/token─────│                  │                     │                  │
-  │────────────────pay──────────────────────▶ │                     │                  │
-  │                         │                  │──signed callback──▶ │──verify HMAC────▶│
-  │                         │                  │                     │  upsert order    │
-  │                         │                  │                     │  create enrolment│
-  │◀──────────────── realtime / poll "enrolled" ───────────────────────────────────────│
+Student                       DB (RPCs)                           Reviewer (teacher / assistant)
+  │──create_order(course,coupon)─▶│ lock amount, status awaiting_payment
+  │◀──amount + transfer details───│
+  │── pays by InstaPay / wallet (outside the app) ──
+  │──submit_payment_proof────────▶│ status under_review ──notify (Brevo EF)──▶│
+  │                               │◀──────approve / reject (reason)───────────│
+  │                               │ approve: create enrolment, same txn
+  │◀── status / approval email (receipt) ──│
 ```
 
 ### 5.2 Video playback
@@ -129,8 +128,8 @@ submit_attempt(attempt_id) → grade server-side → write results → update ma
 
 | Env | Supabase project | Web URL | Payments | Video |
 |-----|------------------|---------|----------|-------|
-| dev | local (`supabase start`, Docker) | localhost | Paymob test mode | R2 dev bucket |
-| staging | `sat-staging` (free tier, separate Supabase account, keep-alive cron) | Cloudflare Pages URL | Paymob test mode | R2 staging bucket |
+| dev | local (`supabase start`, Docker) | localhost | manual transfer (test data) | R2 dev bucket |
+| staging | `sat-staging` (free tier, separate Supabase account, keep-alive cron) | Cloudflare Pages URL | manual transfer (test data) | R2 staging bucket |
 | prod | `sat-prod` (Pro + PITR) | custom domain | live | live |
 
 Secrets only in Supabase Edge Function secrets / CI secrets — never in the Flutter bundle

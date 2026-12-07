@@ -1,0 +1,74 @@
+# Payments without a gateway — manual transfer + teacher approval
+
+> Date: 2026-12-07 · Owner decisions from the payments grilling session of 2026-12-07.
+> Supersedes the Paymob decision in `ADR-003`. Each build story still gets its own plan.
+
+## Intent
+
+The teacher has no commercial register or tax card and will not get one (Q-03, final). Every
+Egyptian gateway (Paymob, Fawry, Kashier) needs one, and PayPal is out by owner choice. Students
+must still be able to buy a course without WhatsApp back-and-forth, and the server must stay the
+only place that grants access (rule 2).
+
+## Decisions
+
+| # | Decision |
+|---|---|
+| D1 | No payment gateway. Paymob is dropped, not deferred. |
+| D2 | Egypt only for now. International card payments (a Merchant of Record such as Paddle or Lemon Squeezy) are deferred until there is real demand; research must confirm it accepts an individual in Egypt and pays out there before any commitment. USD prices (PAY-04 USD part) are deferred with it. |
+| D3 | Primary flow: an in-app **payment request** the teacher approves. Activation codes (PAY-06, done) stay for cash, gifts and schools. |
+| D4 | Methods: **InstaPay** (IPA address) and **one mobile wallet** number. Receiver details (IPA, wallet number, receiver name) live in `settings` and the teacher edits them in the dashboard. The student picks the method on the request. |
+| D5 | Proof: transaction reference (required, unique per method), sender phone/account (required) and a receipt screenshot (required). Screenshots go to a private Storage bucket: the student uploads and reads only their own; reviewers read through a signed URL. Screenshots are deleted `proof_retention_days` (90) after the decision by `pg_cron`. |
+| D6 | Order lifecycle below. The amount (price minus coupon) is locked server-side when the order is created. Approval creates the enrolment in the same transaction, with the access window of PAY-07 (same rule as code redemption). |
+| D7 | Notifications: in-app (pending-count badge for reviewers, request status on the course page for the student) **and** email through Brevo from an Edge Function — new request → teacher; approved → student (this email is the receipt, PAY-10); rejected → student with the reason. The Brevo API key is an Edge Function secret. |
+| D8 | In scope now: coupons (PAY-05), manual refund (PAY-11). Deferred: renewal (PAY-08, needs a second mock set), bundle (PAY-09, needs EST content and a bundle price). |
+| D9 | Refund: allowed within `refund_window_hours` (24) of approval; teacher only. The server rejects a refund after the window; exceptions are done by hand in SQL. Money goes back outside the platform. Refund → order `refunded`, enrolment revoked. Policy text on the Refund Policy page and the checkout screen. |
+| D10 | New role `assistant` (added to `public.user_role`). It does **not** pass `is_teacher()`. A new helper `can_review_payments()` is true for `teacher` and `assistant`. The assistant can list, approve and reject requests — nothing else (no refunds, codes, coupons, prices, transfer details, content). The teacher assigns/removes an assistant by the email of an existing account (`teacher_set_assistant`); removal returns the account to `student`. An assistant who signs in sees only the request review screen. Every approve/reject/refund records who and when. |
+| D11 | Teacher dashboard gets one **Sales** area with tabs: Requests, Coupons, Codes, Prices (EGP price + transfer details), Assistants. Assistants see only Requests. Student side: **Buy** on the course page → amount + transfer details → upload proof → request status. Purchase UI stays web-only (`ENABLE_PURCHASE`, ADR-006). |
+
+## Order lifecycle
+
+```
+awaiting_payment --(student submits proof)--> under_review
+awaiting_payment --(no proof within order_expiry_hours = 48, pg_cron)--> expired
+under_review --(reviewer approves)--> approved   (enrolment created, same txn)
+under_review --(reviewer rejects, reason required)--> rejected
+rejected --(student resubmits proof on the same order)--> under_review
+approved --(teacher refunds within refund_window_hours)--> refunded (enrolment revoked)
+```
+
+- One open order (`awaiting_payment` / `under_review` / `rejected`) per student per course.
+- No new order while the student has an active enrolment in that course.
+- Reviewer screen shows a fixed warning: approve only after seeing the transfer in the bank or
+  wallet app yourself — screenshots are easy to fake.
+
+## New `settings` keys
+
+| Key | Default |
+|---|---|
+| `payment_methods` | `{"instapay":{"ipa":"","receiver_name":""},"wallet":{"number":"","provider":"","receiver_name":""}}` |
+| `order_expiry_hours` | 48 |
+| `proof_retention_days` | 90 |
+| `refund_window_hours` | 24 |
+
+## Security notes
+
+- Amount is computed only on the server from `prices` and `coupons`; the client never sends it.
+- Coupon use count is incremented on approval, not on order creation; the coupon is re-checked
+  at creation and the locked amount is honoured at approval.
+- Proof bucket: private, RLS per owner; path `{user_id}/{order_id}/...`; size and MIME limits.
+- Rate limit order creation and proof submission (`private` rate-limit table).
+- Every new table ships with RLS + a pgTAP test; every RPC gets an explicit grant (rules 3, 9).
+
+## Stories (to plan separately)
+
+1. DB: order lifecycle, proofs, `assistant` role, `can_review_payments()`, settings, RPCs, cron, tests.
+2. Student checkout UI (web): Buy → transfer details → proof upload → status.
+3. Teacher Sales area: Requests (+ assistant view), Prices/transfer details, Assistants.
+4. Coupons (PAY-05) admin + apply at checkout; Codes tab (generate batch, redemptions).
+5. Emails via Brevo Edge Function (D7); refund (PAY-11).
+
+## Open
+
+- Q-09: bundle discount still open (deferred with PAY-09).
+- Legal pages (Terms, Privacy, Refund) text — owner to confirm the refund wording.

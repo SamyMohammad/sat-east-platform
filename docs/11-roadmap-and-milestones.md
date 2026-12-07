@@ -19,7 +19,7 @@ Beta                                [==]  ← closed beta with 10–20 students
 ## Phase 0 — Foundations (weeks 1–2)
 - Repo, flavors, CI/CD, Supabase dev/prod, migrations of the schema in 06, RLS baseline.
 - Design system + `QuestionView` (LaTeX) prototype.
-- **Spikes (1 day each):** Encrypted HLS from R2 + watermark on web/Android/iOS · Paymob test checkout + webhook · PDF viewer with watermark.
+- **Spikes (1 day each):** Encrypted HLS from R2 + watermark on web/Android/iOS · ~~Paymob test checkout + webhook~~ (dropped, ADR-003) · PDF viewer with watermark.
 - Content: taxonomy (topics → subtopics → skills) approved by teacher; pilot pipeline on 1 topic.
 - **Exit:** schema migrated, app shell deployed to staging, three spikes green, pilot topic's questions extracted.
 
@@ -30,7 +30,7 @@ Beta                                [==]  ← closed beta with 10–20 students
 | S2 | Teacher course builder, video upload, notes upload, course map, topic stepper |
 | S3 | Video player + progress, notes viewer, practice mode, question import + editor |
 | S4 | Homework + quiz (attempt engine, server grading incl. SPR), unlock logic, reports |
-| S5 | Payments (Paymob + codes + coupons), enrollments, access window, emails, completion matrix, live sessions, announcements |
+| S5 | Payments (manual transfer + approval + codes + coupons), enrollments, access window, emails, completion matrix, live sessions, announcements |
 - **Closed beta** (week 11–12) with the teacher's current students using activation codes.
 - **Exit / launch criteria:** ≥ 10 topics with videos + notes + ≥ 100 approved questions each; purchase flow live; no P0 bugs; keys-never-leak test passing.
 
@@ -51,10 +51,10 @@ placement test, misconception insights, WhatsApp notifications.
 
 | Milestone | Target | Depends on |
 |-----------|--------|-----------|
-| M0 Spikes green | end wk 2 | Cloudflare R2 bucket, Paymob test keys |
+| M0 Spikes green | end wk 2 | Cloudflare R2 bucket |
 | M1 Taxonomy approved | end wk 2 | Teacher |
 | M2 First 10 topics content-complete | wk 10 | Pipeline + teacher review + videos recorded |
-| M3 Paymob live | wk 10 | Teacher's commercial papers (Q-03) — codes are the fallback |
+| M3 Payments live (manual transfer + approval, codes) | wk 10 | Teacher's InstaPay / wallet details; ADR-003 |
 | M4 SAT MVP public launch | wk 12 | M2, M3 |
 | M5 Mock engine live | wk 22 | Desmos commercial plan (Q-05), ≥ 4 mock forms reviewed |
 | M6 EST launch | after M5 | EST format + content |
