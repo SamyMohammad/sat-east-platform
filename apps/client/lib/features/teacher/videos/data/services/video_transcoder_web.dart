@@ -138,6 +138,9 @@ class WebVideoTranscoder implements VideoTranscoder {
   ) async {
     final file = _asFile(source.handle);
     if (file == null) return const Failure(AppError(ErrorCodes.internal));
+    // A cancel ends one run only. The previous run's finally already
+    // terminated and dropped its ffmpeg, so a fresh one is created below.
+    _cancelled = false;
     try {
       return await _transcode(file, source.name, key);
     } on Object {
@@ -146,8 +149,6 @@ class WebVideoTranscoder implements VideoTranscoder {
       _revokeBlobUrls();
       _ffmpeg?.terminate();
       _ffmpeg = null;
-      // One instance per upload: transcode runs once, so progress is done.
-      if (!_progress.isClosed) unawaited(_progress.close());
     }
   }
 

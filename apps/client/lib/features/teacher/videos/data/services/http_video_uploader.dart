@@ -26,6 +26,7 @@ class HttpVideoUploader implements VideoUploader {
     Map<String, String> urls, {
     void Function(int done, int total)? onProgress,
   }) async {
+    _cancelled = false; // a cancel ends one run only
     var next = 0;
     var done = 0;
     AppError? failure;
