@@ -82,6 +82,7 @@ All RPCs are Postgres functions called with `supabase.rpc(name, params)`; Edge F
 | `teacher_delete_mock_draft` | p_course_id uuid, p_set_no int, p_form_no int | `{ok:true}` | MCK-03; teacher only; deletes the form's three rows, freeing its questions; unknown form: `invalid_input`; published form: `mock_form_published` |
 | `teacher_publish_mock_form` | p_course_id uuid, p_set_no int, p_form_no int | `{ok:true}` or `{ok:false,stale:[question ids]}` | MCK-03; teacher only; re-checks all 66 questions (published mock_reserve, one blueprint domain, still in their slot's cell); stale ids in module then slot order, nothing changes; else status `published` and one `published_at` on the three rows; already published: `mock_form_published` |
 | `create_order` | p_course_id uuid, p_method text (`instapay`/`wallet`), p_target_test_date date, p_coupon_code text default null | `{ok:true, order:{id,course_id,status,amount_minor,currency,payment_method,target_test_date,expires_at,coupon_code}, receiver}` or `{ok:false, error}` | PAY-02 / PAY-05; authenticated, web purchase flow; EGP only; the server computes the amount (price minus coupon) and locks it, `receiver` is `settings.payment_methods[method]`; one open order per student per course; coupon re-checked here, its `used_count` rises on approval; returned errors `course_not_found`, `already_enrolled` (active enrolment), `order_open_exists` (with `order_id`), `price_unavailable`, `invalid_coupon`; raised `not_authenticated`, `invalid_input` (method, test date range as `redeem_activation_code`), `rate_limited` (`settings.rate_order_per_hour`, 10); status `awaiting_payment` |
+| `cancel_my_order` | p_order_id uuid | `{ok:true, order_id, status:'cancelled'}` or `{ok:false, error}` | PAY-02; authenticated only; own order in `awaiting_payment` only (before proof is sent); sets status `cancelled`, which is not an open status, so the student can start a new order at once (change method or coupon); returned errors `order_not_found`, `order_not_open`; raised `not_authenticated`, `rate_limited` (same rate key family as orders) |
 | `submit_payment_proof` | p_order_id uuid, p_reference text (4-64), p_sender text (3-64), p_screenshot_path text | `{ok:true, order_id, status:'under_review'}` or `{ok:false, error}` | PAY-02; own order in `awaiting_payment` or `rejected` (resubmit clears the reject reason); the path must be `{uid}/{order_id}/{file}` of an object already in the `payment-proofs` bucket; reference unique per method, case-insensitive; returned errors `order_not_found`, `order_not_open`, `order_expired` (awaiting order past `expires_at`, or rejected order `order_expiry_hours` after the rejection), `proof_missing`, `duplicate_reference`; raised `not_authenticated`, `invalid_input`, `rate_limited` (`settings.rate_proof_per_hour`, 10) |
 | `get_my_orders` | p_course_id uuid default null | `[{id,course_id,status,amount_minor,currency,payment_method,target_test_date,expires_at,created_at,decided_at,reject_reason,receiver}]` | PAY-02; authenticated only; the caller's orders, newest first; `reject_reason` only while `rejected`, `receiver` only while `awaiting_payment` or `rejected` |
 | `list_payment_requests` | p_status text default null, p_page int default 1 | `{total,page,page_size,rows:[{order_id,status,student_id,student_name,student_email,course_id,course_title,amount_minor,currency,payment_method,target_test_date,created_at,decided_at,reject_reason,proof:{reference,sender,screenshot_path,created_at} or null}]}` | PAY-03; `can_review_payments()` (teacher or assistant); newest proof per order, newest first; page size `settings.payment_page_size` (20); the reviewer reads the screenshot through a signed URL of `screenshot_path`; errors `not_authenticated`, `forbidden`, `invalid_input` |
@@ -266,6 +267,7 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   ```
   awaiting_payment -> under_review   student submits proof
   awaiting_payment -> expired        no proof within order_expiry_hours (48), pg_cron
+  awaiting_payment -> cancelled      student cancels with cancel_my_order (before proof)
   rejected         -> expired        no resubmission within order_expiry_hours of the rejection, pg_cron
   under_review     -> approved       reviewer approves; enrolment created in the same transaction
   under_review     -> rejected       reviewer rejects, reason required
@@ -274,7 +276,7 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   ```
 - **Rules:** one open order (`awaiting_payment` / `under_review` / `rejected`) per student per course; no new
   order while the student has an active enrolment in that course. The reference is unique per method.
-  An expired order frees the slot. `expire-orders` (pg_cron, every 10 minutes, `private.expire_open_orders()`)
+  An expired or cancelled order frees the slot. `expire-orders` (pg_cron, every 10 minutes, `private.expire_open_orders()`)
   does the expiry; a proof submitted after the window returns `order_expired`.
 - **Approval (PAY-03):** only `approve_payment_request` creates the enrolment, with the PAY-07 window (same rule
   as code redemption, `private.access_expires_at`); a refunded or expired enrolment row of the same student is
@@ -287,7 +289,7 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   in SQL. The money goes back outside the platform. The coupon `used_count` is not restored.
 - **Coupons (PAY-05):** re-checked at order creation; `used_count` rises on approval; the locked amount is
   honoured at approval.
-- **Rate limits:** order creation (`rate_order_per_hour`) and proof submission (`rate_proof_per_hour`) use the `private` rate-limit table; business errors are returned as `{ok:false,error}` so the hit is kept.
+- **Rate limits:** order creation (`rate_order_per_hour`) and proof submission (`rate_proof_per_hour`) use the `private` rate-limit table. `rate_limited` is raised (a Postgres exception from `private.hit_rate_limit`), not returned; business errors are returned as `{ok:false,error}`.
 - **Notifications:** in-app (pending-count badge, request status) and email through Brevo (`notify-payment`).
 - Deferred: renewal (PAY-08), bundle (PAY-09), USD, any gateway. The gateway columns on `orders` stay
   nullable and unused ("reserved for a future gateway", `docs/06`).
@@ -347,7 +349,7 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
 `code_used` (already redeemed), `already_enrolled` (any existing enrollment for the course; also returned by `create_order`),
 `order_open_exists` (create_order: the student already has an open order for the course),
 `course_not_found` (create_order: unknown or unpublished course), `price_unavailable` (create_order: no active EGP price), `invalid_coupon` (create_order: unknown, inactive, expired, used up or out of scope),
-`order_not_found` (no such order, or not the caller's), `order_not_open` (submit_payment_proof: the order takes no proof now), `proof_missing` (submit_payment_proof: the screenshot object is not in storage), `invalid_state` (approve, reject or refund: the order is not in the required status), `order_expired` (submit_payment_proof: the order passed `order_expiry_hours` without proof, or since its rejection),
+`order_not_found` (no such order, or not the caller's), `order_not_open` (submit_payment_proof: the order takes no proof now; cancel_my_order: the order is not in `awaiting_payment`), `proof_missing` (submit_payment_proof: the screenshot object is not in storage), `invalid_state` (approve, reject or refund: the order is not in the required status), `order_expired` (submit_payment_proof: the order passed `order_expiry_hours` without proof, or since its rejection),
 `duplicate_reference` (submit_payment_proof: that transaction reference was already used for the method), `refund_window_closed` (teacher_refund_order: past `refund_window_hours` since approval),
 `invalid_key` (malformed answer key — content error), `internal` (unexpected failure: an Edge Function error, or an RPC that found invalid server data such as a broken mock blueprint or scale table).
 `mock_route_invalid` and `mock_raw_invalid` are raised only by `private.mock_score` on impossible input; no client call can pass them, so treat them as `internal`.

@@ -31,13 +31,14 @@ only place that grants access (rule 2).
 ```
 awaiting_payment --(student submits proof)--> under_review
 awaiting_payment --(no proof within order_expiry_hours = 48, pg_cron)--> expired
+awaiting_payment --(student cancels)--> cancelled
 under_review --(reviewer approves)--> approved   (enrolment created, same txn)
 under_review --(reviewer rejects, reason required)--> rejected
 rejected --(student resubmits proof on the same order)--> under_review
 approved --(teacher refunds within refund_window_hours)--> refunded (enrolment revoked)
 ```
 
-- One open order (`awaiting_payment` / `under_review` / `rejected`) per student per course.
+- One open order (`awaiting_payment` / `under_review` / `rejected`) per student per course. `cancelled` is not open.
 - No new order while the student has an active enrolment in that course.
 - Reviewer screen shows a fixed warning: approve only after seeing the transfer in the bank or
   wallet app yourself — screenshots are easy to fake.
@@ -60,13 +61,26 @@ approved --(teacher refunds within refund_window_hours)--> refunded (enrolment r
 - Rate limit order creation and proof submission (`private` rate-limit table).
 - Every new table ships with RLS + a pgTAP test; every RPC gets an explicit grant (rules 3, 9).
 
+## Story 2 — student checkout (decisions 2026-12-09)
+
+| # | Decision |
+|---|---|
+| S2-1 | Checkout has its own route `/catalogue/:slug/buy` (web only, behind `ENABLE_PURCHASE`, sign-in required). One screen that follows the order state from `get_my_orders`: choose method (InstaPay / wallet) + target test date (date picker; server range: yesterday .. today + `test_date_max_days`) + optional coupon code → awaiting payment (locked amount from the server, receiver details with copy buttons, expiry countdown) → proof form (transaction reference, sender phone/account, receipt screenshot JPEG/PNG/WebP) → under review → rejected (reason shown, resubmit proof on the same order) → approved (go to course) / expired (start a new request) / cancelled. |
+| S2-2 | If the receiver details for a method are empty (the teacher has not set them yet), checkout shows a "transfer details not set up yet" state and no proof form. |
+| S2-3 | The course page shows the student's open order status and switches its main button: Buy / Continue payment / View request / Go to course (enrolled). |
+| S2-4 | The coupon field moves into story 2 (from story 4). Story 4 keeps coupon admin (the teacher creates coupons) and the Codes tab. |
+| S2-5 | The order history page (PAY-10, screen S-33) moves into story 2 (from story 5): route `/orders`, a list of all my orders (course, amount, method, status, dates, reject reason). Receipts by email stay in story 5. |
+| S2-6 | New student RPC `cancel_my_order(p_order_id uuid)`: only the owner, only while status = `awaiting_payment` (before proof is sent). It sets the new order status `cancelled` (added to `public.order_status`). Returns `{ok:true, order_id, status:'cancelled'}` or `{ok:false,error}` with `order_not_found` / `order_not_open`; raises `not_authenticated`. Rate limited with the same key family as orders. It lets a student change method or coupon without waiting 48 h. `cancelled` is not an open status (it does not block a new order). No proof screenshot exists in `awaiting_payment`, so nothing to delete. |
+| S2-7 | The file picker used by the teacher screens moves to `lib/core` so checkout can share it (no new package). |
+| S2-8 | Doc fix: `rate_limited` from `private.hit_rate_limit` is raised (a Postgres exception), not returned. `docs/07` is corrected. |
+
 ## Stories (to plan separately)
 
 1. DB: order lifecycle, proofs, `assistant` role, `can_review_payments()`, settings, RPCs, cron, tests.
-2. Student checkout UI (web): Buy → transfer details → proof upload → status.
+2. Student checkout UI (web): Buy → transfer details → proof upload → status; coupon field; cancel; order history (PAY-10, S-33).
 3. Teacher Sales area: Requests (+ assistant view), Prices/transfer details, Assistants.
-4. Coupons (PAY-05) admin + apply at checkout; Codes tab (generate batch, redemptions).
-5. Emails via Brevo Edge Function (D7); refund (PAY-11).
+4. Coupon admin (PAY-05, teacher creates coupons) + Codes tab (generate batch, redemptions).
+5. Emails and receipts via Brevo Edge Function (D7); refund (PAY-11).
 
 ## Open
 
