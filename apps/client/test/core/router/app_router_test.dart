@@ -14,6 +14,7 @@ import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/placeholder_screen.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/account_screen.dart';
@@ -259,7 +260,11 @@ void main() {
         final state = role == 'signedOut'
             ? const AuthSignedOut()
             : AuthSignedIn(
-                AppUser(id: 'u1', email: 'email', isTeacher: role == 'teacher'),
+                AppUser(
+                  id: 'u1',
+                  email: 'email',
+                  role: UserRole.fromWire(role),
+                ),
               );
         final auth = auth_screens.mockCubit(state);
         final refresh = ValueNotifier(0);
@@ -335,7 +340,7 @@ void main() {
     Future<GoRouter> pumpTeacherEditor(WidgetTester tester) async {
       final auth = auth_screens.mockCubit(
         const AuthSignedIn(
-          AppUser(id: 'u1', email: 'email', isTeacher: true),
+          AppUser(id: 'u1', email: 'email', role: UserRole.teacher),
         ),
       );
       final refresh = ValueNotifier(0);
@@ -415,7 +420,7 @@ void main() {
     ) async {
       final auth = auth_screens.mockCubit(
         AuthSignedIn(
-          AppUser(id: 'u1', email: 'email', isTeacher: role == 'teacher'),
+          AppUser(id: 'u1', email: 'email', role: UserRole.fromWire(role)),
         ),
       );
       final refresh = ValueNotifier(0);

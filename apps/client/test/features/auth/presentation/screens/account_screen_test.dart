@@ -15,6 +15,7 @@ import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_enrollment.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_state.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
@@ -94,7 +95,7 @@ void main() {
   ) async {
     auth = mockCubit(
       const AuthSignedIn(
-        AppUser(id: 'u1', email: 'email', isTeacher: true),
+        AppUser(id: 'u1', email: 'email', role: UserRole.teacher),
       ),
     );
     whenListen(
@@ -141,7 +142,13 @@ void main() {
       tester,
     ) async {
       auth = mockCubit(
-        AuthSignedIn(AppUser(id: 'u1', email: 'email', isTeacher: isTeacher)),
+        AuthSignedIn(
+          AppUser(
+            id: 'u1',
+            email: 'email',
+            role: isTeacher ? UserRole.teacher : UserRole.student,
+          ),
+        ),
       );
       await pump(
         tester,
