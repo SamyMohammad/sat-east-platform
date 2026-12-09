@@ -468,4 +468,57 @@ void main() {
       verify(auth.signOut).called(1);
     });
   }
+
+  for (final enabled in [true, false]) {
+    testWidgets('PAY-10: My orders link is ${enabled ? 'shown' : 'hidden'} '
+        'when purchase is ${enabled ? 'enabled' : 'disabled'}', (tester) async {
+      whenListen(
+        account,
+        const Stream<AccountState>.empty(),
+        initialState: AccountLoaded(_profile, const [], 2),
+      );
+      tester.view.physicalSize = const Size(360, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      String? went;
+      final router = GoRouter(
+        initialLocation: '/profile',
+        routes: [
+          GoRoute(
+            path: '/profile',
+            builder: (_, _) => Scaffold(
+              body: AccountView(enablePurchase: enabled),
+            ),
+          ),
+          GoRoute(
+            path: '/orders',
+            builder: (_, _) {
+              went = '/orders';
+              return const SizedBox.shrink();
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<AccountCubit>.value(value: account),
+            BlocProvider<AuthCubit>.value(value: auth),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('My orders'), enabled ? findsOneWidget : findsNothing);
+      if (enabled) {
+        await tester.tap(find.text('My orders'));
+        await tester.pumpAndSettle();
+        expect(went, '/orders');
+      }
+    });
+  }
 }

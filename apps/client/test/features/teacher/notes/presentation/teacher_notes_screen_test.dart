@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/files/file_picker_service.dart';
+import 'package:sat_east_client/core/files/picked_file.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/teacher/notes/presentation/cubit/teacher_notes_cubit.dart';
 import 'package:sat_east_client/features/teacher/notes/presentation/screens/teacher_notes_screen.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/entities/picked_file.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/services/file_picker_service.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_shell.dart';
 
 import '../../review/review_fixtures.dart';
@@ -19,6 +19,9 @@ class _Picker implements FilePickerService {
   Future<Result<PickedPdf>> pickPdf() async => Success(pdf());
   @override
   Future<Result<PickedFile>> pickJson() async =>
+      const Failure(AppError('cancelled'));
+  @override
+  Future<Result<PickedImage>> pickImage() async =>
       const Failure(AppError('cancelled'));
 }
 

@@ -58,8 +58,8 @@ create type attempt_kind     as enum ('practice','homework','quiz','review','moc
 create type attempt_status   as enum ('in_progress','submitted','expired','abandoned');
 create type step_kind        as enum ('video','notes','practice','homework','quiz');
 create type enrollment_status as enum ('active','expired','refunded','suspended');
-create type order_status     as enum ('awaiting_payment','under_review','approved','rejected','expired','refunded');
--- lifecycle in docs/07 §7. The old gateway values (pending/paid/failed) were replaced (mapped pending→awaiting_payment, paid→approved, failed→rejected).
+create type order_status     as enum ('awaiting_payment','under_review','approved','rejected','expired','cancelled','refunded');
+-- lifecycle in docs/07 §7. `cancelled` = the student cancelled in awaiting_payment (cancel_my_order); not an open status. The old gateway values (pending/paid/failed) were replaced (mapped pending→awaiting_payment, paid→approved, failed→rejected).
 create type error_type       as enum ('concept','careless','time');
 ```
 
@@ -365,7 +365,7 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `currency_by_country` | `{"EG":"EGP","default":"USD"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create_order` (07 §7) |
 | `device_header_required` | false | 07 §8 | `has_access`: missing `x-device-id` denied when true (flip after A-1) |
 | `payment_methods` | `{"instapay":{"ipa":"","receiver_name":""},"wallet":{"number":"","provider":"","receiver_name":""}}` | PAY-02 | receiver details on the checkout screen; teacher edits in the Sales area |
-| `order_expiry_hours` | 48 | PAY-02 | `awaiting_payment` → `expired`, and `rejected` → `expired` that long after the rejection (pg_cron `expire-orders`); teacher-editable |
+| `order_expiry_hours` | 48 | PAY-02 | `awaiting_payment` → `expired` (a student can also cancel it), and `rejected` → `expired` that long after the rejection (pg_cron `expire-orders`); teacher-editable |
 | `proof_retention_days` | 90 | PAY-02 | planned (later story): proof screenshots deleted after the decision (pg_cron); teacher-editable |
 | `refund_window_hours` | 24 | PAY-11 | `teacher_refund_order`; teacher-editable |
 | `rate_order_per_hour` | 10 | PAY-02 | `create_order` quota per user per hour |

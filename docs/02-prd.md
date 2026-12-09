@@ -32,7 +32,7 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | ID | Requirement | Pri |
 |----|-------------|-----|
 | PAY-01 | Public catalogue + course landing page (description, syllabus, free topic, price). | P0 |
-| PAY-02 | Checkout = an in-app payment request: the student sees the amount and the teacher's InstaPay / mobile-wallet details, pays outside the app, then uploads proof (transaction reference, sender, receipt screenshot). No payment gateway (ADR-003). | P0 |
+| PAY-02 | Checkout = an in-app payment request: the student sees the amount and the teacher's InstaPay / mobile-wallet details, pays outside the app, then uploads proof (transaction reference, sender, receipt screenshot). No payment gateway (ADR-003). The student can cancel an order before sending proof. | P0 |
 | PAY-03 | Enrolment is created **only** from a server-side approval by the teacher or an assistant (never from the client). | P0 |
 | PAY-04 | Prices in EGP for now. USD / per-country prices are deferred until an international payment option exists (ADR-003). | P0 (EGP) · deferred (USD) |
 | PAY-05 | Coupons: % or fixed, expiry, max uses, course-scoped. | P0 |
@@ -40,7 +40,7 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | PAY-07 | Access window = target test date + grace days, with minimum duration (Proposed; all values in config). | P0 |
 | PAY-08 | Renewal purchase at discounted price extends access and unlocks a new mock set. Deferred: needs a second mock set. | P1 (deferred) |
 | PAY-09 | Bundle (SAT + EST) price. Deferred: needs EST content and a bundle price (Q-09). | P1 (deferred) |
-| PAY-10 | Receipts by email (the approval email is the receipt); order history for student; sales report for teacher. | P0 |
+| PAY-10 | Receipts by email (the approval email is the receipt); order history for student (a page in the web app); sales report for teacher. | P0 |
 | PAY-11 | Refund within 24 h of approval (`refund_window_hours`), teacher only: order `refunded` → access revoked. Money goes back outside the platform. In scope now. | P0 |
 
 **Acceptance (PAY-03)**

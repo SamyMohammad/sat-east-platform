@@ -6,6 +6,8 @@ import 'package:sat_east_client/features/catalogue/domain/usecases/check_course_
 import 'package:sat_east_client/features/catalogue/presentation/cubit/course_page_cubit.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
+import 'package:sat_east_client/features/payments/domain/entities/purchase_status.dart';
+import 'package:sat_east_client/features/payments/domain/usecases/get_course_purchase_status.dart';
 
 const coursePayload = <String, Object?>{
   'id': 'c1',
@@ -96,10 +98,23 @@ class FakePreviewMapRepository implements CourseMapRepository {
   }
 }
 
+class FakePurchaseStatus implements GetCoursePurchaseStatus {
+  Result<PurchaseStatus> result = const Success(PurchaseNone());
+  final courseIds = <String>[];
+
+  @override
+  Future<Result<PurchaseStatus>> call(String courseId) async {
+    courseIds.add(courseId);
+    return result;
+  }
+}
+
 CoursePageCubit coursePageCubit(
   FakeCatalogueRepository repository, {
   FakePreviewMapRepository? maps,
+  FakePurchaseStatus? purchase,
 }) => CoursePageCubit(
   repository,
   CheckCoursePreview(maps ?? FakePreviewMapRepository()),
+  purchase ?? FakePurchaseStatus(),
 );

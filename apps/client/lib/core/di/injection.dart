@@ -13,6 +13,8 @@ import 'package:sat_east_client/core/di/mock_module.dart'
 import 'package:sat_east_client/core/di/teacher_module.dart'
     deferred as teacher_module;
 import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/files/file_picker.dart';
+import 'package:sat_east_client/core/files/file_picker_service.dart';
 import 'package:sat_east_client/core/links/external_link_launcher.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/secure_screen/data/capture_event_remote_data_source.dart';
@@ -69,6 +71,12 @@ import 'package:sat_east_client/features/notes/data/datasources/notes_remote_dat
 import 'package:sat_east_client/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:sat_east_client/features/notes/domain/repositories/notes_repository.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_cubit.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payments_remote_data_source.dart';
+import 'package:sat_east_client/features/payments/data/repositories/payments_repository_impl.dart';
+import 'package:sat_east_client/features/payments/domain/repositories/payments_repository.dart';
+import 'package:sat_east_client/features/payments/domain/usecases/get_course_purchase_status.dart';
+import 'package:sat_east_client/features/payments/presentation/cubit/checkout_cubit.dart';
+import 'package:sat_east_client/features/payments/presentation/cubit/orders_cubit.dart';
 import 'package:sat_east_client/features/practice/data/datasources/practice_remote_data_source.dart';
 import 'package:sat_east_client/features/practice/data/repositories/practice_repository_impl.dart';
 import 'package:sat_east_client/features/practice/domain/repositories/practice_repository.dart';
@@ -139,6 +147,7 @@ void configureDependencies({
       instanceName: edgeCallerInstanceName,
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
+    ..registerLazySingleton<FilePickerService>(createFilePicker)
     ..registerLazySingleton<Captcha>(() => createCaptcha(Env.turnstileSiteKey))
     ..registerSingleton<ErrorReporter>(errorReporter)
     ..registerSingleton<AnalyticsService>(analytics)
@@ -361,6 +370,7 @@ void configureDependencies({
       () => CoursePageCubit(
         getIt<CatalogueRepository>(),
         getIt<CheckCoursePreview>(),
+        getIt<GetCoursePurchaseStatus>(),
       ),
     )
     ..registerFactory<VideoPlayerCubit>(
@@ -409,6 +419,42 @@ void configureDependencies({
         getIt<AuthRepository>(),
         DateTime.now,
       ),
+    )
+    ..registerLazySingleton<PaymentsRemoteDataSource>(
+      () => PaymentsRemoteDataSource(
+        getIt<RpcCaller>(),
+        (path, bytes, contentType) async {
+          await getIt<SupabaseClient>().storage
+              .from('payment-proofs')
+              .uploadBinary(
+                path,
+                bytes,
+                fileOptions: FileOptions(contentType: contentType),
+              );
+        },
+        () => getIt<SupabaseClient>().auth.currentUser?.id,
+      ),
+    )
+    ..registerLazySingleton<PaymentsRepository>(
+      () => PaymentsRepositoryImpl(getIt<PaymentsRemoteDataSource>()),
+    )
+    ..registerLazySingleton(
+      () => GetCoursePurchaseStatus(
+        getIt<PaymentsRepository>(),
+        getIt<AuthRepository>(),
+      ),
+    )
+    ..registerFactory<CheckoutCubit>(
+      () => CheckoutCubit(
+        catalogue: getIt<CatalogueRepository>(),
+        payments: getIt<PaymentsRepository>(),
+        purchaseStatus: getIt<GetCoursePurchaseStatus>(),
+        filePicker: getIt<FilePickerService>(),
+        now: DateTime.now,
+      ),
+    )
+    ..registerFactory<OrdersCubit>(
+      () => OrdersCubit(payments: getIt<PaymentsRepository>()),
     );
 }
 

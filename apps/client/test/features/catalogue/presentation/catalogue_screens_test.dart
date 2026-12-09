@@ -15,6 +15,9 @@ import 'package:sat_east_client/features/catalogue/presentation/cubit/course_pag
 import 'package:sat_east_client/features/catalogue/presentation/screens/catalogue_screen.dart';
 import 'package:sat_east_client/features/catalogue/presentation/screens/course_page_screen.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
+import 'package:sat_east_client/features/payments/domain/entities/order.dart';
+import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/purchase_status.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/icon_tile.dart';
@@ -32,17 +35,26 @@ Future<GoRouter> _pump(
   double scale = 1,
   bool load = true,
   FakePreviewMapRepository? maps,
+  FakePurchaseStatus? purchaseStatus,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final catalogue = CatalogueCubit(repository);
-  final course = coursePageCubit(repository, maps: maps);
+  final course = coursePageCubit(
+    repository,
+    maps: maps,
+    purchase: purchaseStatus,
+  );
   addTearDown(catalogue.close);
   addTearDown(course.close);
   if (load) {
     if (page) {
-      await course.load('sat-math', signedIn: state is AuthSignedIn);
+      await course.load(
+        'sat-math',
+        signedIn: state is AuthSignedIn,
+        purchaseEnabled: purchase,
+      );
     } else {
       await catalogue.load();
     }
@@ -68,7 +80,7 @@ Future<GoRouter> _pump(
           body: Text('preview:${state.uri.queryParameters['course']}'),
         ),
       ),
-      for (final path in ['/activate', '/sign-up'])
+      for (final path in ['/activate', '/sign-up', '/catalogue/sat-math/buy'])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('destination:$path')),
@@ -115,6 +127,106 @@ FakeCatalogueRepository _repository({bool price = true}) =>
       );
 
 void main() {
+  group('PAY-02: course page purchase CTA', () {
+    const signedIn = AuthSignedIn(
+      AppUser(id: 'u1', email: 'student@example.com'),
+    );
+    const order = Order(
+      id: 'o1',
+      courseId: 'c1',
+      status: OrderStatus.awaitingPayment,
+      amountMinor: 240000,
+      currency: 'EGP',
+    );
+    final cases = <(String, PurchaseStatus, String, String)>[
+      ('none', const PurchaseNone(), 'Buy', '/catalogue/sat-math/buy'),
+      (
+        'awaiting payment',
+        const PurchaseAwaitingPayment(order),
+        'Continue payment',
+        '/catalogue/sat-math/buy',
+      ),
+      (
+        'under review',
+        const PurchaseUnderReview(order),
+        'View request',
+        '/catalogue/sat-math/buy',
+      ),
+      (
+        'rejected',
+        const PurchaseRejected(order),
+        'View request',
+        '/catalogue/sat-math/buy',
+      ),
+      (
+        'enrolled',
+        const PurchaseEnrolled(),
+        'Go to course',
+        'preview:sat-math',
+      ),
+    ];
+    for (final (name, status, label, destination) in cases) {
+      testWidgets('$name shows "$label" and navigates', (tester) async {
+        await _pump(
+          tester,
+          _repository(),
+          page: true,
+          purchase: true,
+          state: signedIn,
+          purchaseStatus: FakePurchaseStatus()..result = Success(status),
+        );
+        final button = find.text(label);
+        await tester.ensureVisible(button);
+        expect(button, findsOneWidget);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            destination.startsWith('preview')
+                ? destination
+                : 'destination:$destination',
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+    testWidgets('signed out Buy goes to sign-up', (tester) async {
+      await _pump(tester, _repository(), page: true, purchase: true);
+      await tester.tap(find.text('Buy'));
+      await tester.pumpAndSettle();
+      expect(find.text('destination:/sign-up'), findsOneWidget);
+    });
+    testWidgets('a failed status lookup still shows Buy', (tester) async {
+      await _pump(
+        tester,
+        _repository(),
+        page: true,
+        purchase: true,
+        state: signedIn,
+        purchaseStatus: FakePurchaseStatus()
+          ..result = const Failure(AppError('network')),
+      );
+      expect(find.text('Buy'), findsOneWidget);
+    });
+    testWidgets('no Buy without a price', (tester) async {
+      await _pump(
+        tester,
+        _repository(price: false),
+        page: true,
+        purchase: true,
+        state: signedIn,
+      );
+      expect(find.text('Buy'), findsNothing);
+    });
+    testWidgets('purchase disabled hides every purchase button', (
+      tester,
+    ) async {
+      await _pump(tester, _repository(), page: true, state: signedIn);
+      for (final label in ['Buy', 'Continue payment', 'View request']) {
+        expect(find.text(label), findsNothing);
+      }
+    });
+  });
   testWidgets(
     'CRS-06: course page shows Try the free topic only when signed in, '
     'not enrolled and a free topic exists',
@@ -271,7 +383,10 @@ void main() {
         final price = find.text('EGP 2,400');
         if (purchase) await tester.ensureVisible(price);
         expect(price, purchase ? findsOneWidget : findsNothing);
-        expect(find.textContaining('Buy'), findsNothing);
+        expect(
+          find.textContaining('Buy'),
+          page && purchase ? findsOneWidget : findsNothing,
+        );
         if (page && !purchase) {
           expect(
             find.text('Sign in or enter an activation code.'),

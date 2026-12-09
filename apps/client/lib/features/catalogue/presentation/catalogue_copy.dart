@@ -6,6 +6,10 @@ abstract final class CatalogueCopy {
   static const syllabus = 'See the syllabus';
   static const contents = 'Contents';
   static const free = 'Free';
+  static const buy = 'Buy';
+  static const continuePayment = 'Continue payment';
+  static const viewRequest = 'View request';
+  static const goToCourse = 'Go to course';
   static const activation = 'Have an activation code?';
   static const appNote = 'Sign in or enter an activation code.';
   static const emptyTitle = 'No courses yet';

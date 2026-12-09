@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
@@ -17,6 +18,7 @@ import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart
 import 'package:sat_east_client/features/auth/presentation/widgets/account_courses.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/account_devices.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/account_password_form.dart';
+import 'package:sat_east_client/features/payments/presentation/payments_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -37,9 +39,16 @@ class AccountScreen extends StatelessWidget {
 }
 
 class AccountView extends StatelessWidget {
-  const AccountView({super.key, this.now});
+  const AccountView({
+    super.key,
+    this.now,
+    this.enablePurchase = Env.enablePurchase,
+  });
 
   final DateTime Function()? now;
+
+  /// Purchase UI is web-only (ADR-006); the orders link follows the flag.
+  final bool enablePurchase;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -102,6 +111,13 @@ class AccountView extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
+            if (enablePurchase)
+              ListTile(
+                leading: const Icon(AppIcons.courses),
+                title: const Text(PaymentsCopy.ordersTitle),
+                trailing: const Icon(AppIcons.next),
+                onTap: () => context.go(AppRoutes.orders),
+              ),
             Text('Profile', style: Theme.of(context).textTheme.titleLarge),
             Text(
               state.profile.fullName,

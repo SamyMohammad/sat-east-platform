@@ -7,6 +7,7 @@ import 'package:sat_east_client/features/catalogue/data/models/course_page_model
 import 'package:sat_east_client/features/catalogue/domain/entities/course_page.dart';
 import 'package:sat_east_client/features/catalogue/presentation/cubit/course_page_cubit.dart';
 import 'package:sat_east_client/features/catalogue/presentation/cubit/course_page_state.dart';
+import 'package:sat_east_client/features/payments/domain/entities/purchase_status.dart';
 
 import '../catalogue_fixtures.dart';
 
@@ -30,6 +31,60 @@ void main() {
     addTearDown(cubit.close);
     await cubit.load('sat-math', signedIn: true);
     expect(cubit.state, const CoursePageFailed(AppError('network')));
+  });
+
+  group('PAY-02: purchase status on the course page', () {
+    late FakeCatalogueRepository repo;
+    late FakePurchaseStatus purchase;
+    setUp(() {
+      repo = FakeCatalogueRepository()
+        ..page = Success(coursePageFromJson(pagePayload));
+      purchase = FakePurchaseStatus()
+        ..result = const Success(PurchaseEnrolled());
+    });
+    Future<CoursePageCubit> loaded({
+      required bool signedIn,
+      required bool enabled,
+    }) async {
+      final cubit = coursePageCubit(repo, purchase: purchase);
+      addTearDown(cubit.close);
+      await cubit.load(
+        'sat-math',
+        signedIn: signedIn,
+        purchaseEnabled: enabled,
+      );
+      return cubit;
+    }
+
+    test('loads the status when signed in and purchase is enabled', () async {
+      final cubit = await loaded(signedIn: true, enabled: true);
+      expect(
+        (cubit.state as CoursePageLoaded).purchase,
+        const PurchaseEnrolled(),
+      );
+      expect(purchase.courseIds, ['c1']);
+    });
+    test('skips the lookup when signed out', () async {
+      final cubit = await loaded(signedIn: false, enabled: true);
+      expect((cubit.state as CoursePageLoaded).purchase, isNull);
+      expect(purchase.courseIds, isEmpty);
+    });
+    test('skips the lookup when purchase is disabled', () async {
+      final cubit = await loaded(signedIn: true, enabled: false);
+      expect((cubit.state as CoursePageLoaded).purchase, isNull);
+      expect(purchase.courseIds, isEmpty);
+    });
+    test('a failed lookup leaves the page loaded without a status', () async {
+      purchase.result = const Failure(AppError('network'));
+      final cubit = await loaded(signedIn: true, enabled: true);
+      expect(cubit.state, isA<CoursePageLoaded>());
+      expect((cubit.state as CoursePageLoaded).purchase, isNull);
+    });
+    test('retry keeps the purchase setting', () async {
+      final cubit = await loaded(signedIn: true, enabled: true);
+      await cubit.retry();
+      expect(purchase.courseIds, ['c1', 'c1']);
+    });
   });
 
   late FakeCatalogueRepository repository;

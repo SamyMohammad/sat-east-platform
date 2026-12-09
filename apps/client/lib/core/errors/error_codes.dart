@@ -31,6 +31,17 @@ abstract final class ErrorCodes {
   static const mockSettingsInvalid = 'mock_settings_invalid';
   static const studentNotFound = 'student_not_found';
   static const studentHasOrders = 'student_has_orders';
+  static const orderOpenExists = 'order_open_exists';
+  static const courseNotFound = 'course_not_found';
+  static const priceUnavailable = 'price_unavailable';
+  static const invalidCoupon = 'invalid_coupon';
+  static const orderNotFound = 'order_not_found';
+  static const orderNotOpen = 'order_not_open';
+  static const proofMissing = 'proof_missing';
+  static const orderExpired = 'order_expired';
+  static const duplicateReference = 'duplicate_reference';
+  static const invalidState = 'invalid_state';
+  static const refundWindowClosed = 'refund_window_closed';
 
   // Client-only (GoTrue / transport).
   static const invalidCredentials = 'invalid_credentials';
@@ -46,6 +57,12 @@ abstract final class ErrorCodes {
 
   /// The user dismissed a picker; callers keep their previous state.
   static const cancelled = 'cancelled';
+
+  /// A picked image is not JPEG, PNG or WebP (checked from magic bytes).
+  static const invalidFileType = 'invalid_file_type';
+
+  /// Storage rejected a payment proof as over the bucket's size limit.
+  static const proofTooLarge = 'proof_too_large';
 
   // Client-only notes upload checks (UX; the bucket re-validates).
   static const notesPdfRequired = 'notes_pdf_required';
@@ -98,6 +115,17 @@ abstract final class ErrorCodes {
     mockSettingsInvalid,
     studentNotFound,
     studentHasOrders,
+    orderOpenExists,
+    courseNotFound,
+    priceUnavailable,
+    invalidCoupon,
+    orderNotFound,
+    orderNotOpen,
+    proofMissing,
+    orderExpired,
+    duplicateReference,
+    invalidState,
+    refundWindowClosed,
   };
 
   /// Whether [code] is a `docs/07` §9 server code.

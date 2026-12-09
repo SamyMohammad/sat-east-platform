@@ -1,8 +1,8 @@
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/files/file_picker_service.dart';
+import 'package:sat_east_client/core/files/picked_file.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/import_report.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/entities/picked_file.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_import_repository.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/services/file_picker_service.dart';
 
 const Map<String, Object?> reportJson = {
   'ok': true,
@@ -51,6 +51,9 @@ class FakeImportRepository implements QuestionImportRepository {
 }
 
 class FakeFilePicker implements FilePickerService {
+  @override
+  Future<Result<PickedImage>> pickImage() async =>
+      const Failure(AppError('cancelled'));
   @override
   Future<Result<PickedPdf>> pickPdf() async =>
       const Failure(AppError('cancelled'));

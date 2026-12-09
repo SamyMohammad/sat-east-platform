@@ -75,4 +75,5 @@ abstract final class AppIcons {
   static const IconData masteryStrong = LucideIcons.circleCheck;
   static const IconData masteryThin = LucideIcons.circleDashed;
   static const IconData trendFlat = LucideIcons.minus;
+  static const IconData copy = LucideIcons.copy;
 }

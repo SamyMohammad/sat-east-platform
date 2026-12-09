@@ -1,5 +1,6 @@
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
+import 'package:sat_east_client/core/files/file_picker_service.dart';
 import 'package:sat_east_client/core/supabase/edge_caller.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/features/teacher/course_builder/data/datasources/course_builder_remote_data_source.dart';
@@ -26,11 +27,9 @@ import 'package:sat_east_client/features/teacher/questions/data/repositories/que
 import 'package:sat_east_client/features/teacher/questions/data/repositories/question_editor_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/questions/data/repositories/question_import_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/questions/data/services/bank_timer_scheduler.dart';
-import 'package:sat_east_client/features/teacher/questions/data/services/file_picker.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_bank_repository.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_editor_repository.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_import_repository.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/services/file_picker_service.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_bank_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_cubit.dart';
@@ -97,7 +96,6 @@ void registerTeacher(GetIt getIt) {
     ..registerFactory<DeleteStudentCubit>(
       () => DeleteStudentCubit(getIt<TeacherSettingsRepository>()),
     )
-    ..registerLazySingleton<FilePickerService>(createFilePicker)
     ..registerLazySingleton<QuestionImportRemoteDataSource>(
       () => QuestionImportRemoteDataSource(
         (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),

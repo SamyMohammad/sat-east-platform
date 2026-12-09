@@ -31,6 +31,8 @@ import 'package:sat_east_client/features/home/presentation/screens/home_screen.d
 import 'package:sat_east_client/features/homework/presentation/screens/homework_screen.dart';
 import 'package:sat_east_client/features/notes/presentation/screens/notes_viewer_screen.dart'
     deferred as notes_viewer;
+import 'package:sat_east_client/features/payments/presentation/screens/checkout_screen.dart';
+import 'package:sat_east_client/features/payments/presentation/screens/orders_screen.dart';
 import 'package:sat_east_client/features/practice/presentation/screens/practice_screen.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
@@ -51,6 +53,8 @@ abstract final class AppRoutes {
   static const catalogue = '/catalogue';
   static String coursePage(String slug) =>
       '$catalogue/${Uri.encodeComponent(slug)}';
+  static String coursePurchase(String slug) => '${coursePage(slug)}/buy';
+  static const orders = '/orders';
   static const home = '/';
   static const activate = '/activate';
   static const courses = '/courses';
@@ -99,12 +103,14 @@ abstract final class AppRoutes {
 GoRouter createRouter({
   String? initialLocation,
   bool? includeGallery,
+  bool? includePurchase,
   AuthCubit? auth,
   ErrorReporter reporter = const NoopErrorReporter(),
   Listenable? refresh,
 }) {
   assert(refresh == null || auth != null, 'refresh requires auth');
   final galleryEnabled = !Env.isProd && (includeGallery ?? true);
+  final purchaseEnabled = includePurchase ?? Env.enablePurchase;
   final videoKey = GlobalKey<_DeferredVideoPlayerState>();
   // The teacher area and the mock hub are deferred (ADR-011): their code
   // and DI load on first visit. One loader per router shares that load.
@@ -537,6 +543,26 @@ GoRouter createRouter({
           child: const DeviceGateScreen(),
         ),
       ),
+      // Purchase UI is web-only and flag-gated (ADR-006). Both routes need
+      // a session; see `_isPublic` and the default sign-in redirect.
+      if (purchaseEnabled) ...[
+        GoRoute(
+          path: '${AppRoutes.catalogue}/:slug/buy',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: CheckoutScreen(slug: state.pathParameters['slug']!),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.orders,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: const OrdersScreen(),
+          ),
+        ),
+      ],
       if (galleryEnabled)
         GoRoute(
           path: AppRoutes.gallery,
@@ -603,8 +629,14 @@ String _pathFor(AppShellDestination destination) => switch (destination) {
   AppShellDestination.profile => AppRoutes.profile,
 };
 
-bool _isPublic(String path) =>
-    path == AppRoutes.catalogue || path.startsWith('${AppRoutes.catalogue}/');
+/// The catalogue is browsable signed out, except the checkout page
+/// (`/catalogue/<slug>/buy`), which needs a session.
+bool _isPublic(String path) {
+  if (path == AppRoutes.catalogue) return true;
+  if (!path.startsWith('${AppRoutes.catalogue}/')) return false;
+  final segments = Uri.parse(path).pathSegments;
+  return !(segments.length == 3 && segments.last == 'buy');
+}
 
 class _DeferredNotesViewer extends StatefulWidget {
   const _DeferredNotesViewer({required this.topicId, required this.assetId});

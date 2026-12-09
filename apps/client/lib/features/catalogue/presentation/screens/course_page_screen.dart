@@ -19,6 +19,7 @@ import 'package:sat_east_client/features/catalogue/presentation/cubit/course_pag
 import 'package:sat_east_client/features/catalogue/presentation/price_format.dart';
 import 'package:sat_east_client/features/catalogue/presentation/widgets/catalogue_frame.dart';
 import 'package:sat_east_client/features/catalogue/presentation/widgets/syllabus_unit.dart';
+import 'package:sat_east_client/features/payments/domain/entities/purchase_status.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -42,7 +43,9 @@ class CoursePageScreen extends StatelessWidget {
       key: ValueKey((slug, signedIn)),
       create: (_) {
         final cubit = getIt<CoursePageCubit>();
-        unawaited(cubit.load(slug, signedIn: signedIn));
+        unawaited(
+          cubit.load(slug, signedIn: signedIn, purchaseEnabled: enablePurchase),
+        );
         return cubit;
       },
       child: CoursePageView(enablePurchase: enablePurchase),
@@ -77,11 +80,13 @@ class CoursePageView extends StatelessWidget {
           message: CatalogueCopy.errorBody(error.code),
           onRetry: () => unawaited(context.read<CoursePageCubit>().retry()),
         ),
-        CoursePageLoaded(:final data, :final canPreview) => _CourseContent(
-          canPreview: canPreview,
-          page: data,
-          enablePurchase: enablePurchase,
-        ),
+        CoursePageLoaded(:final data, :final canPreview, :final purchase) =>
+          _CourseContent(
+            canPreview: canPreview,
+            purchase: purchase,
+            page: data,
+            enablePurchase: enablePurchase,
+          ),
       },
     ),
   );
@@ -92,10 +97,12 @@ class _CourseContent extends StatelessWidget {
     required this.page,
     required this.enablePurchase,
     required this.canPreview,
+    required this.purchase,
   });
 
   final CoursePage page;
   final bool canPreview;
+  final PurchaseStatus? purchase;
   final bool enablePurchase;
 
   @override
@@ -126,6 +133,7 @@ class _CourseContent extends StatelessWidget {
           if (page.price case final price? when enablePurchase)
             Text(formatPrice(price), style: theme.textTheme.titleLarge),
           if (!enablePurchase) const Text(CatalogueCopy.appNote),
+          if (enablePurchase) _PurchaseButton(page: page, purchase: purchase),
           if (canPreview)
             FilledButton(
               onPressed: () => context.go(
@@ -139,6 +147,51 @@ class _CourseContent extends StatelessWidget {
           const _ActivationLink(),
         ],
       ),
+    );
+  }
+}
+
+/// The main purchase call to action. A missing [purchase] (signed out, or
+/// the lookup failed) falls back to Buy when the course has a price.
+class _PurchaseButton extends StatelessWidget {
+  const _PurchaseButton({required this.page, required this.purchase});
+
+  final CoursePage page;
+  final PurchaseStatus? purchase;
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn = context.select<AuthCubit, bool>(
+      (cubit) => cubit.state is AuthSignedIn,
+    );
+    final buyPath = signedIn
+        ? AppRoutes.coursePurchase(page.slug)
+        : AppRoutes.signUp;
+    final (label, path) = switch (purchase) {
+      PurchaseEnrolled() => (
+        CatalogueCopy.goToCourse,
+        Uri(
+          path: AppRoutes.courses,
+          queryParameters: {'course': page.slug},
+        ).toString(),
+      ),
+      PurchaseAwaitingPayment() => (
+        CatalogueCopy.continuePayment,
+        AppRoutes.coursePurchase(page.slug),
+      ),
+      PurchaseUnderReview() || PurchaseRejected() => (
+        CatalogueCopy.viewRequest,
+        AppRoutes.coursePurchase(page.slug),
+      ),
+      PurchaseNone() || null => (
+        page.price == null ? null : CatalogueCopy.buy,
+        buyPath,
+      ),
+    };
+    if (label == null) return const SizedBox.shrink();
+    return FilledButton(
+      onPressed: () => context.go(path),
+      child: Text(label),
     );
   }
 }
