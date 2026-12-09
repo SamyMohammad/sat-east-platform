@@ -81,16 +81,17 @@ All RPCs are Postgres functions called with `supabase.rpc(name, params)`; Edge F
 | `teacher_swap_mock_question` | p_course_id uuid, p_set_no int, p_form_no int, p_old_id uuid, p_new_id uuid | `{ok:true}` | MCK-03; teacher only; replaces `p_old_id` in the same module and slot; `p_new_id` must be an unused eligible question of the slot's cell else `invalid_input`; published form: `mock_form_published` |
 | `teacher_delete_mock_draft` | p_course_id uuid, p_set_no int, p_form_no int | `{ok:true}` | MCK-03; teacher only; deletes the form's three rows, freeing its questions; unknown form: `invalid_input`; published form: `mock_form_published` |
 | `teacher_publish_mock_form` | p_course_id uuid, p_set_no int, p_form_no int | `{ok:true}` or `{ok:false,stale:[question ids]}` | MCK-03; teacher only; re-checks all 66 questions (published mock_reserve, one blueprint domain, still in their slot's cell); stale ids in module then slot order, nothing changes; else status `published` and one `published_at` on the three rows; already published: `mock_form_published` |
-| `create_order` (planned) | p_course_id uuid, p_method text, p_coupon_code text? | `{order_id,amount_minor,currency,expires_at,receiver}` | PAY-02 / PAY-05; authenticated, web purchase flow; the server computes the amount (price minus coupon) and locks it; no client amount; one open order per student per course (`order_open_exists`); active enrolment: `already_enrolled`; coupon re-checked here, its `used_count` rises on approval; rate limited; status `awaiting_payment` |
-| `submit_payment_proof` (planned) | p_order_id uuid, p_reference text, p_sender text, p_screenshot_path text | `{ok:true,status:'under_review'}` | PAY-02; own order in `awaiting_payment` or `rejected` (resubmit); reference unique per method (`duplicate_reference`); the screenshot is already in the private proof bucket under the caller's prefix; expired order: `order_expired`; rate limited; notifies the teacher |
-| `list_payment_requests` (planned) | p_status text?, p_page int | `{total,page,page_size,rows}` | PAY-03; `can_review_payments()` (teacher or assistant); returns proof fields and a signed-URL path for the screenshot; no other teacher data |
-| `approve_payment_request` (planned) | p_order_id uuid | `{ok:true,enrollment_id}` | PAY-03; `can_review_payments()`; order must be `under_review`; creates the enrolment in the same transaction with the PAY-07 window; increments the coupon `used_count`; records `reviewed_by` and `decided_at`; audit row; triggers the approval email |
-| `reject_payment_request` (planned) | p_order_id uuid, p_reason text | `{ok:true}` | PAY-03; `can_review_payments()`; reason required; order `under_review` → `rejected`; the student may resubmit proof on the same order; audit row; triggers the rejection email |
-| `teacher_refund_order` (planned) | p_order_id uuid | `{ok:true}` | PAY-11; teacher only (not the assistant); order `approved` and within `settings.refund_window_hours` of `decided_at` else `refund_window_closed`; order → `refunded`, enrolment revoked; the money goes back outside the platform; audit row |
-| `teacher_set_assistant` (planned) | p_email text, p_enabled boolean | `{ok:true}` | ADM-08; teacher only; looks up an existing account by email (`student_not_found`); sets role `assistant`, or back to `student` on removal; never changes a teacher; audit row |
+| `create_order` | p_course_id uuid, p_method text (`instapay`/`wallet`), p_target_test_date date, p_coupon_code text default null | `{ok:true, order:{id,course_id,status,amount_minor,currency,payment_method,target_test_date,expires_at,coupon_code}, receiver}` or `{ok:false, error}` | PAY-02 / PAY-05; authenticated, web purchase flow; EGP only; the server computes the amount (price minus coupon) and locks it, `receiver` is `settings.payment_methods[method]`; one open order per student per course; coupon re-checked here, its `used_count` rises on approval; returned errors `course_not_found`, `already_enrolled` (active enrolment), `order_open_exists` (with `order_id`), `price_unavailable`, `invalid_coupon`; raised `not_authenticated`, `invalid_input` (method, test date range as `redeem_activation_code`), `rate_limited` (`settings.rate_order_per_hour`, 10); status `awaiting_payment` |
+| `submit_payment_proof` | p_order_id uuid, p_reference text (4-64), p_sender text (3-64), p_screenshot_path text | `{ok:true, order_id, status:'under_review'}` or `{ok:false, error}` | PAY-02; own order in `awaiting_payment` or `rejected` (resubmit clears the reject reason); the path must be `{uid}/{order_id}/{file}` of an object already in the `payment-proofs` bucket; reference unique per method, case-insensitive; returned errors `order_not_found`, `order_not_open`, `order_expired` (awaiting order past `expires_at`, or rejected order `order_expiry_hours` after the rejection), `proof_missing`, `duplicate_reference`; raised `not_authenticated`, `invalid_input`, `rate_limited` (`settings.rate_proof_per_hour`, 10) |
+| `get_my_orders` | p_course_id uuid default null | `[{id,course_id,status,amount_minor,currency,payment_method,target_test_date,expires_at,created_at,decided_at,reject_reason,receiver}]` | PAY-02; authenticated only; the caller's orders, newest first; `reject_reason` only while `rejected`, `receiver` only while `awaiting_payment` or `rejected` |
+| `list_payment_requests` | p_status text default null, p_page int default 1 | `{total,page,page_size,rows:[{order_id,status,student_id,student_name,student_email,course_id,course_title,amount_minor,currency,payment_method,target_test_date,created_at,decided_at,reject_reason,proof:{reference,sender,screenshot_path,created_at} or null}]}` | PAY-03; `can_review_payments()` (teacher or assistant); newest proof per order, newest first; page size `settings.payment_page_size` (20); the reviewer reads the screenshot through a signed URL of `screenshot_path`; errors `not_authenticated`, `forbidden`, `invalid_input` |
+| `approve_payment_request` | p_order_id uuid | `{ok:true, order_id, enrollment_id, expires_at}` | PAY-03; `can_review_payments()`; order must be `under_review`; locks the order and creates the enrolment in the same transaction with the PAY-07 window (a refunded or expired enrolment row is re-activated); increments the coupon `used_count`; records `reviewed_by` and `decided_at`; audit `payment.approve`; a reviewer cannot decide their own order (`forbidden`); errors `forbidden`, `invalid_input`, `order_not_found`, `invalid_state`, `already_enrolled` (active access exists) |
+| `reject_payment_request` | p_order_id uuid, p_reason text (1-500) | `{ok:true, order_id}` | PAY-03; `can_review_payments()`; reason required; order `under_review` → `rejected`; the student may resubmit proof on the same order until `order_expiry_hours` after the rejection; not on the reviewer's own order; audit `payment.reject`; errors `forbidden`, `invalid_input`, `order_not_found`, `invalid_state` |
+| `teacher_refund_order` | p_order_id uuid | `{ok:true, order_id}` | PAY-11; teacher only (not the assistant); order `approved` and within `settings.refund_window_hours` of `decided_at` else `refund_window_closed`; order → `refunded`, enrolment `refunded` (access revoked); coupon `used_count` is not restored; the money goes back outside the platform; audit `payment.refund`; errors `forbidden`, `invalid_input`, `order_not_found`, `invalid_state`, `refund_window_closed` |
+| `teacher_set_assistant` | p_email text, p_enabled boolean | `{ok:true, user_id, role}` | ADM-08; teacher only; looks up an existing account by trimmed, case-insensitive email (`student_not_found`); sets role `assistant`, or back to `student` on removal; teachers and parents are `forbidden`; audit `role.assistant_set`; errors `forbidden`, `invalid_input`, `student_not_found` |
 | `teacher_list_coupons`, `teacher_save_coupon` (planned) | filter / coupon fields | rows / `{id}` | PAY-05 / ADM-05; teacher only; % or fixed amount, expiry, max uses, course scope |
-| `teacher_set_price` (planned) | p_course_id uuid, p_amount_minor int | `{ok:true}` | ADM-05; teacher only; EGP price only for now |
-| `teacher_get_payment_settings`, `teacher_save_payment_settings` (planned) | none / `p_methods jsonb` | `payment_methods` value / `{ok:true}` | ADM-05; teacher only; InstaPay IPA, wallet number, receiver names; the student sees them on the checkout screen |
+| `teacher_set_price` | p_course_id uuid, p_amount_minor int | `{ok:true, price_id, amount_minor}` | ADM-05; teacher only; updates (or inserts) the active EGP `full` price, existing orders keep their locked amount; audit `payment.price_set`; errors `forbidden`, `invalid_input` |
+| `teacher_get_payment_settings`, `teacher_save_payment_settings` | none / `p_methods jsonb` | `{methods}` / `{ok:true, methods}` | ADM-05; teacher only; shape `{instapay:{ipa,receiver_name}, wallet:{number,provider,receiver_name}}`, string values up to 100 chars, no other keys (`invalid_input`); the student sees them on the checkout screen; save audits `payment.settings_save` |
 
 Teacher-only `teacher_*` RPCs may read/write keys for the teacher only.
 
@@ -265,6 +266,7 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   ```
   awaiting_payment -> under_review   student submits proof
   awaiting_payment -> expired        no proof within order_expiry_hours (48), pg_cron
+  rejected         -> expired        no resubmission within order_expiry_hours of the rejection, pg_cron
   under_review     -> approved       reviewer approves; enrolment created in the same transaction
   under_review     -> rejected       reviewer rejects, reason required
   rejected         -> under_review   student resubmits proof on the same order
@@ -272,17 +274,20 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   ```
 - **Rules:** one open order (`awaiting_payment` / `under_review` / `rejected`) per student per course; no new
   order while the student has an active enrolment in that course. The reference is unique per method.
+  An expired order frees the slot. `expire-orders` (pg_cron, every 10 minutes, `private.expire_open_orders()`)
+  does the expiry; a proof submitted after the window returns `order_expired`.
 - **Approval (PAY-03):** only `approve_payment_request` creates the enrolment, with the PAY-07 window (same rule
-  as code redemption). Reviewers are `teacher` and `assistant` (`can_review_payments()`); who and when are
+  as code redemption, `private.access_expires_at`); a refunded or expired enrolment row of the same student is
+  re-activated, not duplicated. A reviewer cannot approve or reject their own order. Reviewers are `teacher` and `assistant` (`can_review_payments()`); who and when are
   recorded. The reviewer screen warns to check the transfer in the bank or wallet app first.
 - **Proof:** reference, sender and a receipt screenshot in the private proof bucket (path
-  `{user_id}/{order_id}/...`, size and MIME limits). Reviewers read it through a signed URL. pg_cron deletes
-  screenshots `proof_retention_days` (90) after the decision.
+  `{user_id}/{order_id}/...`, `settings.proof_max_mb`, jpeg/png/webp). Reviewers read it through a signed URL.
+  Planned (later story): pg_cron deletes screenshots `proof_retention_days` (90) after the decision.
 - **Refund (PAY-11):** teacher only, within `refund_window_hours` of approval; later refunds are done by hand
-  in SQL. The money goes back outside the platform.
+  in SQL. The money goes back outside the platform. The coupon `used_count` is not restored.
 - **Coupons (PAY-05):** re-checked at order creation; `used_count` rises on approval; the locked amount is
   honoured at approval.
-- **Rate limits:** order creation and proof submission use the `private` rate-limit table.
+- **Rate limits:** order creation (`rate_order_per_hour`) and proof submission (`rate_proof_per_hour`) use the `private` rate-limit table; business errors are returned as `{ok:false,error}` so the hit is kept.
 - **Notifications:** in-app (pending-count badge, request status) and email through Brevo (`notify-payment`).
 - Deferred: renewal (PAY-08), bundle (PAY-09), USD, any gateway. The gateway columns on `orders` stay
   nullable and unused ("reserved for a future gateway", `docs/06`).
@@ -340,7 +345,9 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
 `quota_exceeded` (video reservation exceeds settings.video_storage_cap_mb; returned with used_mb and cap_mb, never raised),
 `rate_limited`, `payment_invalid` (old gateway code, unused now), `code_invalid` (unknown code or unpublished course),
 `code_used` (already redeemed), `already_enrolled` (any existing enrollment for the course; also returned by `create_order`),
-`order_open_exists` (create_order: the student already has an open order for the course), `order_expired` (submit_payment_proof: the order passed `order_expiry_hours` without proof),
+`order_open_exists` (create_order: the student already has an open order for the course),
+`course_not_found` (create_order: unknown or unpublished course), `price_unavailable` (create_order: no active EGP price), `invalid_coupon` (create_order: unknown, inactive, expired, used up or out of scope),
+`order_not_found` (no such order, or not the caller's), `order_not_open` (submit_payment_proof: the order takes no proof now), `proof_missing` (submit_payment_proof: the screenshot object is not in storage), `invalid_state` (approve, reject or refund: the order is not in the required status), `order_expired` (submit_payment_proof: the order passed `order_expiry_hours` without proof, or since its rejection),
 `duplicate_reference` (submit_payment_proof: that transaction reference was already used for the method), `refund_window_closed` (teacher_refund_order: past `refund_window_hours` since approval),
 `invalid_key` (malformed answer key — content error), `internal` (unexpected failure: an Edge Function error, or an RPC that found invalid server data such as a broken mock blueprint or scale table).
 `mock_route_invalid` and `mock_raw_invalid` are raised only by `private.mock_score` on impossible input; no client call can pass them, so treat them as `internal`.

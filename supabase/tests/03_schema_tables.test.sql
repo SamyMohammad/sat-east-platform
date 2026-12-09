@@ -10,7 +10,7 @@ select enums_are('public', array[
 
 select tables_are('public', array[
   'profiles','devices','device_changes',
-  'courses','prices','coupons','orders','activation_codes','enrollments',
+  'courses','prices','coupons','orders','payment_proofs','activation_codes','enrollments',
   'units','topics','subtopics','topic_assets','video_chapters','skills','subtopic_skills',
   'questions','question_courses','question_choices','question_skills','question_reports',
   'topic_progress','video_progress','attempts','attempt_questions','attempt_answers',
