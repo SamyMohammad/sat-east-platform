@@ -20,6 +20,7 @@ class ExamBar extends StatelessWidget {
     required this.compact,
     super.key,
     this.onToggleTimer,
+    this.trailing,
   });
 
   final String title;
@@ -31,6 +32,15 @@ class ExamBar extends StatelessWidget {
   final bool timerHidden;
   final bool compact;
   final VoidCallback? onToggleTimer;
+
+  /// Optional end-aligned action (the mock exam's reference sheet).
+  final Widget? trailing;
+
+  Widget _end() => Expanded(
+    child: trailing == null
+        ? const SizedBox.shrink()
+        : Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +155,7 @@ class ExamBar extends StatelessWidget {
                 ),
               ],
             ),
-            const Expanded(child: SizedBox.shrink()),
+            _end(),
           ],
         ),
       ),
@@ -212,7 +222,7 @@ class ExamBar extends StatelessWidget {
                 ),
               ],
             ),
-            const Expanded(child: SizedBox.shrink()),
+            _end(),
           ],
         ),
       ),

@@ -48,9 +48,22 @@ class QuestionView extends StatelessWidget {
     this.onToggleTimer,
     this.figureBuilder,
     this.showNavigation = true,
+    this.submitLabel = 'Submit quiz',
+    this.onReview,
+    this.examBarTrailing,
   });
 
   final bool showNavigation;
+
+  /// Quiz-mode label of the final submit action ("Submit module" for a mock).
+  final String submitLabel;
+
+  /// When set, quiz mode opens the caller's own review page instead of the
+  /// built-in navigator and submit dialog (the mock exam).
+  final VoidCallback? onReview;
+
+  /// Quiz mode: an extra action at the end of the exam bar.
+  final Widget? examBarTrailing;
   final String title;
   final QuestionData question;
   final QuestionViewMode mode;
@@ -254,6 +267,7 @@ class QuestionView extends StatelessWidget {
           timerHidden: quiz.timerHidden,
           compact: layout == AppLayout.compact,
           onToggleTimer: onToggleTimer,
+          trailing: examBarTrailing,
         ),
         if (quiz.showsWarningBanner)
           ExamWarningBanner(
@@ -375,8 +389,10 @@ class QuestionView extends StatelessWidget {
     );
     final primary = index == total - 1
         ? LoadingButton(
-            label: 'Submit quiz',
-            onPressed: _confirmSubmit(context, quiz),
+            label: submitLabel,
+            onPressed: onReview != null
+                ? (quiz.isTimeUp ? null : onReview)
+                : _confirmSubmit(context, quiz),
           )
         : LoadingButton(label: 'Next', onPressed: quiz.forwardAction(onNext));
     void open() => _openNavigator(context, layout, quiz);
@@ -435,6 +451,11 @@ class QuestionView extends StatelessWidget {
     AppLayout layout,
     QuizMode quiz,
   ) {
+    final review = onReview;
+    if (review != null) {
+      review();
+      return;
+    }
     final open = layout == AppLayout.compact
         ? showNavigatorSheet
         : showNavigatorPopover;
@@ -447,7 +468,7 @@ class QuestionView extends StatelessWidget {
         answered: quiz.answered,
         marked: quiz.marked,
         onJumpTo: quiz.isTimeUp ? null : onJumpTo,
-        submitLabel: 'Submit quiz',
+        submitLabel: submitLabel,
         onSubmitPressed: _confirmSubmit(context, quiz),
       ),
     );
@@ -460,9 +481,9 @@ class QuestionView extends StatelessWidget {
     return () => unawaited(
       showSubmitConfirmDialog(
         context,
-        title: 'Submit quiz?',
+        title: '$submitLabel?',
         body: 'After you submit, your answers are locked and marked.',
-        confirmLabel: 'Submit quiz',
+        confirmLabel: submitLabel,
         total: quiz.total,
         answered: quiz.answered,
         onSubmit: onConfirm,

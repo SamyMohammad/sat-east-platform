@@ -13,6 +13,7 @@ Future<void> expectFeatureGolden(
   required Widget child,
   double height = 800,
   double textScale = 1,
+  Future<void> Function(WidgetTester tester)? interact,
 }) async {
   final router = GoRouter(
     initialLocation: location,
@@ -26,6 +27,7 @@ Future<void> expectFeatureGolden(
     height: height,
     brightness: brightness,
     textScale: textScale,
+    interact: interact,
     directory: '../baselines',
     child: Builder(
       builder: (context) => MediaQuery(

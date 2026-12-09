@@ -147,6 +147,13 @@ GoRouter createRouter({
     return await confirmLeave?.call() ?? true;
   }
 
+  // Set by the open mock exam screen; null until its code has loaded.
+  Future<bool> Function()? confirmMockLeave;
+  Future<bool> confirmMockExit() async {
+    if (auth != null && auth.state is! AuthSignedIn) return true;
+    return await confirmMockLeave?.call() ?? true;
+  }
+
   late final GoRouter router;
   // The redirect closure reads the router itself, so it cannot be inlined.
   // ignore: join_return_with_assignment
@@ -306,6 +313,21 @@ GoRouter createRouter({
             ),
           ),
         ),
+      ),
+      // Full screen, outside the student shell: no navigation during a run.
+      GoRoute(
+        path: '${AppRoutes.mockExams}/run/:groupId',
+        pageBuilder: (context, state) => sharedAxisPage(
+          context,
+          key: state.pageKey,
+          child: mockRoute(
+            () => mock_routes.mockRun(
+              groupId: state.pathParameters['groupId']!,
+              onConfirmLeave: (confirm) => confirmMockLeave = confirm,
+            ),
+          ),
+        ),
+        onExit: (context, state) => confirmMockExit(),
       ),
       StatefulShellRoute(
         navigatorContainerBuilder: (context, shell, children) =>
