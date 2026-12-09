@@ -1,4 +1,5 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:sat_east_client/features/payments/domain/payment_limits.dart';
 
@@ -60,6 +61,27 @@ abstract final class PaymentsCopy {
   static const enrolledTitle = "You're enrolled";
   static const enrolledBody = 'Your payment is confirmed. Enjoy the course.';
   static const goToCourse = 'Go to course';
+
+  // Order history
+  static const ordersTitle = 'My orders';
+  static const ordersLoadErrorTitle = "Couldn't load your orders";
+  static const ordersEmptyTitle = 'No orders yet';
+  static const ordersEmptyBody =
+      'When you buy a course, your orders show up here.';
+
+  static String orderStatusLabel(OrderStatus status) => switch (status) {
+    OrderStatus.awaitingPayment => 'Awaiting payment',
+    OrderStatus.underReview => 'Under review',
+    OrderStatus.approved => 'Approved',
+    OrderStatus.rejected => 'Rejected',
+    OrderStatus.expired => 'Expired',
+    OrderStatus.refunded => 'Refunded',
+    OrderStatus.cancelled => 'Cancelled',
+  };
+
+  static String orderRequested(String date) => 'Requested $date';
+  static String orderDecided(String date) => 'Decided $date';
+  static String orderRejectReason(String reason) => 'Reason: $reason';
 
   static String methodName(PaymentMethod method) => switch (method) {
     PaymentMethod.instapay => 'InstaPay',

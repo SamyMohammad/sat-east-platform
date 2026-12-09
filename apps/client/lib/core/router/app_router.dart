@@ -51,6 +51,8 @@ abstract final class AppRoutes {
   static const catalogue = '/catalogue';
   static String coursePage(String slug) =>
       '$catalogue/${Uri.encodeComponent(slug)}';
+  static String coursePurchase(String slug) => '${coursePage(slug)}/buy';
+  static const orders = '/orders';
   static const home = '/';
   static const activate = '/activate';
   static const courses = '/courses';
