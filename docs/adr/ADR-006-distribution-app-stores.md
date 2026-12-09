@@ -1,6 +1,6 @@
 # ADR-006: Distribution — web first, app stores with care
 
-**Status:** Proposed · **Date:** 2026-10-05 · **Deciders:** Teacher, Developer
+**Status:** Accepted (Android, 2026-12-10) · **Date:** 2026-10-05 · **Deciders:** Teacher, Developer
 
 ## Context
 Students use phone, tablet and laptop. Apple App Store and Google Play generally require their own
@@ -28,3 +28,6 @@ Native apps, however, give stronger content protection (screenshot blocking) and
 - Checkout code exists only in the web build (compile-time flag `ENABLE_PURCHASE`).
 - App Store review needs a **demo student account** with an active enrollment.
 - Revisit after the first store review outcome.
+
+## Update 2026-12-10 (Android)
+Accepted for Android: the Play app is a student access app with no purchase UI, no activation-code screen and no copy pointing to buying; staff roles are sent to the website. Plan and gaps: [Android on Google Play](../superpowers/specs/2026-12-10-android-play-store-design.md). iOS stays undecided.

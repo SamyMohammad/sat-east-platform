@@ -2,7 +2,7 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-12-07
+> Last updated: 2026-12-10
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
@@ -16,6 +16,7 @@ The first closed-beta slice (activation codes, no online payment) is done and st
 | D | ~~SEC-03+ capture protection~~ done (#111) | — |
 | E | ~~Wave-1 visual uplift ([ADR-010](adr/ADR-010-app-visual-uplift.md)): foundation, server fields, Home, Course map, Quiz result, Skills~~ done (#114, #115, #117, #118, #119, #120). Web `main.dart.js` 4.71 → 5.13 MB (+415 KB: fl_chart, lottie, new screens); feed into P5 deferred imports. Open: quiz-result heading keeps the topic number (needs an unprefixed `topic_title` from the quiz RPCs) | — |
 | F | Payments without a gateway ([spec](superpowers/specs/2026-12-07-pay-manual-transfer-design.md), [ADR-003](adr/ADR-003-payments.md)): (1) DB: order lifecycle, proofs, `assistant` role, RPCs, cron, tests → (2) student checkout UI (web) + coupon field, cancel, order history → (3) teacher Sales area: requests, prices and transfer details, assistants → (4) coupon admin (PAY-05) + codes tab → (5) Brevo emails/receipts + refund (PAY-11). Renewal, bundle and USD deferred | story 1 DB merged (#133); story 2 student checkout built, PR open (PAY-02, PAY-10; web, behind `ENABLE_PURCHASE`); next: story 3 teacher Sales area |
+| G | Android on Google Play ([spec](superpowers/specs/2026-12-10-android-play-store-design.md), ADR-006 accepted): A1 foundation (id, signing, CI AAB) → A2 access-app gating → A3 native video engine → A4 Turnstile WebView → A5 self-service account deletion → A6 store listing → A7 internal test → staged rollout | planned; starts after lane A exam screen; A7 blocked on `sat-prod` |
 | — | Desmos calculator on every question | on hold until Desmos answers on commercial use (owner writes to them) |
 
 Setup and content, in parallel:
