@@ -13,6 +13,8 @@ import 'package:sat_east_client/core/di/mock_module.dart'
 import 'package:sat_east_client/core/di/teacher_module.dart'
     deferred as teacher_module;
 import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/files/file_picker.dart';
+import 'package:sat_east_client/core/files/file_picker_service.dart';
 import 'package:sat_east_client/core/links/external_link_launcher.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/secure_screen/data/capture_event_remote_data_source.dart';
@@ -139,6 +141,7 @@ void configureDependencies({
       instanceName: edgeCallerInstanceName,
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
+    ..registerLazySingleton<FilePickerService>(createFilePicker)
     ..registerLazySingleton<Captcha>(() => createCaptcha(Env.turnstileSiteKey))
     ..registerSingleton<ErrorReporter>(errorReporter)
     ..registerSingleton<AnalyticsService>(analytics)

@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/files/picked_file.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/import_report.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/entities/picked_file.dart';
 
 sealed class QuestionImportState extends Equatable {
   const QuestionImportState();
