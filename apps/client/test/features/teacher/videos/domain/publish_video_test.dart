@@ -336,6 +336,19 @@ void main() {
     expect(log.calls, isNot(contains('confirm')));
   });
 
+  test('VID-01: a new upload after a cancel is not cancelled', () async {
+    transcoder.gate = Completer<void>();
+    final first = publish(request());
+    await pumpEventQueue();
+    await publish.cancel();
+    expect(errorCode(await first), ErrorCodes.cancelled);
+    transcoder.gate = null;
+    log.calls.clear();
+    final second = await publish(request());
+    expect(second, isA<Success<PublishedVideo>>());
+    expect(log.calls, contains('confirm'));
+  });
+
   test('VID-01: progress is reported for each phase', () async {
     transcoder.progressEvents = const [0.25, 0.5, 1.5];
     uploader.reportDone = 2;

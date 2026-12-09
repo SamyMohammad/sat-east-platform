@@ -36,8 +36,8 @@ Uint8List _secureKey() {
 }
 
 /// Browser port of `publish.ts`: pre-checks, transcode, reserve, PUT, confirm,
-/// and rollback of the reservation on any later failure. One instance per
-/// upload (it holds the cancel flag).
+/// and rollback of the reservation on any later failure. The cancel flag is
+/// reset at the start of each [call].
 class PublishVideo {
   PublishVideo({
     required this._videos,
@@ -73,6 +73,8 @@ class PublishVideo {
     PublishVideoRequest request, {
     void Function(PublishProgress progress)? onProgress,
   }) async {
+    // A cancel ends one run only: the same instance serves a retry after it.
+    _cancelled = false;
     if (!_transcoder.isSupported) {
       return const Failure(AppError(ErrorCodes.unsupported));
     }

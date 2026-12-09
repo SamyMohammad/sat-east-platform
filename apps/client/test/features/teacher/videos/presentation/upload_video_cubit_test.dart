@@ -229,6 +229,19 @@ void main() {
     },
   );
 
+  test('VID-01: uploading again after a cancel succeeds', () async {
+    transcoder.gate = Completer<void>();
+    await cubit.pickFile();
+    final running = cubit.upload(topicId: 't', title: 'Lesson');
+    await Future<void>.delayed(Duration.zero);
+    await cubit.cancel();
+    await running;
+    expect(cubit.state, isA<UploadVideoIdle>());
+    transcoder.gate = null;
+    await cubit.upload(topicId: 't', title: 'Lesson');
+    expect(cubit.state, isA<UploadVideoSuccess>());
+  });
+
   test('VID-01: cancel while uploading deletes the reservation', () async {
     uploader.gate = Completer<void>();
     await cubit.pickFile();

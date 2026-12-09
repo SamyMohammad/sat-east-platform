@@ -173,4 +173,15 @@ void main() {
       expect(started.length, 4);
     },
   );
+
+  test('VID-01: an upload after a cancel is not cancelled', () async {
+    final client = MockClient((request) async => http.Response('', 200));
+    final uploader = HttpVideoUploader(client)..cancel();
+    final files = [_file('master.m3u8'), _file('540p_000.ts')];
+    final result = await uploader.upload(
+      files,
+      _urls(files.map((f) => f.name)),
+    );
+    expect(result, isA<Success<void>>());
+  });
 }

@@ -160,6 +160,7 @@ class FakeVideoTranscoder implements VideoTranscoder {
     Uint8List key,
   ) async {
     log.calls.add('transcode');
+    cancelled = false; // like the real transcoder: a run starts un-cancelled
     receivedKey = key;
     progressEvents.forEach(_progress.add);
     // Mimics ffmpeg.writeFile detaching the buffer it was given.
@@ -193,6 +194,7 @@ class FakeVideoUploader implements VideoUploader {
     void Function(int done, int total)? onProgress,
   }) async {
     log.calls.add('upload');
+    cancelled = false; // like the real uploader: a run starts un-cancelled
     receivedUrls = urls;
     if (reportDone > 0) onProgress?.call(reportDone, files.length);
     if (gate != null) await gate!.future;
