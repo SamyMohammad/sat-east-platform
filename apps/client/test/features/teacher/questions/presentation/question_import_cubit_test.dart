@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/files/picked_file.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/import_report.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/entities/picked_file.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_state.dart';
 

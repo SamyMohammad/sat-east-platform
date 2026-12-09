@@ -1,9 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/entities/picked_file.dart';
+import 'package:sat_east_client/core/files/file_picker_service.dart';
+import 'package:sat_east_client/core/files/picked_file.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_import_repository.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/services/file_picker_service.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/services/parse_import_file.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_state.dart';
 

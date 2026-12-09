@@ -47,6 +47,9 @@ abstract final class ErrorCodes {
   /// The user dismissed a picker; callers keep their previous state.
   static const cancelled = 'cancelled';
 
+  /// A picked image is not JPEG, PNG or WebP (checked from magic bytes).
+  static const invalidFileType = 'invalid_file_type';
+
   // Client-only notes upload checks (UX; the bucket re-validates).
   static const notesPdfRequired = 'notes_pdf_required';
   static const notesTooLarge = 'notes_too_large';

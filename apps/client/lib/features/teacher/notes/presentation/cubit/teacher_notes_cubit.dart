@@ -1,10 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/files/file_picker_service.dart';
 import 'package:sat_east_client/features/teacher/notes/domain/entities/teacher_note.dart';
 import 'package:sat_east_client/features/teacher/notes/domain/usecases/teacher_notes_actions.dart';
 import 'package:sat_east_client/features/teacher/notes/presentation/cubit/teacher_notes_state.dart';
-import 'package:sat_east_client/features/teacher/questions/domain/services/file_picker_service.dart';
 
 class TeacherNotesCubit extends Cubit<TeacherNotesState> {
   TeacherNotesCubit(this._actions) : super(const TeacherNotesLoading());
