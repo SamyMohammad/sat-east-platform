@@ -34,7 +34,12 @@ class GetCoursePurchaseStatus {
         return Success(switch (open.status) {
           OrderStatus.awaitingPayment => PurchaseAwaitingPayment(open),
           OrderStatus.underReview => PurchaseUnderReview(open),
-          _ => PurchaseRejected(open),
+          OrderStatus.rejected => PurchaseRejected(open),
+          // Unreachable: _firstOpen only returns open statuses.
+          OrderStatus.approved ||
+          OrderStatus.expired ||
+          OrderStatus.refunded ||
+          OrderStatus.cancelled => const PurchaseNone(),
         });
     }
   }

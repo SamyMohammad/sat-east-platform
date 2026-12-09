@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -827,6 +829,209 @@ void main() {
       build: build,
       act: (c) => c.refresh(),
       expect: () => <CheckoutState>[],
+    );
+  });
+
+  group('races and teardown', () {
+    Completer<Result<Order>>? pendingCreate;
+    Completer<Result<void>>? pendingSubmit;
+
+    Future<void> toAwaiting(CheckoutCubit c) async {
+      stubStatus(PurchaseAwaitingPayment(order('awaiting_payment')));
+      await c.load('sat-math');
+    }
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'pickProof result is dropped when the state changed meanwhile',
+      build: build,
+      act: (c) async {
+        await toAwaiting(c);
+        final pending = Completer<Result<PickedImage>>();
+        when(() => picker.pickImage()).thenAnswer((_) => pending.future);
+        final f = c.pickProof();
+        stubStatus(PurchaseUnderReview(order('under_review')));
+        await c.refresh();
+        pending.complete(Success(image()));
+        await f;
+      },
+      skip: 2,
+      expect: () => [isA<CheckoutUnderReview>()],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'submitProof ok but status re-read fails -> actionError, not stuck',
+      build: () {
+        when(
+          () => payments.submitProof(
+            orderId: any(named: 'orderId'),
+            reference: any(named: 'reference'),
+            sender: any(named: 'sender'),
+            proof: any(named: 'proof'),
+          ),
+        ).thenAnswer((_) async => const Success(null));
+        when(
+          () => picker.pickImage(),
+        ).thenAnswer((_) async => Success(image()));
+        return build();
+      },
+      act: (c) async {
+        await toAwaiting(c);
+        await c.pickProof();
+        when(() => status('course-1')).thenAnswer(
+          (_) async => const Failure(AppError(ErrorCodes.network)),
+        );
+        await c.submitProof('REF1234', '0100');
+      },
+      skip: 3,
+      expect: () => [
+        isA<CheckoutAwaitingPayment>().having(
+          (s) => s.isSubmitting,
+          'submitting',
+          true,
+        ),
+        isA<CheckoutAwaitingPayment>()
+            .having((s) => s.isSubmitting, 'submitting', false)
+            .having((s) => s.actionError?.code, 'error', ErrorCodes.network),
+      ],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'cancelOrder ok but status re-read fails -> actionError, not failed',
+      build: () {
+        when(
+          () => payments.cancelOrder('order-1'),
+        ).thenAnswer((_) async => const Success(null));
+        return build();
+      },
+      act: (c) async {
+        await toAwaiting(c);
+        when(() => status('course-1')).thenAnswer(
+          (_) async => const Failure(AppError(ErrorCodes.network)),
+        );
+        await c.cancelOrder();
+      },
+      skip: 2,
+      expect: () => [
+        isA<CheckoutAwaitingPayment>().having(
+          (s) => s.isSubmitting,
+          'submitting',
+          true,
+        ),
+        isA<CheckoutAwaitingPayment>()
+            .having((s) => s.isSubmitting, 'submitting', false)
+            .having((s) => s.actionError?.code, 'error', ErrorCodes.network),
+      ],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'a newer load wins over a slower earlier one',
+      build: build,
+      act: (c) async {
+        final slow = Completer<Result<PurchaseStatus>>();
+        when(() => status('course-1')).thenAnswer((_) => slow.future);
+        final first = c.load('sat-math');
+        await Future<void>.delayed(Duration.zero);
+        stubStatus(const PurchaseEnrolled());
+        await c.load('sat-math');
+        slow.complete(const Success(PurchaseNone()));
+        await first;
+      },
+      // The second identical loading state is de-duplicated by Bloc.
+      expect: () => [
+        const CheckoutLoading(),
+        const CheckoutEnrolled(course),
+      ],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'refresh is ignored while a submit is running',
+      build: () {
+        final pending = Completer<Result<void>>();
+        when(
+          () => payments.cancelOrder('order-1'),
+        ).thenAnswer((_) => pending.future);
+        addTearDown(() => pending.complete(const Success(null)));
+        return build();
+      },
+      act: (c) async {
+        await toAwaiting(c);
+        unawaited(c.cancelOrder());
+        await Future<void>.delayed(Duration.zero);
+        await c.refresh();
+      },
+      skip: 2,
+      expect: () => [
+        isA<CheckoutAwaitingPayment>().having(
+          (s) => s.isSubmitting,
+          'submitting',
+          true,
+        ),
+      ],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'closing during createOrder does not emit or throw',
+      build: () {
+        stubStatus(const PurchaseNone());
+        final pending = Completer<Result<Order>>();
+        when(
+          () => payments.createOrder(
+            courseId: any(named: 'courseId'),
+            method: any(named: 'method'),
+            testDate: any(named: 'testDate'),
+            couponCode: any(named: 'couponCode'),
+          ),
+        ).thenAnswer((_) => pending.future);
+        pendingCreate = pending;
+        return build();
+      },
+      act: (c) async {
+        await c.load('sat-math');
+        final f = c.createOrder(PaymentMethod.wallet, testDate);
+        await Future<void>.delayed(Duration.zero);
+        await c.close();
+        pendingCreate!.complete(Success(createdOrder()));
+        await f;
+      },
+      skip: 2,
+      expect: () => [choose(submitting: true)],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'closing during submitProof does not emit or throw',
+      build: () {
+        final pending = Completer<Result<void>>();
+        when(
+          () => payments.submitProof(
+            orderId: any(named: 'orderId'),
+            reference: any(named: 'reference'),
+            sender: any(named: 'sender'),
+            proof: any(named: 'proof'),
+          ),
+        ).thenAnswer((_) => pending.future);
+        when(
+          () => picker.pickImage(),
+        ).thenAnswer((_) async => Success(image()));
+        pendingSubmit = pending;
+        return build();
+      },
+      act: (c) async {
+        await toAwaiting(c);
+        await c.pickProof();
+        final f = c.submitProof('REF1234', '0100');
+        await Future<void>.delayed(Duration.zero);
+        await c.close();
+        pendingSubmit!.complete(const Success(null));
+        await f;
+      },
+      skip: 3,
+      expect: () => [
+        isA<CheckoutAwaitingPayment>().having(
+          (s) => s.isSubmitting,
+          'submitting',
+          true,
+        ),
+      ],
     );
   });
 }

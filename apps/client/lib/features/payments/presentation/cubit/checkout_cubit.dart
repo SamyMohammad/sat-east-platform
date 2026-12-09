@@ -31,13 +31,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final DateTime Function() _now;
 
   CoursePage? _course;
+  int _loadVersion = 0;
 
   Future<void> load(String slug) async {
     _course = null;
+    final version = ++_loadVersion;
     if (isClosed) return;
     emit(const CheckoutLoading());
     final page = await _catalogue.getCoursePage(slug);
-    if (isClosed) return;
+    if (isClosed || version != _loadVersion) return;
     switch (page) {
       case Failure(:final error):
         emit(CheckoutFailed(error));
@@ -53,6 +55,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final course = _course;
     final current = state;
     if (course == null || current is CheckoutLoading) return;
+    if (current is CheckoutActionable && current.isSubmitting) return;
     await _resolve(course, keep: current);
   }
 
@@ -114,7 +117,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (isClosed) return;
     switch (result) {
       case Success():
-        await _resolve(course);
+        await _resolve(course, keep: current);
       case Failure(:final error):
         if (error.code == ErrorCodes.orderNotOpen ||
             error.code == ErrorCodes.orderNotFound) {
@@ -132,13 +135,18 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
     final picked = await _filePicker.pickImage();
     if (isClosed) return;
+    // The state may have moved on while the picker was open: drop the result.
+    final latest = state;
+    if (latest is! CheckoutProofable || latest.order.id != current.order.id) {
+      return;
+    }
     switch (picked) {
       case Success(:final value):
-        emit(current.withDraft(ProofDraft(value)));
+        emit(latest.withDraft(ProofDraft(value)));
       case Failure(:final error):
         // Closing the picker is not an error.
         if (error.code == ErrorCodes.cancelled) return;
-        emit(current.withAction(isSubmitting: false, actionError: error));
+        emit(latest.withAction(isSubmitting: false, actionError: error));
     }
   }
 
@@ -187,7 +195,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (isClosed) return;
     switch (result) {
       case Success():
-        await _resolve(course);
+        await _resolve(course, keep: current);
       case Failure(:final error):
         if (error.code == ErrorCodes.orderExpired ||
             error.code == ErrorCodes.orderNotOpen ||
@@ -200,8 +208,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   Future<void> _resolve(CoursePage course, {CheckoutState? keep}) async {
+    final version = _loadVersion;
     final status = await _purchaseStatus(course.id);
-    if (isClosed) return;
+    if (isClosed || version != _loadVersion) return;
     switch (status) {
       case Failure(:final error):
         _emitFailure(error, keep);
@@ -227,12 +236,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
               ),
             );
           case PurchaseNone():
-            await _emitChoose(course);
+            await _emitChoose(course, version);
         }
     }
   }
 
-  Future<void> _emitChoose(CoursePage course) async {
+  Future<void> _emitChoose(CoursePage course, int version) async {
     final price = course.price;
     if (price == null) {
       emit(const CheckoutFailed(AppError(ErrorCodes.priceUnavailable)));
@@ -240,7 +249,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
     // The notice is a nicety: if the history cannot be read, show no notice.
     final orders = await _payments.getMyOrders(courseId: course.id);
-    if (isClosed) return;
+    if (isClosed || version != _loadVersion) return;
     emit(
       CheckoutChoose(
         course: course,
