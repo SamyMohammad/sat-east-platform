@@ -185,6 +185,7 @@ void main() {
           accessApp: true,
         );
         expect(find.text('Enter activation code'), findsNothing);
+        expect(find.textContaining('activation code'), findsNothing);
         expect(find.text('Not available on this account'), findsOneWidget);
         expect(find.text('Back to course'), findsOneWidget);
       },

@@ -11,6 +11,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/activation/presentation/cubit/activation_cubit.dart';
 import 'package:sat_east_client/features/activation/presentation/screens/activate_screen.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
@@ -33,10 +34,10 @@ class _MockOrdersCubit extends MockCubit<OrdersState> implements OrdersCubit {}
 
 const _student = AuthSignedIn(AppUser(id: 'u1', email: 'a@b.co'));
 const _teacher = AuthSignedIn(
-  AppUser(id: 't1', email: 't@b.co', isTeacher: true),
+  AppUser(id: 't1', email: 't@b.co', role: UserRole.teacher),
 );
 const _assistant = AuthSignedIn(
-  AppUser(id: 'a1', email: 'as@b.co', isStaff: true),
+  AppUser(id: 'a1', email: 'as@b.co', role: UserRole.assistant),
 );
 const _signedOut = AuthSignedOut();
 const _buy = '/catalogue/sat-math/buy';
@@ -134,6 +135,55 @@ void main() {
       }
     }
 
+    test(
+      'authRedirect sends an assistant to /web-only before sales confinement',
+      () {
+        for (final path in [
+          AppRoutes.home,
+          AppRoutes.teacherSalesRequests,
+          AppRoutes.teacherSales,
+        ]) {
+          expect(
+            authRedirect(
+              _assistant,
+              path,
+              galleryEnabled: false,
+              purchaseEnabled: true,
+              accessApp: true,
+            ),
+            AppRoutes.webOnly,
+          );
+        }
+        expect(
+          authRedirect(
+            _assistant,
+            AppRoutes.home,
+            galleryEnabled: false,
+            purchaseEnabled: true,
+          ),
+          AppRoutes.teacherSalesRequests,
+        );
+      },
+    );
+
+    for (final path in [
+      AppRoutes.teacherSales,
+      AppRoutes.teacherSalesRequests,
+      AppRoutes.teacherSalesPrices,
+      AppRoutes.teacherSalesAssistants,
+    ]) {
+      testWidgets('student at $path has no sales route', (tester) async {
+        final router = await _pump(
+          tester,
+          location: path,
+          state: _student,
+          accessApp: true,
+        );
+        expect(_path(router), isNot(startsWith(AppRoutes.teacherSales)));
+        expect(find.byType(WebOnlyScreen), findsNothing);
+      });
+    }
+
     for (final location in [AppRoutes.activate, _buy, AppRoutes.orders]) {
       testWidgets('student at $location has no such route', (tester) async {
         await _pump(
@@ -193,28 +243,18 @@ void main() {
   });
 
   group('A2: web (accessApp false) is unchanged', () {
-    testWidgets('assistant at sign-in goes home, not to /web-only', (
-      tester,
-    ) async {
-      final router = await _pump(
-        tester,
-        location: AppRoutes.signIn,
-        state: _assistant,
-        accessApp: false,
-      );
-      expect(_path(router), AppRoutes.home);
-      expect(find.byType(WebOnlyScreen), findsNothing);
-    });
-
-    testWidgets('assistant is not redirected to /web-only', (tester) async {
-      final router = await _pump(
-        tester,
-        location: AppRoutes.home,
-        state: _assistant,
-        accessApp: false,
-      );
-      expect(_path(router), AppRoutes.home);
-      expect(find.byType(WebOnlyScreen), findsNothing);
+    test('assistant goes to sales, not to /web-only', () {
+      for (final path in [AppRoutes.signIn, AppRoutes.home]) {
+        expect(
+          authRedirect(
+            _assistant,
+            path,
+            galleryEnabled: false,
+            purchaseEnabled: true,
+          ),
+          AppRoutes.teacherSalesRequests,
+        );
+      }
     });
 
     testWidgets('student at /web-only has no such route', (tester) async {

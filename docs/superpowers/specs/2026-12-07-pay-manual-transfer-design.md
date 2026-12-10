@@ -74,6 +74,22 @@ approved --(teacher refunds within refund_window_hours)--> refunded (enrolment r
 | S2-7 | The file picker used by the teacher screens moves to `lib/core` so checkout can share it (no new package). |
 | S2-8 | Doc fix: `rate_limited` from `private.hit_rate_limit` is raised (a Postgres exception), not returned. `docs/07` is corrected. |
 
+## Story 3 — teacher Sales area (decisions 2026-12-10)
+
+| # | Decision |
+|---|---|
+| S3-1 | One **Sales** entry in the teacher navigation with tabs Requests, Prices, Assistants; each tab is its own route (`/teacher/sales/requests`, `/teacher/sales/prices`, `/teacher/sales/assistants`). Story 4 adds Coupons and Codes tabs. On phones Sales sits in the drawer, not the bottom nav (five items is the 360 px limit). |
+| S3-2 | The **assistant** uses the same teacher shell with only Sales → Requests and sign out: no bottom nav, no question-review badge. The router sends an assistant to `/teacher/sales/requests` from sign-in, from any student route and from every other `/teacher` route; auth routes stay reachable. |
+| S3-3 | Refund (PAY-11) stays in story 5 with the refund wording. |
+| S3-4 | Reviewers see a pending badge on Sales: the `total` of `list_payment_requests('under_review', 1)`. No new RPC. Refreshed on navigation and after each approve or reject. |
+| S3-5 | Two new teacher-only read RPCs: `teacher_list_prices()` (every course, drafts included, with its active EGP `full` price or null) and `teacher_list_assistants()` (name, email, since). |
+| S3-6 | The proof screenshot is downloaded as bytes through Storage (reviewers can read through RLS) and shown in the app in a zoomable dialog. No signed URL, no CSP change. A missing object shows "Screenshot no longer available". |
+| S3-7 | The Sales area, its badge and assistant routing exist only when `ENABLE_PURCHASE` is on (ADR-006). With the flag off an assistant gets the student app. |
+| S3-8 | Request detail: list and detail side by side on wide screens; on phones a full-screen route `/teacher/sales/requests/:orderId`. Detail: student, course, amount, method, target test date, reference, sender, screenshot, the fixed warning (approve only after seeing the transfer in your bank or wallet app), Approve (confirm) and Reject (reason 1-500 characters). |
+| S3-9 | `invalid_state` on a decision means someone else already decided it: show "This request was already decided" and refresh. `forbidden` on a decision means the reviewer's own order. The status filter offers Under review (default), Awaiting payment, Approved, Rejected, Expired, Refunded and All; never `cancelled` (the RPC rejects it). |
+
+Found while planning story 3: the screenshot purge after `proof_retention_days` (D5) has no cron job yet; it is a story 5 follow-up.
+
 ## Stories (to plan separately)
 
 1. DB: order lifecycle, proofs, `assistant` role, `can_review_payments()`, settings, RPCs, cron, tests.

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/web_only_screen.dart';
 
@@ -12,7 +13,9 @@ void main() {
       tester,
     ) async {
       final cubit = mockCubit(
-        const AuthSignedIn(AppUser(id: 't1', email: 't@b.co', isStaff: true)),
+        const AuthSignedIn(
+          AppUser(id: 't1', email: 't@b.co', role: UserRole.assistant),
+        ),
       );
       await pumpAuthScreen(
         tester,

@@ -6,49 +6,88 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_counts_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_state.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/sales_copy.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_bottom_navigation.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/shell_header.dart';
 
 class TeacherShell extends StatefulWidget {
-  const TeacherShell({super.key, this.child});
+  const TeacherShell({
+    super.key,
+    this.child,
+    this.purchaseEnabled = Env.enablePurchase,
+    this.assistant = false,
+  });
 
   final Widget? child;
+
+  /// Shows the Sales entry and its pending badge (S3-7).
+  final bool purchaseEnabled;
+
+  /// An assistant sees Sales only: no question review, no bottom navigation
+  /// and no [ReviewCountsCubit], whose RPCs are teacher-only (S3-2).
+  final bool assistant;
 
   @override
   State<TeacherShell> createState() => _TeacherShellState();
 }
 
 class _TeacherShellState extends State<TeacherShell> {
-  late final ReviewCountsCubit _counts;
+  ReviewCountsCubit? _counts;
+  SalesCountCubit? _sales;
+
   @override
   void initState() {
     super.initState();
-    _counts = getIt<ReviewCountsCubit>();
-    unawaited(_counts.refresh());
+    if (!widget.assistant) {
+      _counts = getIt<ReviewCountsCubit>();
+      unawaited(_counts!.refresh());
+    }
+    if (widget.purchaseEnabled || widget.assistant) {
+      _sales = getIt<SalesCountCubit>();
+      unawaited(_sales!.load());
+    }
   }
 
   @override
   void dispose() {
-    unawaited(_counts.close());
+    if (_counts case final counts?) unawaited(counts.close());
+    if (_sales case final sales?) unawaited(sales.close());
     super.dispose();
+  }
+
+  void _refresh() {
+    if (_counts case final counts?) unawaited(counts.refresh());
+    if (_sales case final sales?) unawaited(sales.refresh());
   }
 
   @override
   Widget build(BuildContext context) {
     final body = _shell(context);
-    return BlocProvider.value(
-      value: _counts,
+    return MultiBlocProvider(
+      providers: [
+        if (_counts case final counts?)
+          BlocProvider<ReviewCountsCubit>.value(value: counts),
+        // Provided above the body so a Sales tab can refresh the badge
+        // after a decision (S3-4).
+        if (_sales case final sales?)
+          BlocProvider<SalesCountCubit>.value(value: sales),
+      ],
       child: GoRouter.maybeOf(context) == null
           ? body
           : RouteRefreshListener(
               location: GoRouterState.of(context).uri.path,
               refreshOnReselect: true,
-              onRefresh: () => unawaited(_counts.refresh()),
+              onRefresh: _refresh,
               child: body,
             ),
     );
@@ -59,7 +98,7 @@ class _TeacherShellState extends State<TeacherShell> {
       final expanded =
           AppLayout.forWidth(constraints.maxWidth) == AppLayout.expanded;
       return Scaffold(
-        bottomNavigationBar: expanded
+        bottomNavigationBar: expanded || widget.assistant
             ? null
             : TeacherBottomNavigation(
                 path: GoRouter.maybeOf(context) == null
@@ -68,17 +107,33 @@ class _TeacherShellState extends State<TeacherShell> {
                 reviewBadge: const _ReviewBadge(),
                 onSelected: (path) => context.go(path),
               ),
-        appBar: expanded ? null : AppBar(title: const Text('Teacher area')),
+        appBar: expanded
+            ? null
+            : AppBar(
+                title: Text(
+                  widget.assistant ? SalesCopy.assistantArea : 'Teacher area',
+                ),
+              ),
         drawer: expanded
             ? null
-            : const Drawer(child: SafeArea(child: _TeacherNavigation())),
+            : Drawer(
+                child: SafeArea(
+                  child: _TeacherNavigation(
+                    showSales: widget.purchaseEnabled || widget.assistant,
+                    assistant: widget.assistant,
+                  ),
+                ),
+              ),
         body: SafeArea(
           child: Row(
             children: [
               if (expanded) ...[
-                const SizedBox(
+                SizedBox(
                   width: AppSize.shellSidebar,
-                  child: _TeacherNavigation(),
+                  child: _TeacherNavigation(
+                    showSales: widget.purchaseEnabled || widget.assistant,
+                    assistant: widget.assistant,
+                  ),
                 ),
                 const VerticalDivider(width: AppStroke.thin),
               ],
@@ -92,7 +147,10 @@ class _TeacherShellState extends State<TeacherShell> {
 }
 
 class _TeacherNavigation extends StatelessWidget {
-  const _TeacherNavigation();
+  const _TeacherNavigation({required this.showSales, required this.assistant});
+
+  final bool showSales;
+  final bool assistant;
 
   void _go(BuildContext context, String path) {
     Scaffold.maybeOf(context)?.closeDrawer();
@@ -114,6 +172,9 @@ class _TeacherNavigation extends StatelessWidget {
     final mockSelected =
         GoRouter.maybeOf(context) != null &&
         GoRouterState.of(context).uri.path.startsWith('/teacher/mock-exams');
+    final salesSelected =
+        GoRouter.maybeOf(context) != null &&
+        GoRouterState.of(context).uri.path.startsWith('/teacher/sales');
     return Material(
       color: context.appColors.surface,
       child: ListView(
@@ -128,57 +189,86 @@ class _TeacherNavigation extends StatelessWidget {
               bottom: AppSpace.s2,
             ),
             child: Text(
-              'Teacher area',
+              assistant ? SalesCopy.assistantArea : 'Teacher area',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
-          _NavTile(
-            selected:
-                !settingsSelected &&
-                !questionsSelected &&
-                !reviewSelected &&
-                !mockSelected,
-            icon: AppIcons.courseBuilder,
-            title: 'Course builder',
-            onTap: () => _go(context, '/teacher'),
-          ),
-          _NavTile(
-            selected: settingsSelected,
-            icon: AppIcons.settings,
-            title: 'Settings',
-            onTap: () => _go(context, '/teacher/settings'),
-          ),
-          _NavTile(
-            selected: questionsSelected,
-            icon: AppIcons.quiz,
-            title: 'Questions',
-            onTap: () => _go(context, '/teacher/questions'),
-          ),
-          _NavTile(
-            selected: mockSelected,
-            icon: AppIcons.mockExams,
-            title: 'Mock exams',
-            onTap: () => _go(context, '/teacher/mock-exams'),
-          ),
-          _NavTile(
-            selected: reviewSelected,
-            icon: AppIcons.reviewQueue,
-            title: 'Review',
-            trailing: const _ReviewBadge(),
-            onTap: () => _go(context, '/teacher/review'),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpace.s2),
-            child: Divider(),
-          ),
-          _NavTile(
-            selected: false,
-            icon: AppIcons.back,
-            title: 'Back to app',
-            onTap: () => _go(context, '/'),
-          ),
+          if (assistant) ...[
+            _NavTile(
+              selected: salesSelected,
+              icon: AppIcons.sales,
+              title: SalesCopy.navLabel,
+              trailing: const _SalesBadge(),
+              onTap: () => _go(context, AppRoutes.teacherSalesRequests),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.s2),
+              child: Divider(),
+            ),
+            _NavTile(
+              selected: false,
+              icon: AppIcons.signOut,
+              title: 'Sign out',
+              onTap: () => unawaited(context.read<AuthCubit>().signOut()),
+            ),
+          ] else ...[
+            _NavTile(
+              selected:
+                  !settingsSelected &&
+                  !questionsSelected &&
+                  !reviewSelected &&
+                  !mockSelected &&
+                  !salesSelected,
+              icon: AppIcons.courseBuilder,
+              title: 'Course builder',
+              onTap: () => _go(context, '/teacher'),
+            ),
+            _NavTile(
+              selected: settingsSelected,
+              icon: AppIcons.settings,
+              title: 'Settings',
+              onTap: () => _go(context, '/teacher/settings'),
+            ),
+            _NavTile(
+              selected: questionsSelected,
+              icon: AppIcons.quiz,
+              title: 'Questions',
+              onTap: () => _go(context, '/teacher/questions'),
+            ),
+            _NavTile(
+              selected: mockSelected,
+              icon: AppIcons.mockExams,
+              title: 'Mock exams',
+              onTap: () => _go(context, '/teacher/mock-exams'),
+            ),
+            _NavTile(
+              selected: reviewSelected,
+              icon: AppIcons.reviewQueue,
+              title: 'Review',
+              trailing: const _ReviewBadge(),
+              onTap: () => _go(context, '/teacher/review'),
+            ),
+            if (showSales)
+              _NavTile(
+                selected: salesSelected,
+                icon: AppIcons.sales,
+                title: SalesCopy.navLabel,
+                trailing: const _SalesBadge(),
+                onTap: () => _go(context, AppRoutes.teacherSalesRequests),
+              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.s2),
+              child: Divider(),
+            ),
+            _NavTile(
+              selected: false,
+              icon: AppIcons.back,
+              title: 'Back to app',
+              onTap: () => _go(context, '/'),
+            ),
+          ],
         ],
       ),
     );
@@ -276,6 +366,23 @@ class _ReviewBadge extends StatelessWidget {
             height: 16,
             child: CircularProgressIndicator(strokeWidth: 2),
           );
+        },
+      );
+}
+
+/// Pending payment requests; hidden while loading, at zero and on error.
+class _SalesBadge extends StatelessWidget {
+  const _SalesBadge();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<SalesCountCubit, SalesCountState>(
+        builder: (context, state) => switch (state) {
+          SalesCountLoaded(:final count) when count > 0 => Semantics(
+            label: '$count ${SalesCopy.pendingBadgeLabel}',
+            child: Badge.count(count: count),
+          ),
+          _ => const SizedBox.shrink(),
         },
       );
 }

@@ -9,6 +9,7 @@ import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_enrollment.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
 import 'package:sat_east_client/features/auth/domain/entities/sign_up_outcome.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// GoTrue and own-account reads. Maps boundary exceptions to an [AppError].
@@ -35,28 +36,19 @@ class AuthRemoteDataSource {
 
   Future<AppUser?> _withRole(User? user) async {
     if (user == null) return null;
-    var isTeacher = false;
-    var isStaff = false;
+    var role = UserRole.student;
     try {
       final profile = await _client
           .from('profiles')
           .select('role')
           .eq('id', user.id)
           .maybeSingle();
-      final role = profile?['role'];
-      isTeacher = role == 'teacher';
-      isStaff = isTeacher || role == 'assistant';
+      role = UserRole.fromWire(profile?['role']);
     } on Object {
-      // Role lookup is optional: retain the session with no teacher access.
-      isTeacher = false;
-      isStaff = false;
+      // Role lookup is optional: retain the session as a student.
+      role = UserRole.student;
     }
-    return AppUser(
-      id: user.id,
-      email: user.email ?? '',
-      isTeacher: isTeacher,
-      isStaff: isStaff,
-    );
+    return AppUser(id: user.id, email: user.email ?? '', role: role);
   }
 
   Stream<AppUser?> get userChanges => _auth.onAuthStateChange

@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'fakes.dart';
@@ -120,15 +121,19 @@ void main() {
 
   test('ADM-01: teacher role participates in user equality', () {
     const student = AppUser(id: 'u1', email: 'email');
-    const teacher = AppUser(id: 'u1', email: 'email', isTeacher: true);
+    const teacher = AppUser(id: 'u1', email: 'email', role: UserRole.teacher);
     expect(student.isTeacher, isFalse);
     expect(student, isNot(teacher));
   });
 
   test('A2: staff is teacher or assistant, isTeacher stays teacher only', () {
     const student = AppUser(id: 'u1', email: 'email');
-    const teacher = AppUser(id: 'u1', email: 'email', isTeacher: true);
-    const assistant = AppUser(id: 'u1', email: 'email', isStaff: true);
+    const teacher = AppUser(id: 'u1', email: 'email', role: UserRole.teacher);
+    const assistant = AppUser(
+      id: 'u1',
+      email: 'email',
+      role: UserRole.assistant,
+    );
     expect(student.isStaff, isFalse);
     expect(teacher.isStaff, isTrue);
     expect(assistant.isStaff, isTrue);

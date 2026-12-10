@@ -91,6 +91,12 @@ abstract final class AppRoutes {
   static const teacherSettings = '/teacher/settings';
   static const teacherReview = '/teacher/review';
   static const teacherMockExams = '/teacher/mock-exams';
+  static const teacherSales = '/teacher/sales';
+  static const teacherSalesRequests = '/teacher/sales/requests';
+  static String teacherSalesRequest(String orderId) =>
+      '$teacherSalesRequests/$orderId';
+  static const teacherSalesPrices = '/teacher/sales/prices';
+  static const teacherSalesAssistants = '/teacher/sales/assistants';
   static String teacherMockForm(int setNo, int formNo) =>
       '$teacherMockExams/$setNo/$formNo';
   static const resetPassword = '/reset-password';
@@ -172,11 +178,12 @@ GoRouter createRouter({
     redirect: (context, state) {
       final authLocation = auth == null
           ? null
-          : _authRedirect(
+          : authRedirect(
               auth.state,
               state.uri.path,
-              galleryEnabled,
-              isAccessApp,
+              galleryEnabled: galleryEnabled,
+              purchaseEnabled: purchaseEnabled,
+              accessApp: isAccessApp,
             );
       if (authLocation != null) return authLocation;
       return _preserveCourseQuery(
@@ -611,6 +618,51 @@ GoRouter createRouter({
           ),
         ),
       ],
+      // The Sales area is flag-gated like the purchase UI (ADR-006, S3-7).
+      // Tabs are separate routes; the bare path lands on Requests.
+      if (purchaseEnabled) ...[
+        GoRoute(
+          path: AppRoutes.teacherSales,
+          redirect: (_, _) => AppRoutes.teacherSalesRequests,
+        ),
+        for (final path in [
+          AppRoutes.teacherSalesRequests,
+          '${AppRoutes.teacherSalesRequests}/:orderId',
+        ])
+          GoRoute(
+            path: path,
+            pageBuilder: (context, state) => fadeThroughPage(
+              context,
+              key: state.pageKey,
+              child: teacherRoute(
+                () => teacher_routes.salesRequests(
+                  assistant: switch (auth?.state) {
+                    AuthSignedIn(:final user) => user.isAssistant,
+                    _ => false,
+                  },
+                  query: state.uri.queryParameters,
+                  orderId: state.pathParameters['orderId'],
+                ),
+              ),
+            ),
+          ),
+        GoRoute(
+          path: AppRoutes.teacherSalesPrices,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.salesPrices()),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.teacherSalesAssistants,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.salesAssistants()),
+          ),
+        ),
+      ],
       if (galleryEnabled)
         GoRoute(
           path: AppRoutes.gallery,
@@ -634,12 +686,21 @@ const _signedOutPaths = <String>{
 
 /// Returns the location to move to, or null to stay. Never loops: every
 /// target is a fixed point of the same function for that state.
-String? _authRedirect(
+///
+/// With [purchaseEnabled] an assistant is confined to the sales requests
+/// screen; without it an assistant is an ordinary student and `/teacher/sales`
+/// is closed to everyone (S3-2, S3-7).
+///
+/// With [accessApp] signed-in staff are sent to [AppRoutes.webOnly] before any
+/// role-specific rule, and students never see that page.
+@visibleForTesting
+String? authRedirect(
   AuthState state,
-  String path,
-  bool galleryEnabled,
-  bool accessApp,
-) {
+  String path, {
+  required bool galleryEnabled,
+  required bool purchaseEnabled,
+  bool accessApp = false,
+}) {
   if (state is AuthRecovery) {
     return path == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
   }
@@ -651,10 +712,20 @@ String? _authRedirect(
     if (state.user.isStaff) return onWebOnly ? null : AppRoutes.webOnly;
     if (onWebOnly) return AppRoutes.home;
   }
+  if (state is AuthSignedIn && purchaseEnabled && state.user.isAssistant) {
+    return _isUnder(path, AppRoutes.teacherSalesRequests)
+        ? null
+        : AppRoutes.teacherSalesRequests;
+  }
   if (state is AuthSignedIn &&
       !state.user.isTeacher &&
       (path == AppRoutes.teacher || path.startsWith('${AppRoutes.teacher}/'))) {
     return AppRoutes.home;
+  }
+  if (state is AuthSignedIn &&
+      !purchaseEnabled &&
+      _isUnder(path, AppRoutes.teacherSales)) {
+    return AppRoutes.teacher;
   }
   if (galleryEnabled && path == AppRoutes.gallery) return null;
   if ((state is AuthSignedOut || state is AuthSignedIn) && _isPublic(path)) {
@@ -689,6 +760,9 @@ String _pathFor(AppShellDestination destination) => switch (destination) {
 
 /// The catalogue is browsable signed out, except the checkout page
 /// (`/catalogue/<slug>/buy`), which needs a session.
+bool _isUnder(String path, String base) =>
+    path == base || path.startsWith('$base/');
+
 bool _isPublic(String path) {
   if (path == AppRoutes.catalogue) return true;
   if (!path.startsWith('${AppRoutes.catalogue}/')) return false;

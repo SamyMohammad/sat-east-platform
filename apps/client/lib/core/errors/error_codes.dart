@@ -58,6 +58,10 @@ abstract final class ErrorCodes {
   /// The user dismissed a picker; callers keep their previous state.
   static const cancelled = 'cancelled';
 
+  /// A payment proof object is gone from storage (client-only; a reviewer
+  /// sees "Screenshot no longer available", not an error).
+  static const proofNotFound = 'proof_not_found';
+
   /// A picked image is not JPEG, PNG or WebP (checked from magic bytes).
   static const invalidFileType = 'invalid_file_type';
 

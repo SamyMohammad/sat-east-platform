@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -16,10 +17,18 @@ import 'package:sat_east_client/shared/widgets/unlock_celebration.dart';
 /// the next topic needs access) a static, fully drawn rising curve stands in,
 /// so no lock opens on something that stays locked.
 class QuizPassBand extends StatelessWidget {
-  const QuizPassBand({required this.report, super.key, this.topicTitle});
+  const QuizPassBand({
+    required this.report,
+    super.key,
+    this.topicTitle,
+    this.accessApp,
+  });
 
   final QuizReport report;
   final String? topicTitle;
+
+  /// Access app: no activation lede (null follows `Env.isAccessApp`).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +40,7 @@ class QuizPassBand extends StatelessWidget {
     final next = report.nextNeedsAccess ? null : report.nextTopic;
     final lede = next != null
         ? QuizCopy.nextOpenLede
-        : report.nextNeedsAccess
+        : report.nextNeedsAccess && !(accessApp ?? Env.isAccessApp)
         ? QuizCopy.nextNeedsAccessLede
         : null;
     final visualWidth = wide ? AppSize.unlockWidthWide : AppSize.unlockWidth;

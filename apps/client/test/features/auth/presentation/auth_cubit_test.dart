@@ -11,6 +11,7 @@ import 'package:sat_east_client/features/auth/domain/entities/device.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device_registration.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device_status.dart';
 import 'package:sat_east_client/features/auth/domain/entities/sign_up_outcome.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/device_repository.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
@@ -68,7 +69,7 @@ void main() {
   AuthCubit build() =>
       AuthCubit(auth, devices, reporter, ticker: (_) => ticks.stream);
 
-  const teacher = AppUser(id: 'u1', email: 'a@b.co', isTeacher: true);
+  const teacher = AppUser(id: 'u1', email: 'a@b.co', role: UserRole.teacher);
   for (final action in ['restore', 'signIn', 'signUp']) {
     test('ADM-01: $action carries teacher role into signed-in state', () async {
       when(auth.getCurrentUser).thenAnswer((_) async => teacher);

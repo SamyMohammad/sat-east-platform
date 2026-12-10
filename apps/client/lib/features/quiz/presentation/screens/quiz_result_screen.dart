@@ -66,7 +66,11 @@ class QuizResultScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            QuizPassBand(report: report, topicTitle: topicTitle),
+            QuizPassBand(
+              report: report,
+              topicTitle: topicTitle,
+              accessApp: accessApp,
+            ),
             Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(

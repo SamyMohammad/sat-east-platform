@@ -93,6 +93,8 @@ All RPCs are Postgres functions called with `supabase.rpc(name, params)`; Edge F
 | `teacher_list_coupons`, `teacher_save_coupon` (planned) | filter / coupon fields | rows / `{id}` | PAY-05 / ADM-05; teacher only; % or fixed amount, expiry, max uses, course scope |
 | `teacher_set_price` | p_course_id uuid, p_amount_minor int | `{ok:true, price_id, amount_minor}` | ADM-05; teacher only; updates (or inserts) the active EGP `full` price, existing orders keep their locked amount; audit `payment.price_set`; errors `forbidden`, `invalid_input` |
 | `teacher_get_payment_settings`, `teacher_save_payment_settings` | none / `p_methods jsonb` | `{methods}` / `{ok:true, methods}` | ADM-05; teacher only; shape `{instapay:{ipa,receiver_name}, wallet:{number,provider,receiver_name}}`, string values up to 100 chars, no other keys (`invalid_input`); the student sees them on the checkout screen; save audits `payment.settings_save` |
+| `teacher_list_prices` | none | `[{course_id,code,title,is_published,amount_minor,currency}]` ordered by course sort | ADM-05; teacher only; every course including drafts; `amount_minor`/`currency` are the active EGP `full` price (the row `teacher_set_price` writes) or null when none; errors `not_authenticated`, `forbidden` |
+| `teacher_list_assistants` | none | `[{user_id,name,email,since}]` ordered by name | ADM-08; teacher only; profiles with role `assistant`; `email` from `auth.users`; `since` is the latest `role.assistant_set` audit time for that user; errors `not_authenticated`, `forbidden` |
 
 Teacher-only `teacher_*` RPCs may read/write keys for the teacher only.
 

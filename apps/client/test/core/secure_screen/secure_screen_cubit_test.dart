@@ -12,6 +12,7 @@ import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cu
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 
@@ -52,7 +53,11 @@ const _student = AppUser(
   id: 'abcdef12-3456-7890-abcd-ef1234567890',
   email: 's@x.com',
 );
-const _teacher = AppUser(id: 'teach-1', email: 't@x.com', isTeacher: true);
+const _teacher = AppUser(
+  id: 'teach-1',
+  email: 't@x.com',
+  role: UserRole.teacher,
+);
 const _profile = MyProfile(fullName: 'Sara Ali', email: 's@x.com');
 
 void main() {

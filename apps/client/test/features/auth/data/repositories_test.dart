@@ -12,6 +12,7 @@ import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device_registration.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device_status.dart';
 import 'package:sat_east_client/features/auth/domain/entities/sign_up_outcome.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../core/fakes/fake_rpc.dart';
@@ -115,14 +116,22 @@ void main() {
     test(
       'ADM-01: session restore preserves the resolved teacher role',
       () async {
-        const teacher = AppUser(id: 'u1', email: 'email', isTeacher: true);
+        const teacher = AppUser(
+          id: 'u1',
+          email: 'email',
+          role: UserRole.teacher,
+        );
         when(remote.getCurrentUser).thenAnswer((_) async => teacher);
         expect(await repository.getCurrentUser(), teacher);
       },
     );
 
     test('A2: session restore preserves the assistant staff role', () async {
-      const assistant = AppUser(id: 'u1', email: 'email', isStaff: true);
+      const assistant = AppUser(
+        id: 'u1',
+        email: 'email',
+        role: UserRole.assistant,
+      );
       when(remote.getCurrentUser).thenAnswer((_) async => assistant);
       final restored = await repository.getCurrentUser();
       expect(restored, assistant);
