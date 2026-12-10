@@ -8,7 +8,7 @@
   - Keystore + README.txt are written OUTSIDE the repo (default
     %USERPROFILE%\sat-android-upload). Back them up in a password manager,
     then delete the folder. Losing the key means a Play support reset.
-  - Secrets are piped to `gh secret set` and never printed.
+  - Secrets are passed to `gh secret set --body` and never printed.
   - Refuses to overwrite an existing keystore.
 
 .PARAMETER OutDir
@@ -57,7 +57,8 @@ $secrets = [ordered]@{
   ANDROID_KEY_PASSWORD      = $keyPass
 }
 foreach ($name in $secrets.Keys) {
-  $secrets[$name] | gh secret set $name --env android-release --repo $Repo
+  # --body, not a pipe: PowerShell piping appends CRLF, which corrupts the secret.
+  gh secret set $name --env android-release --repo $Repo --body $secrets[$name]
   if ($LASTEXITCODE -ne 0) { throw "gh secret set $name failed" }
 }
 
