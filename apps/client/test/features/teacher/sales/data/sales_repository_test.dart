@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
@@ -14,7 +15,9 @@ void main() {
   late SalesRepositoryImpl repo;
   setUp(() {
     rpc = FakeRpc();
-    repo = SalesRepositoryImpl(SalesRemoteDataSource(rpc.call));
+    repo = SalesRepositoryImpl(
+      SalesRemoteDataSource(rpc.call, (_) async => Uint8List(0)),
+    );
   });
 
   test('PAY-03: pendingCount asks for page 1 of under_review', () async {

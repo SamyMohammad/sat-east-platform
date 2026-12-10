@@ -92,6 +92,8 @@ abstract final class AppRoutes {
   static const teacherMockExams = '/teacher/mock-exams';
   static const teacherSales = '/teacher/sales';
   static const teacherSalesRequests = '/teacher/sales/requests';
+  static String teacherSalesRequest(String orderId) =>
+      '$teacherSalesRequests/$orderId';
   static const teacherSalesPrices = '/teacher/sales/prices';
   static const teacherSalesAssistants = '/teacher/sales/assistants';
   static String teacherMockForm(int setNo, int formNo) =>
@@ -579,21 +581,27 @@ GoRouter createRouter({
           path: AppRoutes.teacherSales,
           redirect: (_, _) => AppRoutes.teacherSalesRequests,
         ),
-        GoRoute(
-          path: AppRoutes.teacherSalesRequests,
-          pageBuilder: (context, state) => fadeThroughPage(
-            context,
-            key: state.pageKey,
-            child: teacherRoute(
-              () => teacher_routes.salesRequests(
-                assistant: switch (auth?.state) {
-                  AuthSignedIn(:final user) => user.isAssistant,
-                  _ => false,
-                },
+        for (final path in [
+          AppRoutes.teacherSalesRequests,
+          '${AppRoutes.teacherSalesRequests}/:orderId',
+        ])
+          GoRoute(
+            path: path,
+            pageBuilder: (context, state) => fadeThroughPage(
+              context,
+              key: state.pageKey,
+              child: teacherRoute(
+                () => teacher_routes.salesRequests(
+                  assistant: switch (auth?.state) {
+                    AuthSignedIn(:final user) => user.isAssistant,
+                    _ => false,
+                  },
+                  query: state.uri.queryParameters,
+                  orderId: state.pathParameters['orderId'],
+                ),
               ),
             ),
           ),
-        ),
         GoRoute(
           path: AppRoutes.teacherSalesPrices,
           pageBuilder: (context, state) => fadeThroughPage(

@@ -13,6 +13,7 @@ import 'package:sat_east_client/features/teacher/questions/presentation/screens/
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_import_screen.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/screens/sales_screen.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/requests_tab.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/screens/teacher_settings_screen.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_shell.dart';
 import 'package:sat_east_client/features/teacher/videos/presentation/screens/teacher_videos_screen.dart';
@@ -59,12 +60,22 @@ Widget teacherVideos({required String courseId, required String topicId}) =>
 
 // The Sales area exists only with purchase enabled, so its shell always shows
 // the Sales entry (S3-7). An [assistant] sees Requests only (S3-2).
-Widget salesRequests({required bool assistant}) => TeacherShell(
+// [orderId] opens the full-screen request detail; [query] restores the filter
+// and page the list was on.
+Widget salesRequests({
+  required bool assistant,
+  Map<String, String> query = const {},
+  String? orderId,
+}) => TeacherShell(
   purchaseEnabled: true,
   assistant: assistant,
   child: SalesScreen(
     assistant: assistant,
-    child: const _SalesPlaceholder(), // Replaced in task 4.
+    child: RequestsTab.fromRoute(
+      key: ValueKey(orderId),
+      query: query,
+      orderId: orderId,
+    ),
   ),
 );
 

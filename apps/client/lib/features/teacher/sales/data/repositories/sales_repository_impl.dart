@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_requests_page.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
 
 class SalesRepositoryImpl implements SalesRepository {
@@ -9,4 +13,21 @@ class SalesRepositoryImpl implements SalesRepository {
 
   @override
   Future<Result<int>> pendingCount() => _remote.pendingCount();
+
+  @override
+  Future<Result<PaymentRequestsPage>> listRequests({
+    required OrderStatus? status,
+    required int page,
+  }) => _remote.listRequests(status: status, page: page);
+
+  @override
+  Future<Result<void>> approve(String orderId) => _remote.approve(orderId);
+
+  @override
+  Future<Result<void>> reject(String orderId, String reason) =>
+      _remote.reject(orderId, reason);
+
+  @override
+  Future<Result<Uint8List>> downloadProof(String path) =>
+      _remote.downloadProof(path);
 }
