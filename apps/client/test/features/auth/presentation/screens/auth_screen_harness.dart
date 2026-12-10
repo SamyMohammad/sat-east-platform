@@ -28,6 +28,7 @@ const List<String> _paths = [
   AppRoutes.devices,
   AppRoutes.forgotPassword,
   AppRoutes.resetPassword,
+  AppRoutes.webOnly,
 ];
 
 /// A mock cubit that reports [state] and accepts every command.

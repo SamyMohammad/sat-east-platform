@@ -121,6 +121,15 @@ void main() {
       },
     );
 
+    test('A2: session restore preserves the assistant staff role', () async {
+      const assistant = AppUser(id: 'u1', email: 'email', isStaff: true);
+      when(remote.getCurrentUser).thenAnswer((_) async => assistant);
+      final restored = await repository.getCurrentUser();
+      expect(restored, assistant);
+      expect(restored?.isStaff, isTrue);
+      expect(restored?.isTeacher, isFalse);
+    });
+
     test('P1-2: currentUser reads from the data source', () {
       when(() => remote.currentUser).thenReturn(user);
 

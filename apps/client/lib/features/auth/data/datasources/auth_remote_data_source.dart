@@ -36,18 +36,27 @@ class AuthRemoteDataSource {
   Future<AppUser?> _withRole(User? user) async {
     if (user == null) return null;
     var isTeacher = false;
+    var isStaff = false;
     try {
       final profile = await _client
           .from('profiles')
           .select('role')
           .eq('id', user.id)
           .maybeSingle();
-      isTeacher = profile?['role'] == 'teacher';
+      final role = profile?['role'];
+      isTeacher = role == 'teacher';
+      isStaff = isTeacher || role == 'assistant';
     } on Object {
       // Role lookup is optional: retain the session with no teacher access.
       isTeacher = false;
+      isStaff = false;
     }
-    return AppUser(id: user.id, email: user.email ?? '', isTeacher: isTeacher);
+    return AppUser(
+      id: user.id,
+      email: user.email ?? '',
+      isTeacher: isTeacher,
+      isStaff: isStaff,
+    );
   }
 
   Stream<AppUser?> get userChanges => _auth.onAuthStateChange

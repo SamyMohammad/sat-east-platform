@@ -23,6 +23,7 @@ import 'package:sat_east_client/features/auth/presentation/screens/forgot_passwo
 import 'package:sat_east_client/features/auth/presentation/screens/set_new_password_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_up_screen.dart';
+import 'package:sat_east_client/features/auth/presentation/screens/web_only_screen.dart';
 import 'package:sat_east_client/features/catalogue/presentation/screens/catalogue_screen.dart';
 import 'package:sat_east_client/features/catalogue/presentation/screens/course_page_screen.dart';
 import 'package:sat_east_client/features/course_map/presentation/screens/course_map_screen.dart';
@@ -93,24 +94,31 @@ abstract final class AppRoutes {
   static String teacherMockForm(int setNo, int formNo) =>
       '$teacherMockExams/$setNo/$formNo';
   static const resetPassword = '/reset-password';
+  static const webOnly = '/web-only';
 }
 
 /// [refresh] is owned (and disposed) by the caller; when omitted with [auth],
 /// a stream-backed one is created and never disposed (tests only).
 /// Auth screens read the [AuthCubit] from a `BlocProvider` above the app.
 /// With [auth] set, the router redirects by session state; without it (tests)
-/// there is no guard. [reporter] receives failed deferred loads (ADR-011).
+/// there is no guard. [accessApp] (default [Env.isAccessApp]) builds the
+/// store-compliant app: no activation, purchase or teacher routes, and staff
+/// are sent to [AppRoutes.webOnly]. [reporter] receives failed deferred
+/// loads (ADR-011).
 GoRouter createRouter({
   String? initialLocation,
   bool? includeGallery,
   bool? includePurchase,
+  bool? accessApp,
   AuthCubit? auth,
   ErrorReporter reporter = const NoopErrorReporter(),
   Listenable? refresh,
 }) {
   assert(refresh == null || auth != null, 'refresh requires auth');
   final galleryEnabled = !Env.isProd && (includeGallery ?? true);
-  final purchaseEnabled = includePurchase ?? Env.enablePurchase;
+  final isAccessApp = accessApp ?? Env.isAccessApp;
+  final purchaseEnabled =
+      !isAccessApp && (includePurchase ?? Env.enablePurchase);
   final videoKey = GlobalKey<_DeferredVideoPlayerState>();
   // The teacher area and the mock hub are deferred (ADR-011): their code
   // and DI load on first visit. One loader per router shares that load.
@@ -164,7 +172,12 @@ GoRouter createRouter({
     redirect: (context, state) {
       final authLocation = auth == null
           ? null
-          : _authRedirect(auth.state, state.uri.path, galleryEnabled);
+          : _authRedirect(
+              auth.state,
+              state.uri.path,
+              galleryEnabled,
+              isAccessApp,
+            );
       if (authLocation != null) return authLocation;
       return _preserveCourseQuery(
         router.routerDelegate.currentConfiguration.uri,
@@ -188,132 +201,135 @@ GoRouter createRouter({
           child: CoursePageScreen(slug: state.pathParameters['slug']!),
         ),
       ),
-      GoRoute(
-        path: AppRoutes.teacher,
-        pageBuilder: (context, state) => fadeThroughPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(() => teacher_routes.courseBuilder()),
+      // The teacher area is website-only in the access app.
+      if (!isAccessApp) ...[
+        GoRoute(
+          path: AppRoutes.teacher,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.courseBuilder()),
+          ),
         ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.teacher}/courses/:courseId',
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(
-            () => teacher_routes.courseBuilder(
-              courseId: state.pathParameters['courseId'],
+        GoRoute(
+          path: '${AppRoutes.teacher}/courses/:courseId',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.courseBuilder(
+                courseId: state.pathParameters['courseId'],
+              ),
             ),
           ),
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.teacherReview,
-        pageBuilder: (context, state) => fadeThroughPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(() => teacher_routes.reviewQueue()),
+        GoRoute(
+          path: AppRoutes.teacherReview,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.reviewQueue()),
+          ),
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.teacherMockExams,
-        pageBuilder: (context, state) => fadeThroughPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(() => teacher_routes.mockOverview()),
+        GoRoute(
+          path: AppRoutes.teacherMockExams,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.mockOverview()),
+          ),
         ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.teacherMockExams}/:setNo/:formNo',
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(
-            () => teacher_routes.mockForm(
-              setNo: state.pathParameters['setNo']!,
-              formNo: state.pathParameters['formNo']!,
+        GoRoute(
+          path: '${AppRoutes.teacherMockExams}/:setNo/:formNo',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.mockForm(
+                setNo: state.pathParameters['setNo']!,
+                formNo: state.pathParameters['formNo']!,
+              ),
             ),
           ),
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.teacherSettings,
-        pageBuilder: (context, state) => fadeThroughPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(() => teacher_routes.teacherSettings()),
+        GoRoute(
+          path: AppRoutes.teacherSettings,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.teacherSettings()),
+          ),
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.teacherQuestionImport,
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(() => teacher_routes.questionImport()),
+        GoRoute(
+          path: AppRoutes.teacherQuestionImport,
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.questionImport()),
+          ),
         ),
-      ),
-      GoRoute(
-        path: AppRoutes.teacherQuestions,
-        pageBuilder: (context, state) => fadeThroughPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(() => teacher_routes.questionBank()),
+        GoRoute(
+          path: AppRoutes.teacherQuestions,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.questionBank()),
+          ),
         ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.teacherQuestions}/new',
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(
-            () => teacher_routes.questionEditor(
-              onConfirmLeave: (confirm) => confirmNewEditorLeave = confirm,
+        GoRoute(
+          path: '${AppRoutes.teacherQuestions}/new',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.questionEditor(
+                onConfirmLeave: (confirm) => confirmNewEditorLeave = confirm,
+              ),
+            ),
+          ),
+          onExit: (context, state) => confirmEditorExit(confirmNewEditorLeave),
+        ),
+        GoRoute(
+          path: '${AppRoutes.teacherQuestions}/:id',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.questionEditor(
+                questionId: state.pathParameters['id'],
+                onConfirmLeave: (confirm) => confirmEditorLeave = confirm,
+              ),
+            ),
+          ),
+          onExit: (context, state) => confirmEditorExit(confirmEditorLeave),
+        ),
+        GoRoute(
+          path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId/notes',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.teacherNotes(
+                courseId: state.pathParameters['courseId']!,
+                topicId: state.pathParameters['topicId']!,
+              ),
             ),
           ),
         ),
-        onExit: (context, state) => confirmEditorExit(confirmNewEditorLeave),
-      ),
-      GoRoute(
-        path: '${AppRoutes.teacherQuestions}/:id',
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(
-            () => teacher_routes.questionEditor(
-              questionId: state.pathParameters['id'],
-              onConfirmLeave: (confirm) => confirmEditorLeave = confirm,
+        GoRoute(
+          path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId/videos',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.teacherVideos(
+                courseId: state.pathParameters['courseId']!,
+                topicId: state.pathParameters['topicId']!,
+              ),
             ),
           ),
         ),
-        onExit: (context, state) => confirmEditorExit(confirmEditorLeave),
-      ),
-      GoRoute(
-        path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId/notes',
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(
-            () => teacher_routes.teacherNotes(
-              courseId: state.pathParameters['courseId']!,
-              topicId: state.pathParameters['topicId']!,
-            ),
-          ),
-        ),
-      ),
-      GoRoute(
-        path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId/videos',
-        pageBuilder: (context, state) => sharedAxisPage(
-          context,
-          key: state.pageKey,
-          child: teacherRoute(
-            () => teacher_routes.teacherVideos(
-              courseId: state.pathParameters['courseId']!,
-              topicId: state.pathParameters['topicId']!,
-            ),
-          ),
-        ),
-      ),
+      ],
       // Full screen, outside the student shell: no navigation during a run.
       GoRoute(
         path: '${AppRoutes.mockExams}/run/:groupId',
@@ -509,14 +525,24 @@ GoRouter createRouter({
             ),
         ],
       ),
-      GoRoute(
-        path: AppRoutes.activate,
-        pageBuilder: (context, state) => fadeThroughPage(
-          context,
-          key: state.pageKey,
-          child: const ActivateScreen(),
+      if (!isAccessApp)
+        GoRoute(
+          path: AppRoutes.activate,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: const ActivateScreen(),
+          ),
         ),
-      ),
+      if (isAccessApp)
+        GoRoute(
+          path: AppRoutes.webOnly,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: const WebOnlyScreen(),
+          ),
+        ),
       GoRoute(
         path: AppRoutes.signIn,
         pageBuilder: (context, state) => fadeThroughPage(
@@ -608,12 +634,22 @@ const _signedOutPaths = <String>{
 
 /// Returns the location to move to, or null to stay. Never loops: every
 /// target is a fixed point of the same function for that state.
-String? _authRedirect(AuthState state, String path, bool galleryEnabled) {
+String? _authRedirect(
+  AuthState state,
+  String path,
+  bool galleryEnabled,
+  bool accessApp,
+) {
   if (state is AuthRecovery) {
     return path == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
   }
   if (state is AuthSignedOut && state.error?.code == ErrorCodes.linkExpired) {
     return path == AppRoutes.forgotPassword ? null : AppRoutes.forgotPassword;
+  }
+  if (accessApp && state is AuthSignedIn) {
+    final onWebOnly = path == AppRoutes.webOnly;
+    if (state.user.isStaff) return onWebOnly ? null : AppRoutes.webOnly;
+    if (onWebOnly) return AppRoutes.home;
   }
   if (state is AuthSignedIn &&
       !state.user.isTeacher &&

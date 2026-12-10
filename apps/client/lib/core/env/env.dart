@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+
 /// Build-time configuration, injected with
 /// `--dart-define-from-file=env/<flavor>.json`.
 enum Flavor { dev, staging, prod }
@@ -13,6 +15,15 @@ abstract final class Env {
   static const String supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
   );
+
+  /// True on the Android/iOS build, the "access app" (Play policy, ADR-006):
+  /// no activation or purchase UI and no teacher area. Web is never one.
+  static bool get isAccessApp => accessAppOverride ?? !kIsWeb;
+
+  /// Tests run on the VM (never web), so `test/flutter_test_config.dart` pins
+  /// this to false; access-app tests pass `accessApp: true` explicitly.
+  @visibleForTesting
+  static bool? accessAppOverride;
 
   /// Purchase UI is web-only (ADR-006); the flag lets the web build opt in.
   static const bool enablePurchase = bool.fromEnvironment('ENABLE_PURCHASE');
