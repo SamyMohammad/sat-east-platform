@@ -13,7 +13,10 @@ const List<(String, IconData, String)> teacherDestinations = [
   ('Review', AppIcons.reviewQueue, '/teacher/review'),
 ];
 
+/// The bottom-nav index for [path], or -1 for a page with no bottom-nav
+/// entry (Sales lives in the drawer only, S3-1).
 int teacherDestinationIndex(String path) {
+  if (path.startsWith('/teacher/sales')) return -1;
   if (path.startsWith('/teacher/settings')) return 1;
   if (path.startsWith('/teacher/questions')) return 2;
   if (path.startsWith('/teacher/mock-exams')) return 3;

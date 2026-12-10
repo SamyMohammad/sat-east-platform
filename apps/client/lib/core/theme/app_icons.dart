@@ -62,6 +62,8 @@ abstract final class AppIcons {
   static const IconData search = LucideIcons.search;
   static const IconData courseBuilder = LucideIcons.network;
   static const IconData reviewQueue = LucideIcons.listChecks;
+  static const IconData sales = LucideIcons.banknote;
+  static const IconData signOut = LucideIcons.logOut;
   static const IconData settings = LucideIcons.settings;
   static const IconData fullscreen = LucideIcons.maximize;
   static const IconData exitFullscreen = LucideIcons.minimize;

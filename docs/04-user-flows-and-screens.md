@@ -103,6 +103,7 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | T-15 | Coupons & activation codes | |
 | T-16 | Announcements | |
 | T-17 | Settings | Pass mark, cooldown, device limit, access window, pool split |
+| T-18 | Sales | Lane F story 3 (PAY-03, ADM-05, ADM-08), web, behind `ENABLE_PURCHASE`. Tabs: **Requests** (`/teacher/sales/requests`: status filter, paged list, detail with proof screenshot, fixed bank-check warning, Approve / Reject with reason; phones open `/teacher/sales/requests/:orderId`), **Prices** (EGP price per course + InstaPay / wallet transfer details), **Assistants** (add by email, remove). Pending badge on the nav entry. An assistant sees only Requests. Coupons and Codes tabs come in story 4 (T-15) |
 
 ## 3. Responsive rules
 - Phone (≤ 600 px): bottom nav, single column, question player full screen.
