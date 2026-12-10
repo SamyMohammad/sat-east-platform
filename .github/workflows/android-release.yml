@@ -11,18 +11,18 @@ concurrency:
 jobs:
   # Tag android-vX.Y.Z -> signed prod AAB (+ optional Play internal upload).
   prod:
-    if: startsWith(github.ref, 'refs/tags/android-v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/android-v')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: android-release
     env:
       SUPABASE_URL: ${{ vars.PROD_SUPABASE_URL }}
       PUBLISHABLE_KEY: ${{ vars.PROD_PUBLISHABLE_KEY }}
-      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
       BUILD_NAME_TAG: ${{ github.ref_name }}
     steps:
       - name: Check config and version
         run: |
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
           for v in SUPABASE_URL PUBLISHABLE_KEY; do
             [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
           done
@@ -76,6 +76,7 @@ jobs:
             --extra-gen-snapshot-options=--save-obfuscation-map=build/obfuscation.json \
             --dart-define-from-file=env/prod.json
       - name: Upload symbols and obfuscation map to Sentry
+        continue-on-error: true
         working-directory: apps/client
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -117,17 +118,17 @@ jobs:
 
   # Manual run -> signed staging APK for sideloading, artifact only.
   staging:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: android-release
     env:
       SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
       PUBLISHABLE_KEY: ${{ vars.STAGING_PUBLISHABLE_KEY }}
-      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
     steps:
       - name: Check config
         run: |
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
           for v in SUPABASE_URL PUBLISHABLE_KEY; do
             [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
           done

@@ -20,7 +20,7 @@ Secrets above, plus (optional now):
 Vars: staging uses the repo-level `STAGING_*` vars. Prod reads `PROD_SUPABASE_URL` and `PROD_PUBLISHABLE_KEY` from this environment (copied from `production`; re-copy when `sat-prod` is restored), plus `PROD_SENTRY_DSN`, `PROD_POSTHOG_KEY`, `PROD_TURNSTILE_SITE_KEY` when they exist. `STAGING_POSTHOG_KEY` may be empty.
 
 ## 3. Building
-- **Staging APK:** Actions → *Android release* → Run workflow. Artifact `android-staging-*` (installable, signed with the upload key). `versionName` `0.0.<run>`.
+- **Staging APK:** Actions → *Android release* → Run workflow on `main`. Artifact `android-staging-*` (installable, signed with the upload key). `versionName` `0.0.<run>`.
 - **Prod AAB:** push a tag `android-vX.Y.Z`. Obfuscated build; symbols and obfuscation map go to Sentry; AAB, `mapping.txt`, `obfuscation.json` and `build/symbols` are kept 90 days as an artifact. `versionCode` is the run number.
 - Local release build: copy nothing; with no key it signs with the debug key. To sign locally create `apps/client/android/key.properties` (gitignored) with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
 
