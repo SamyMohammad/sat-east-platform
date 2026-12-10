@@ -183,6 +183,8 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
           children: [
             if (widget.surfaceBuilder != null)
               widget.surfaceBuilder!(context, viewType ?? '')
+            else if (cubit.surface case final surface?)
+              surface.buildSurface(context)
             else if (viewType != null)
               HtmlElementView(viewType: viewType),
             if (state case VideoPlayerReady(:final HlsPlayback playback))
