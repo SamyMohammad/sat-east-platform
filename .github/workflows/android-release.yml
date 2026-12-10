@@ -1,0 +1,186 @@
+name: Android release
+on:
+  push:
+    tags: ['android-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  # Tag android-vX.Y.Z -> signed prod AAB (+ optional Play internal upload).
+  prod:
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: android-release
+    env:
+      SUPABASE_URL: ${{ vars.PROD_SUPABASE_URL }}
+      PUBLISHABLE_KEY: ${{ vars.PROD_PUBLISHABLE_KEY }}
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
+      BUILD_NAME_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Check config and version
+        run: |
+          for v in SUPABASE_URL PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
+          done
+          name="${BUILD_NAME_TAG#android-v}"
+          [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] \
+            || { echo "::error::Tag must look like android-v1.2.3"; exit 1; }
+          echo "BUILD_NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - name: Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo '::error::ANDROID_KEYSTORE_BASE64 is not set'; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          chmod 600 "$ANDROID_KEYSTORE_PATH"
+      - name: Build AAB (prod)
+        working-directory: apps/client
+        env:
+          SENTRY_DSN: ${{ vars.PROD_SENTRY_DSN }}
+          POSTHOG_KEY: ${{ vars.PROD_POSTHOG_KEY }}
+          TURNSTILE_SITE_KEY: ${{ vars.PROD_TURNSTILE_SITE_KEY }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
+          done
+          # Purchase UI stays off in the Android build (ADR-006).
+          jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
+            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" \
+            --arg release "$BUILD_NAME_TAG" \
+            '{FLAVOR:"prod",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
+              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile}' > env/prod.json
+          flutter pub get
+          flutter build appbundle --flavor prod --release \
+            --build-number "$GITHUB_RUN_NUMBER" --build-name "$BUILD_NAME" \
+            --obfuscate --split-debug-info=build/symbols \
+            --extra-gen-snapshot-options=--save-obfuscation-map=build/obfuscation.json \
+            --dart-define-from-file=env/prod.json
+      - name: Upload symbols and obfuscation map to Sentry
+        working-directory: apps/client
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_CLI: '@sentry/cli@3.8.2'
+        run: |
+          if [ -n "$SENTRY_AUTH_TOKEN" ] && [ -n "$SENTRY_ORG" ]; then
+            # Dart split-debug-info output is ELF; upload it as debug files.
+            npx -y "$SENTRY_CLI" debug-files upload --org "$SENTRY_ORG" --project client build/symbols
+            # Maps obfuscated Dart type names back; needs one debug file with a single Debug ID.
+            npx -y "$SENTRY_CLI" dart-symbol-map upload --org "$SENTRY_ORG" --project client \
+              build/obfuscation.json build/symbols/app.android-arm64.symbols
+          else
+            echo '::notice::Sentry symbol upload skipped (SENTRY_AUTH_TOKEN / SENTRY_ORG not set)'
+          fi
+      - name: Keep AAB and mapping files
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-prod-${{ env.BUILD_NAME }}-${{ github.run_number }}
+          path: |
+            apps/client/build/app/outputs/bundle/prodRelease/*.aab
+            apps/client/build/app/outputs/mapping/prodRelease/mapping.txt
+            apps/client/build/obfuscation.json
+            apps/client/build/symbols
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload to Google Play (internal track)
+        if: vars.PLAY_UPLOAD_ENABLED == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.elmenshawy.math
+          releaseFiles: apps/client/build/app/outputs/bundle/prodRelease/app-prod-release.aab
+          track: internal
+          status: completed
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$ANDROID_KEYSTORE_PATH"
+
+  # Manual run -> signed staging APK for sideloading, artifact only.
+  staging:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: android-release
+    env:
+      SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+      PUBLISHABLE_KEY: ${{ vars.STAGING_PUBLISHABLE_KEY }}
+      ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/upload.jks
+    steps:
+      - name: Check config
+        run: |
+          for v in SUPABASE_URL PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
+          done
+          echo "BUILD_NAME=0.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - name: Decode upload keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo '::error::ANDROID_KEYSTORE_BASE64 is not set'; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          chmod 600 "$ANDROID_KEYSTORE_PATH"
+      - name: Build APK (staging)
+        working-directory: apps/client
+        env:
+          SENTRY_DSN: ${{ vars.STAGING_SENTRY_DSN }}
+          POSTHOG_KEY: ${{ vars.STAGING_POSTHOG_KEY }}
+          TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
+          done
+          jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
+            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" \
+            --arg release "$GITHUB_SHA" \
+            '{FLAVOR:"staging",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
+              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile}' > env/staging.json
+          flutter pub get
+          flutter build apk --flavor staging --release \
+            --build-number "$GITHUB_RUN_NUMBER" --build-name "$BUILD_NAME" \
+            --dart-define-from-file=env/staging.json
+      - name: Keep APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-staging-${{ env.BUILD_NAME }}
+          path: apps/client/build/app/outputs/flutter-apk/app-staging-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$ANDROID_KEYSTORE_PATH"
