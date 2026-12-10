@@ -54,6 +54,7 @@ dependencies:
 
 dev_dependencies:
   bloc_test: ^10.0.1
+  flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
   mocktail: ^1.0.5
@@ -110,3 +111,16 @@ flutter:
           weight: 600
         - asset: assets/fonts/Domine-Variable.ttf
           weight: 700
+
+# Android launcher icon (A1). Sources in assets/launcher/ are NOT bundled
+# (not listed under `flutter: assets:`). Regenerate with:
+#   dart run flutter_launcher_icons
+# Foreground is the AE mark inside the 66% adaptive safe zone, rendered from
+# apps/landing/assets/logo-mark-reverse.svg; background is DESIGN.md `brand` navy.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/launcher/icon_legacy.png
+  min_sdk_android: 21
+  adaptive_icon_background: "#102A43"
+  adaptive_icon_foreground: assets/launcher/icon_foreground.png

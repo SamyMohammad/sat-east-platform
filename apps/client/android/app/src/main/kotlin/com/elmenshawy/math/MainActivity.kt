@@ -1,4 +1,4 @@
-package dev.sateast.sat_east_client
+package com.elmenshawy.math
 
 import io.flutter.embedding.android.FlutterActivity
 
