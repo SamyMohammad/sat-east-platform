@@ -124,6 +124,10 @@ abstract final class HomeCopy {
         lead: 'Homework',
         rest: ' comes first. Finish it to open the quiz.',
       ),
+      QuizReviewNeeded() => (
+        lead: 'Review',
+        rest: ' your missed skills before retaking the quiz.',
+      ),
     },
   };
 }

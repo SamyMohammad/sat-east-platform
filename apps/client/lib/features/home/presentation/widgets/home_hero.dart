@@ -33,7 +33,10 @@ HomeStepAction homeStepAction(
 }) {
   final opensTopic = switch (step) {
     QuizStep(
-      quiz: QuizCooldown() || QuizPracticeNeeded() || QuizHomeworkNeeded(),
+      quiz: QuizCooldown() ||
+          QuizPracticeNeeded() ||
+          QuizHomeworkNeeded() ||
+          QuizReviewNeeded(),
     ) =>
       true,
     _ => false,
@@ -73,7 +76,9 @@ HomeStepAction homeStepAction(
         QuizAvailable() => HomeCopy.takeQuiz,
         QuizInProgress() => HomeCopy.finishQuiz,
         QuizCooldown() => HomeCopy.quizCooldown(cooldownTime),
-        QuizPracticeNeeded() || QuizHomeworkNeeded() => HomeCopy.openTopic,
+        QuizPracticeNeeded() ||
+        QuizHomeworkNeeded() ||
+        QuizReviewNeeded() => HomeCopy.openTopic,
       },
       HomeCopy.quiz,
       AppIcons.quiz,
