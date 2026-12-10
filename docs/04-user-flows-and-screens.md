@@ -74,9 +74,9 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |
 | S-27 | Mock hub | Mock list, plan, score history, log official score |
 | S-28 | Mock pre-exam | Rules, tools tour |
-| S-29 | **Exam screen (Bluebook-style)** | See 08 §4 |
-| S-30 | Module break / transition | |
-| S-31 | Mock score report | Range, domains, time analysis, drill set CTA |
+| S-29 | **Exam screen (Bluebook-style)** | See 08 §4. Built (MCK-01): `/mock-exams/run/:groupId`, shared `QuestionView`, review page, reference sheet, leave guard |
+| S-30 | Module break / transition | Built (MCK-01): gap view with server-synced countdown |
+| S-31 | Mock score report | Range, domains, time analysis, drill set CTA. Basic version built (MCK-01: range or raw, per module and domain); full report in mock part 4 |
 | S-32 | Live sessions | Upcoming (local time) + recordings |
 | S-33 | Checkout / order history / receipts | Order history at `/orders` (web, PAY-10): all my orders, newest first, each with course, amount, method, status, dates and the reject reason; a row opens its checkout. Receipts by email come later (lane F story 5). The checkout itself is the screen below. |
 | S-33a | Checkout (new id: a sub-screen of S-33, the S-number list has no gap) | Route `/catalogue/:slug/buy`, web only (`ENABLE_PURCHASE`), sign-in required; follows the order state from `get_my_orders`. States: (1) choose method (InstaPay / wallet), target test date, optional coupon; (2) awaiting payment: locked amount, receiver details with copy buttons, expiry countdown, Cancel request; (3) proof form: transaction reference, sender phone/account, receipt screenshot (JPEG/PNG/WebP); (4) under review; (5) rejected: reason and resubmit proof on the same order; (6) approved: go to course; (7) expired: start a new request; (8) cancelled; (9) transfer details not set up yet (receiver empty): no proof form. |

@@ -120,15 +120,16 @@ class MockExamView extends StatelessWidget {
           secondaryLabel: MockCopy.backToHub,
           onSecondary: () => context.go(AppRoutes.mockExams),
         ),
-        MockExamModule(:final reviewOpen) =>
-          reviewOpen
-              ? const MockReviewPage()
-              : const Column(
-                  children: [
-                    MockNotices(),
-                    Expanded(child: MockModuleView()),
-                  ],
-                ),
+        MockExamModule(:final reviewOpen) => Column(
+          children: [
+            const MockNotices(),
+            Expanded(
+              child: reviewOpen
+                  ? const MockReviewPage()
+                  : const MockModuleView(),
+            ),
+          ],
+        ),
         MockExamGap() => const MockGapView(),
         MockExamFinished() => const MockFinishedView(),
       },

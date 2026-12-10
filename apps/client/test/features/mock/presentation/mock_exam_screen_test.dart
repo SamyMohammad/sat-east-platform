@@ -64,9 +64,10 @@ Future<GoRouter> _pump(
   WidgetTester tester,
   _MockExamCubit cubit, {
   bool screen = false,
+  double width = 1280,
   void Function(Future<bool> Function() confirm)? onConfirmLeave,
 }) async {
-  tester.view.physicalSize = const Size(1280, 800);
+  tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final router = GoRouter(
@@ -325,6 +326,39 @@ void main() {
     await tester.pump();
     verify(cubit.submitModule).called(1);
   });
+
+  for (final width in [360.0, 1280.0]) {
+    testWidgets('MCK-01: review with time up and a submit error offers retry '
+        'at ${width.toInt()}', (tester) async {
+      final state = _module(
+        reviewOpen: true,
+        submitError: const AppError(ErrorCodes.network),
+      ).copyWith(remaining: Duration.zero);
+      final cubit = _cubit(state);
+      await _pump(tester, cubit, width: width);
+      expect(find.text(MockCopy.submitError), findsOneWidget);
+      await tester.tap(find.text(MockCopy.retrySubmit));
+      await tester.pump();
+      verify(cubit.submitModule).called(1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('MCK-01: review shows the not-saved banner at '
+        '${width.toInt()}', (tester) async {
+      await _pump(
+        tester,
+        _cubit(
+          _module(
+            reviewOpen: true,
+            saveError: const AppError(ErrorCodes.network),
+          ),
+        ),
+        width: width,
+      );
+      expect(find.text(MockCopy.notSaved), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('MCK-01: no banners on a clean module', (tester) async {
     await _pump(tester, _cubit(_module()));
