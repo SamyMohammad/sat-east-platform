@@ -55,7 +55,7 @@ keep-alive workflow (P2.1). Keep the staging keep-alive until a staging monitor 
 
 ## 3. Firebase (FCM push + App Check only)
 1. In console.firebase.google.com, create project `sat-east`. Analytics: **off**.
-2. Register the apps: Android `dev.sateast.sat_east_client` (plus `.dev` / `.staging` suffixes per flavor), iOS, and Web.
+2. Register the apps: Android `com.elmenshawy.math` (plus `.dev` / `.staging` suffixes per flavor), iOS, and Web.
 3. App Check providers:
    - Web: **reCAPTCHA Enterprise**, which needs a site key for the web domain.
    - Android: **Play Integrity**.
