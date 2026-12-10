@@ -92,6 +92,8 @@ abstract final class AppRoutes {
   static const teacherMockExams = '/teacher/mock-exams';
   static const teacherSales = '/teacher/sales';
   static const teacherSalesRequests = '/teacher/sales/requests';
+  static const teacherSalesPrices = '/teacher/sales/prices';
+  static const teacherSalesAssistants = '/teacher/sales/assistants';
   static String teacherMockForm(int setNo, int formNo) =>
       '$teacherMockExams/$setNo/$formNo';
   static const resetPassword = '/reset-password';
@@ -567,6 +569,45 @@ GoRouter createRouter({
             context,
             key: state.pageKey,
             child: const OrdersScreen(),
+          ),
+        ),
+      ],
+      // The Sales area is flag-gated like the purchase UI (ADR-006, S3-7).
+      // Tabs are separate routes; the bare path lands on Requests.
+      if (purchaseEnabled) ...[
+        GoRoute(
+          path: AppRoutes.teacherSales,
+          redirect: (_, _) => AppRoutes.teacherSalesRequests,
+        ),
+        GoRoute(
+          path: AppRoutes.teacherSalesRequests,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.salesRequests(
+                assistant: switch (auth?.state) {
+                  AuthSignedIn(:final user) => user.isAssistant,
+                  _ => false,
+                },
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.teacherSalesPrices,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.salesPrices()),
+          ),
+        ),
+        GoRoute(
+          path: AppRoutes.teacherSalesAssistants,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.salesAssistants()),
           ),
         ),
       ],

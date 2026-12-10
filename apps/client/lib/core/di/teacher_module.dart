@@ -40,6 +40,10 @@ import 'package:sat_east_client/features/teacher/review/domain/usecases/review_a
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_counts_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_queue_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_reports_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
+import 'package:sat_east_client/features/teacher/sales/data/repositories/sales_repository_impl.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/data/datasources/teacher_settings_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/settings/data/repositories/teacher_settings_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/settings/domain/repositories/teacher_settings_repository.dart';
@@ -79,6 +83,17 @@ void registerTeacher(GetIt getIt) {
     )
     ..registerFactory<CourseBuilderCubit>(
       () => CourseBuilderCubit(getIt<CourseBuilderRepository>()),
+    )
+    ..registerLazySingleton<SalesRemoteDataSource>(
+      () => SalesRemoteDataSource(
+        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
+      ),
+    )
+    ..registerLazySingleton<SalesRepository>(
+      () => SalesRepositoryImpl(getIt<SalesRemoteDataSource>()),
+    )
+    ..registerFactory<SalesCountCubit>(
+      () => SalesCountCubit(getIt<SalesRepository>()),
     )
     ..registerLazySingleton<TeacherSettingsRemoteDataSource>(
       () => TeacherSettingsRemoteDataSource(

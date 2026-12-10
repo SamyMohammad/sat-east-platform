@@ -12,6 +12,7 @@ import 'package:sat_east_client/features/teacher/questions/presentation/screens/
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_editor_screen.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_import_screen.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/screens/sales_screen.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/screens/teacher_settings_screen.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_shell.dart';
 import 'package:sat_east_client/features/teacher/videos/presentation/screens/teacher_videos_screen.dart';
@@ -55,6 +56,39 @@ Widget teacherVideos({required String courseId, required String topicId}) =>
     TeacherShell(
       child: TeacherVideosScreen(courseId: courseId, topicId: topicId),
     );
+
+// The Sales area exists only with purchase enabled, so its shell always shows
+// the Sales entry (S3-7). An [assistant] sees Requests only (S3-2).
+Widget salesRequests({required bool assistant}) => TeacherShell(
+  purchaseEnabled: true,
+  assistant: assistant,
+  child: SalesScreen(
+    assistant: assistant,
+    child: const _SalesPlaceholder(), // Replaced in task 4.
+  ),
+);
+
+Widget salesPrices() => const TeacherShell(
+  purchaseEnabled: true,
+  child: SalesScreen(
+    child: _SalesPlaceholder(), // Replaced in task 5.
+  ),
+);
+
+Widget salesAssistants() => const TeacherShell(
+  purchaseEnabled: true,
+  child: SalesScreen(
+    child: _SalesPlaceholder(), // Replaced in task 6.
+  ),
+);
+
+/// Empty tab body until the tab's own task lands.
+class _SalesPlaceholder extends StatelessWidget {
+  const _SalesPlaceholder();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
 
 /// Owns the editor's key so the router can ask it to confirm leaving
 /// without naming the editor's state type.
