@@ -22,6 +22,7 @@
 | Mock set | Group of forms; renewal unlocks the next set |
 | Access window | Enrollment validity period (test date + grace, min duration) |
 | Activation code | One-time code granting enrollment (offline payments) |
+| Access app | The store build (Android): students sign in and learn; no prices, buying or activation inside it (ADR-006) |
 | Double-solve | Two independent AI solves; agreement → auto-approve candidate |
 | RLS | Postgres Row-Level Security (Supabase) |
 | EF | Supabase Edge Function |

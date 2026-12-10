@@ -123,6 +123,42 @@ void main() {
     );
   });
 
+  test('LRN-01: parses review_needed without available_at', () {
+    final payload = topicPayload();
+    payload['quiz'] = <String, Object?>{
+      'state': 'review_needed',
+      'passed': false,
+      'review': {
+        'total': 0,
+        'answered': 0,
+        'required': true,
+        'attempt_id': null,
+      },
+      'practice_min': 10,
+      'best_score_pct': 0.0,
+      'practice_count': 10,
+    };
+    final quiz = topicDetailFromJson(payload).quiz as QuizReviewNeeded;
+    expect(quiz.availableAt, isNull);
+    expect(quiz.bestScorePct, 0);
+    expect(quiz.passed, isFalse);
+  });
+
+  test('LRN-01: parses review_needed with available_at', () {
+    final payload = topicPayload();
+    payload['quiz'] = <String, Object?>{
+      'state': 'review_needed',
+      'passed': false,
+      'available_at': '2026-10-18T12:30:00Z',
+      'practice_min': 10,
+      'best_score_pct': 40.0,
+      'practice_count': 10,
+    };
+    final quiz = topicDetailFromJson(payload).quiz as QuizReviewNeeded;
+    expect(quiz.availableAt, DateTime.utc(2026, 10, 18, 12, 30));
+    expect(quiz.bestScorePct, 40);
+  });
+
   test('PRC-03: completed retake keeps best score and pass', () {
     final payload = topicPayload()..['status'] = 'completed';
     (payload['quiz']! as Map<String, Object?>).addAll({

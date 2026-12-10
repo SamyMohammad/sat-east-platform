@@ -41,6 +41,7 @@ ExamBar bar({
   String title = 'Quiz · 4.2 Linear equations',
   String shortTitle = 'Quiz 4.2',
   VoidCallback? onToggleTimer,
+  Widget? trailing,
 }) => ExamBar(
   title: title,
   shortTitle: shortTitle,
@@ -51,6 +52,7 @@ ExamBar bar({
   timerHidden: timerHidden,
   compact: compact,
   onToggleTimer: onToggleTimer,
+  trailing: trailing,
 );
 
 Iterable<Semantics> semanticsWithLabel(WidgetTester tester, String label) =>
@@ -136,6 +138,42 @@ void main() {
         1,
       );
     });
+  });
+
+  group('MCK-01: ExamBar trailing', () {
+    const trailing = Text('Trailing', key: ValueKey('exam-trailing'));
+
+    for (final compact in [true, false]) {
+      final name = compact ? 'phone' : 'wide';
+
+      testWidgets('MCK-01: $name shows the trailing widget', (tester) async {
+        await pump(
+          tester,
+          bar(compact: compact, trailing: trailing),
+          width: compact ? 360 : 1280,
+        );
+        expect(find.byKey(const ValueKey('exam-trailing')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('MCK-01: $name keeps the end spacer without trailing', (
+        tester,
+      ) async {
+        await pump(tester, bar(compact: compact), width: compact ? 360 : 1280);
+        expect(find.byKey(const ValueKey('exam-trailing')), findsNothing);
+        final row = tester.widget<Row>(
+          find
+              .descendant(
+                of: find.byType(ExamBar),
+                matching: find.byType(Row),
+              )
+              .first,
+        );
+        final last = row.children.last;
+        expect(last, isA<Expanded>());
+        expect((last as Expanded).child, isA<SizedBox>());
+      });
+    }
   });
 
   group('F-4: ExamBar phone', () {

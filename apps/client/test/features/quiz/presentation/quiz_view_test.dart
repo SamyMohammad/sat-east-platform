@@ -33,6 +33,17 @@ void main() {
     expect(find.byType(AppSkeleton), findsOneWidget);
   });
 
+  testWidgets('MCK-01: the quiz still submits with "Submit quiz"', (
+    tester,
+  ) async {
+    await _pump(tester, _cubit(_running()));
+    final view = _question(tester);
+    expect(view.submitLabel, 'Submit quiz');
+    expect(view.onReview, isNull);
+    expect(view.examBarTrailing, isNull);
+    expect(find.text('Reference'), findsNothing);
+  });
+
   testWidgets('PRC-03: screen creates, starts and closes one cubit', (
     tester,
   ) async {

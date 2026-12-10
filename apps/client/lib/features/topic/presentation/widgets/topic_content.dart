@@ -43,6 +43,7 @@ class TopicContent extends StatelessWidget {
     final quiz = topic.quiz;
     final description = switch (quiz) {
       QuizHomeworkNeeded() => TopicCopy.homeworkNeeded,
+      QuizReviewNeeded() => TopicCopy.reviewNeeded,
       QuizPracticeNeeded(:final remaining) => TopicCopy.practiceNeeded(
         remaining,
       ),
@@ -152,6 +153,7 @@ class TopicContent extends StatelessWidget {
                 QuizAvailable() || QuizInProgress() => onQuiz,
                 QuizPracticeNeeded() ||
                 QuizHomeworkNeeded() ||
+                QuizReviewNeeded() ||
                 QuizCooldown() => null,
               },
             ),

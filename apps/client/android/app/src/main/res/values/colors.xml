@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DESIGN.md `brand` navy; launch splash and adaptive icon background. -->
+    <color name="launch_navy">#102A43</color>
+    <color name="ic_launcher_background">#102A43</color>
+</resources>

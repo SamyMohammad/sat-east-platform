@@ -18,6 +18,8 @@ abstract final class TopicCopy {
   static const practice = 'Practice';
   static const quiz = 'Quiz';
   static const homeworkNeeded = 'Submit the homework first.';
+  static const reviewNeeded =
+      'Review your missed skills before retaking the quiz.';
   static const startQuiz = 'Start quiz';
   static const resumeQuiz = 'Resume quiz';
   static const passed = 'Passed';
