@@ -18,6 +18,9 @@ final class AppUser extends Equatable {
   /// Teachers and assistants may review manual payment requests.
   bool get canReviewPayments => isTeacher || isAssistant;
 
+  /// Teacher or assistant: the roles that use the website-only staff area.
+  bool get isStaff => isTeacher || isAssistant;
+
   // Keep the email out of toString (A.6).
   @override
   bool? get stringify => false;

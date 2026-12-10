@@ -29,67 +29,89 @@ class CoursePageScreen extends StatelessWidget {
     required this.slug,
     super.key,
     this.enablePurchase = Env.enablePurchase,
+    this.accessApp,
   });
 
   final String slug;
   final bool enablePurchase;
+
+  /// Access app: no buy, price or activation (null follows
+  /// [Env.isAccessApp]).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
     final signedIn = context.select<AuthCubit, bool>(
       (cubit) => cubit.state is AuthSignedIn,
     );
+    final isAccessApp = accessApp ?? Env.isAccessApp;
     return BlocProvider(
       key: ValueKey((slug, signedIn)),
       create: (_) {
         final cubit = getIt<CoursePageCubit>();
         unawaited(
-          cubit.load(slug, signedIn: signedIn, purchaseEnabled: enablePurchase),
+          cubit.load(
+            slug,
+            signedIn: signedIn,
+            purchaseEnabled: enablePurchase && !isAccessApp,
+          ),
         );
         return cubit;
       },
-      child: CoursePageView(enablePurchase: enablePurchase),
+      child: CoursePageView(
+        enablePurchase: enablePurchase,
+        accessApp: isAccessApp,
+      ),
     );
   }
 }
 
 class CoursePageView extends StatelessWidget {
-  const CoursePageView({super.key, this.enablePurchase = Env.enablePurchase});
+  const CoursePageView({
+    super.key,
+    this.enablePurchase = Env.enablePurchase,
+    this.accessApp,
+  });
 
   final bool enablePurchase;
+  final bool? accessApp;
 
   @override
-  Widget build(BuildContext context) => CatalogueFrame(
-    fallbackLocation: AppRoutes.catalogue,
-    child: BlocBuilder<CoursePageCubit, CoursePageState>(
-      builder: (context, state) => switch (state) {
-        CoursePageLoading() => const Padding(
-          padding: EdgeInsets.all(AppSpace.s6),
-          child: AppSkeleton(),
-        ),
-        CoursePageFailed(:final error)
-            when error.code == ErrorCodes.invalidInput =>
-          EmptyState(
-            title: CatalogueCopy.notFoundTitle,
-            message: CatalogueCopy.notFoundBody,
-            actionLabel: CatalogueCopy.browse,
-            onAction: () => context.go(AppRoutes.catalogue),
+  Widget build(BuildContext context) {
+    final isAccessApp = accessApp ?? Env.isAccessApp;
+    return CatalogueFrame(
+      fallbackLocation: AppRoutes.catalogue,
+      child: BlocBuilder<CoursePageCubit, CoursePageState>(
+        builder: (context, state) => switch (state) {
+          CoursePageLoading() => const Padding(
+            padding: EdgeInsets.all(AppSpace.s6),
+            child: AppSkeleton(),
           ),
-        CoursePageFailed(:final error) => ErrorRetry(
-          title: CatalogueCopy.errorTitle,
-          message: CatalogueCopy.errorBody(error.code),
-          onRetry: () => unawaited(context.read<CoursePageCubit>().retry()),
-        ),
-        CoursePageLoaded(:final data, :final canPreview, :final purchase) =>
-          _CourseContent(
-            canPreview: canPreview,
-            purchase: purchase,
-            page: data,
-            enablePurchase: enablePurchase,
+          CoursePageFailed(:final error)
+              when error.code == ErrorCodes.invalidInput =>
+            EmptyState(
+              title: CatalogueCopy.notFoundTitle,
+              message: CatalogueCopy.notFoundBody,
+              actionLabel: CatalogueCopy.browse,
+              onAction: () => context.go(AppRoutes.catalogue),
+            ),
+          CoursePageFailed(:final error) => ErrorRetry(
+            title: CatalogueCopy.errorTitle,
+            message: CatalogueCopy.errorBody(error.code),
+            onRetry: () => unawaited(context.read<CoursePageCubit>().retry()),
           ),
-      },
-    ),
-  );
+          CoursePageLoaded(:final data, :final canPreview, :final purchase) =>
+            _CourseContent(
+              canPreview: canPreview,
+              purchase: purchase,
+              page: data,
+              enablePurchase: enablePurchase && !isAccessApp,
+              accessApp: isAccessApp,
+            ),
+        },
+      ),
+    );
+  }
 }
 
 class _CourseContent extends StatelessWidget {
@@ -98,8 +120,10 @@ class _CourseContent extends StatelessWidget {
     required this.enablePurchase,
     required this.canPreview,
     required this.purchase,
+    required this.accessApp,
   });
 
+  final bool accessApp;
   final CoursePage page;
   final bool canPreview;
   final PurchaseStatus? purchase;
@@ -132,7 +156,7 @@ class _CourseContent extends StatelessWidget {
           const Divider(),
           if (page.price case final price? when enablePurchase)
             Text(formatPrice(price), style: theme.textTheme.titleLarge),
-          if (!enablePurchase) const Text(CatalogueCopy.appNote),
+          if (!enablePurchase && !accessApp) const Text(CatalogueCopy.appNote),
           if (enablePurchase) _PurchaseButton(page: page, purchase: purchase),
           if (canPreview)
             FilledButton(
@@ -144,7 +168,7 @@ class _CourseContent extends StatelessWidget {
               ),
               child: const Text(CatalogueCopy.tryFreeTopic),
             ),
-          const _ActivationLink(),
+          if (!accessApp) const _ActivationLink(),
         ],
       ),
     );

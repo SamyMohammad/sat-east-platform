@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -8,11 +10,16 @@ import 'package:sat_east_client/features/home/presentation/home_copy.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 class HomeMessageCard extends StatelessWidget {
-  const HomeMessageCard({required this.summary, super.key});
+  const HomeMessageCard({required this.summary, super.key, this.accessApp});
   final HomeSummary summary;
+
+  /// Access app: no activation or browse action (null follows
+  /// [Env.isAccessApp]).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
+    final isAccessApp = accessApp ?? Env.isAccessApp;
     final (message, label, route, icon) = switch (summary) {
       HomeFinished(:final courseTitle) => (
         HomeCopy.finished(courseTitle),
@@ -22,13 +29,13 @@ class HomeMessageCard extends StatelessWidget {
       ),
       HomeExpired() => (
         HomeCopy.expired,
-        HomeCopy.activate,
+        isAccessApp ? null : HomeCopy.activate,
         AppRoutes.activate,
         AppIcons.locked,
       ),
       HomeNotEnrolled() => (
-        HomeCopy.notEnrolled,
-        HomeCopy.browseCourses,
+        isAccessApp ? LearningCopy.accessAppNoCourses : HomeCopy.notEnrolled,
+        isAccessApp ? null : HomeCopy.browseCourses,
         AppRoutes.catalogue,
         AppIcons.courses,
       ),
@@ -43,7 +50,8 @@ class HomeMessageCard extends StatelessWidget {
           children: [
             Icon(icon, size: AppSize.statusIcon),
             Text(message, style: Theme.of(context).textTheme.titleLarge),
-            LoadingButton(label: label, onPressed: () => context.go(route)),
+            if (label != null)
+              LoadingButton(label: label, onPressed: () => context.go(route)),
           ],
         ),
       ),

@@ -30,6 +30,7 @@ Future<GoRouter> _pump(
   FakeCatalogueRepository repository, {
   bool page = false,
   bool purchase = false,
+  bool accessApp = false,
   AuthState state = const AuthSignedOut(),
   double width = 360,
   double scale = 1,
@@ -53,7 +54,7 @@ Future<GoRouter> _pump(
       await course.load(
         'sat-math',
         signedIn: state is AuthSignedIn,
-        purchaseEnabled: purchase,
+        purchaseEnabled: purchase && !accessApp,
       );
     } else {
       await catalogue.load();
@@ -66,12 +67,12 @@ Future<GoRouter> _pump(
         path: '/catalogue',
         builder: (_, _) => page
             ? const Scaffold(body: Text('browse destination'))
-            : CatalogueView(enablePurchase: purchase),
+            : CatalogueView(enablePurchase: purchase, accessApp: accessApp),
       ),
       GoRoute(
         path: '/catalogue/:slug',
         builder: (_, _) => page
-            ? CoursePageView(enablePurchase: purchase)
+            ? CoursePageView(enablePurchase: purchase, accessApp: accessApp)
             : const Scaffold(body: Text('syllabus destination')),
       ),
       GoRoute(
@@ -127,6 +128,36 @@ FakeCatalogueRepository _repository({bool price = true}) =>
       );
 
 void main() {
+  group('ACC-02: access app hides purchase and activation', () {
+    const signedIn = AuthSignedIn(
+      AppUser(id: 'u1', email: 'student@example.com'),
+    );
+    for (final state in <AuthState>[const AuthSignedOut(), signedIn]) {
+      testWidgets('course page has no buy, price or activation for $state', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          _repository(),
+          page: true,
+          purchase: true,
+          accessApp: true,
+          state: state,
+        );
+        expect(find.text('Buy'), findsNothing);
+        expect(find.text('Have an activation code?'), findsNothing);
+        expect(find.text('Sign in or enter an activation code.'), findsNothing);
+        expect(find.textContaining('EGP'), findsNothing);
+        expect(find.textContaining('240'), findsNothing);
+      });
+    }
+    testWidgets('catalogue card has no price', (tester) async {
+      await _pump(tester, _repository(), purchase: true, accessApp: true);
+      expect(find.textContaining('EGP'), findsNothing);
+      expect(find.text('Buy'), findsNothing);
+    });
+  });
+
   group('PAY-02: course page purchase CTA', () {
     const signedIn = AuthSignedIn(
       AppUser(id: 'u1', email: 'student@example.com'),

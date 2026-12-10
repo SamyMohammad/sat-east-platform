@@ -6,8 +6,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
@@ -44,7 +46,11 @@ class CourseMapScreen extends StatelessWidget {
 
 /// Reads [CourseMapCubit] from context (testable with a mock cubit).
 class CourseMapView extends StatelessWidget {
-  const CourseMapView({super.key});
+  const CourseMapView({super.key, this.accessApp});
+
+  /// Access app: no activation or purchase UI (null follows
+  /// [Env.isAccessApp]).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
@@ -52,11 +58,22 @@ class CourseMapView extends StatelessWidget {
     refreshOnReselect: true,
     onRefresh: () => unawaited(context.read<CourseMapCubit>().retry()),
     child: BlocBuilder<CourseMapCubit, CourseMapState>(
-      builder: (context, state) => switch (state) {
-        CourseMapLoading() => const _Padded(child: AppSkeleton()),
-        CourseMapLoaded(:final map, :final justUnlocked, :final step) =>
-          _Loaded(map: map, justUnlocked: justUnlocked, step: step),
-        CourseMapFailed(:final error) => _Failed(error: error),
+      builder: (context, state) {
+        final isAccessApp = accessApp ?? Env.isAccessApp;
+        return switch (state) {
+          CourseMapLoading() => const _Padded(child: AppSkeleton()),
+          CourseMapLoaded(:final map, :final justUnlocked, :final step) =>
+            _Loaded(
+              map: map,
+              justUnlocked: justUnlocked,
+              step: step,
+              accessApp: isAccessApp,
+            ),
+          CourseMapFailed(:final error) => _Failed(
+            error: error,
+            accessApp: isAccessApp,
+          ),
+        };
       },
     ),
   );
@@ -82,8 +99,10 @@ class _Loaded extends StatelessWidget {
     required this.map,
     required this.justUnlocked,
     required this.step,
+    required this.accessApp,
   });
 
+  final bool accessApp;
   final CourseMap map;
   final Set<String> justUnlocked;
   final CurrentStep? step;
@@ -123,7 +142,7 @@ class _Loaded extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (map.access == CourseAccess.preview) ...[
+                  if (!accessApp && map.access == CourseAccess.preview) ...[
                     const SizedBox(height: AppSpace.s4),
                     AppBanner(
                       message: CourseMapCopy.previewBanner,
@@ -140,6 +159,7 @@ class _Loaded extends StatelessWidget {
                         step: step,
                         justUnlocked: justUnlocked,
                         onUnlockComplete: onUnlockComplete,
+                        accessApp: accessApp,
                       ),
                     ),
                 ],
@@ -153,12 +173,17 @@ class _Loaded extends StatelessWidget {
 }
 
 class _Failed extends StatelessWidget {
-  const _Failed({required this.error});
+  const _Failed({required this.error, required this.accessApp});
 
   final AppError error;
+  final bool accessApp;
 
   @override
   Widget build(BuildContext context) => switch (error.code) {
+    ErrorCodes.notEnrolled when accessApp => const EmptyState(
+      title: LearningCopy.accessAppNoCourses,
+      message: '',
+    ),
     ErrorCodes.notEnrolled => EmptyState(
       title: CourseMapCopy.notEnrolledTitle,
       message: CourseMapCopy.notEnrolledBody,

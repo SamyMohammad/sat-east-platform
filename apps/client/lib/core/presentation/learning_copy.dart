@@ -4,6 +4,11 @@ abstract final class LearningCopy {
       'This topic is locked. Pass the previous quiz first.';
   static const notEnrolledTitle = 'No course yet';
   static const notEnrolledBody = "You're not enrolled in a course yet.";
+
+  /// The only message an access-app (Android/iOS) student sees when there is
+  /// no active course: no button, no link, no mention of how to get one.
+  static const accessAppNoCourses = 'No active courses on this account';
+  static const notAvailable = 'Not available on this account';
   static const expiredTitle = 'Access ended';
   static const expiredBody = 'Your access has ended. Contact your teacher.';
   static const networkBody = 'Check your connection and try again.';

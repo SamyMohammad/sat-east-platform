@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/attempts/skill_focus.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -24,6 +25,7 @@ class QuizResultScreen extends StatelessWidget {
     required this.report,
     super.key,
     this.topicTitle,
+    this.accessApp,
   });
 
   final String topicId;
@@ -33,6 +35,9 @@ class QuizResultScreen extends StatelessWidget {
   /// equations"), named in the pass heading. Null falls back to a generic
   /// heading.
   final String? topicTitle;
+
+  /// Access app: no activation prompt (null follows `Env.isAccessApp`).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +51,11 @@ class QuizResultScreen extends StatelessWidget {
             spacing: AppSpace.s6,
             children: [
               const AppIllustration(AppIllustrationName.quizRetry),
-              _ResultBody(topicId: topicId, report: report),
+              _ResultBody(
+                topicId: topicId,
+                report: report,
+                accessApp: accessApp,
+              ),
             ],
           ),
         ),
@@ -57,7 +66,11 @@ class QuizResultScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            QuizPassBand(report: report, topicTitle: topicTitle),
+            QuizPassBand(
+              report: report,
+              topicTitle: topicTitle,
+              accessApp: accessApp,
+            ),
             Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -66,7 +79,11 @@ class QuizResultScreen extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpace.s4),
-                  child: _ResultBody(topicId: topicId, report: report),
+                  child: _ResultBody(
+                    topicId: topicId,
+                    report: report,
+                    accessApp: accessApp,
+                  ),
                 ),
               ),
             ),
@@ -79,10 +96,15 @@ class QuizResultScreen extends StatelessWidget {
 
 /// Score, skills, the tip (pass) or retake line (fail), then the actions.
 class _ResultBody extends StatelessWidget {
-  const _ResultBody({required this.topicId, required this.report});
+  const _ResultBody({
+    required this.topicId,
+    required this.report,
+    required this.accessApp,
+  });
 
   final String topicId;
   final QuizReport report;
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
@@ -103,37 +125,50 @@ class _ResultBody extends StatelessWidget {
                 ? QuizCopy.retakeUnavailable
                 : QuizCopy.retake(_localTime(context, retakeAt)),
           ),
-        _ResultActions(topicId: topicId, report: report),
+        if (_noAccess(accessApp, report)) const Text(LearningCopy.notAvailable),
+        _ResultActions(topicId: topicId, report: report, accessApp: accessApp),
       ],
     );
   }
 }
 
 class _ResultActions extends StatelessWidget {
-  const _ResultActions({required this.topicId, required this.report});
+  const _ResultActions({
+    required this.topicId,
+    required this.report,
+    required this.accessApp,
+  });
 
   final String topicId;
   final QuizReport report;
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
     final next = report.nextTopic;
+    final noAccessApp = accessApp ?? Env.isAccessApp;
+    final noAccess = report.nextNeedsAccess && noAccessApp;
+    final needsActivation = report.nextNeedsAccess && !noAccessApp;
     final compact =
         AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
         AppLayout.compact;
     final buttons = [
       LoadingButton(
         expanded: compact,
-        label: report.nextNeedsAccess
+        label: needsActivation
             ? QuizCopy.enterActivationCode
+            : noAccess
+            ? QuizCopy.backToCourse
             : report.passed
             ? next == null
                   ? QuizCopy.backToCourse
                   : QuizCopy.nextTopic
             : LearningCopy.backToTopic,
         onPressed: () => context.go(
-          report.nextNeedsAccess
+          needsActivation
               ? AppRoutes.activate
+              : noAccess
+              ? AppRoutes.courses
               : report.passed
               ? next == null
                     ? AppRoutes.courses
@@ -163,6 +198,10 @@ class _ResultActions extends StatelessWidget {
     );
   }
 }
+
+/// True when an access-app student passed but the next topic needs access.
+bool _noAccess(bool? accessApp, QuizReport report) =>
+    report.nextNeedsAccess && (accessApp ?? Env.isAccessApp);
 
 String _localTime(BuildContext context, DateTime instant) {
   final local = instant.toLocal();

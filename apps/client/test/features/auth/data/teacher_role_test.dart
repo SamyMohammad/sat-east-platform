@@ -22,7 +22,7 @@ void main() {
     createdAt: '2026-10-19T00:00:00Z',
   );
 
-  for (final role in ['teacher', 'student', 'admin', null, 1]) {
+  for (final role in ['teacher', 'assistant', 'student', 'admin', null, 1]) {
     for (final signIn in [false, true]) {
       test('ADM-01: ${signIn ? 'sign in' : 'restore'} role $role', () async {
         final auth = MockGoTrueClient();
@@ -57,6 +57,7 @@ void main() {
         expect(requestUri.queryParameters['id'], 'eq.u1');
         expect(actual?.id, 'u1');
         expect(actual?.isTeacher, role == 'teacher');
+        expect(actual?.isStaff, role == 'teacher' || role == 'assistant');
       });
     }
   }
@@ -76,8 +77,10 @@ void main() {
       addTearDown(client.dispose);
       final source = AuthRemoteDataSource(auth, client: client);
       expect((await source.getCurrentUser())?.isTeacher, isFalse);
+      expect((await source.getCurrentUser())?.isStaff, isFalse);
       final result = await source.signIn(email: 'email', password: 'pw');
       expect((result as Success<AppUser>).value.isTeacher, isFalse);
+      expect(result.value.isStaff, isFalse);
       verifyNever(auth.signOut);
     });
   }
@@ -101,6 +104,7 @@ void main() {
         final actual = await source.getCurrentUser();
         expect(actual?.id, user.id);
         expect(actual?.isTeacher, isFalse);
+        expect(actual?.isStaff, isFalse);
         verifyNever(auth.signOut);
       },
     );
@@ -120,5 +124,20 @@ void main() {
     const teacher = AppUser(id: 'u1', email: 'email', role: UserRole.teacher);
     expect(student.isTeacher, isFalse);
     expect(student, isNot(teacher));
+  });
+
+  test('A2: staff is teacher or assistant, isTeacher stays teacher only', () {
+    const student = AppUser(id: 'u1', email: 'email');
+    const teacher = AppUser(id: 'u1', email: 'email', role: UserRole.teacher);
+    const assistant = AppUser(
+      id: 'u1',
+      email: 'email',
+      role: UserRole.assistant,
+    );
+    expect(student.isStaff, isFalse);
+    expect(teacher.isStaff, isTrue);
+    expect(assistant.isStaff, isTrue);
+    expect(assistant.isTeacher, isFalse);
+    expect(assistant, isNot(student));
   });
 }

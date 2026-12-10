@@ -43,9 +43,13 @@ class AccountView extends StatelessWidget {
     super.key,
     this.now,
     this.enablePurchase = Env.enablePurchase,
+    this.accessApp,
   });
 
   final DateTime Function()? now;
+
+  /// Access app: no teacher area (null follows [Env.isAccessApp]).
+  final bool? accessApp;
 
   /// Purchase UI is web-only (ADR-006); the orders link follows the flag.
   final bool enablePurchase;
@@ -101,7 +105,9 @@ class AccountView extends StatelessWidget {
             ),
             BlocSelector<AuthCubit, AuthState, bool>(
               selector: (state) =>
-                  state is AuthSignedIn && state.user.isTeacher,
+                  !(accessApp ?? Env.isAccessApp) &&
+                  state is AuthSignedIn &&
+                  state.user.isTeacher,
               builder: (context, isTeacher) => isTeacher
                   ? ListTile(
                       leading: const Icon(AppIcons.teacher),
