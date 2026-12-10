@@ -63,6 +63,7 @@ Future<void> _pump(
   QuizReport report, {
   String? topicTitle = '2.3 Systems of linear equations',
   double width = 360,
+  bool accessApp = false,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
@@ -79,6 +80,7 @@ Future<void> _pump(
           topicId: 't1',
           report: report,
           topicTitle: topicTitle,
+          accessApp: accessApp,
         ),
       ),
     ),
@@ -168,6 +170,25 @@ void main() {
       expect(find.textContaining('is open'), findsNothing);
       expect(find.text('Enter activation code'), findsOneWidget);
     });
+
+    testWidgets(
+      'ACC-02: access app next topic needing access has no activation',
+      (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          _passWith(
+            nextTopic: (id: 't2', title: 'Quadratics'),
+            nextNeedsAccess: true,
+          ),
+          accessApp: true,
+        );
+        expect(find.text('Enter activation code'), findsNothing);
+        expect(find.text('Not available on this account'), findsOneWidget);
+        expect(find.text('Back to course'), findsOneWidget);
+      },
+    );
 
     testWidgets('missing topic title falls back to a generic heading', (
       tester,

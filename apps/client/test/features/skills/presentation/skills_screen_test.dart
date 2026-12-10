@@ -43,6 +43,7 @@ Future<FakeSkillsCubit> _pump(
   double height = 3000,
   bool reduced = false,
   double textScale = 1,
+  bool accessApp = false,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -58,7 +59,7 @@ Future<FakeSkillsCubit> _pump(
         builder: (_, _) => Scaffold(
           body: BlocProvider<SkillsCubit>.value(
             value: cubit,
-            child: const SkillsView(),
+            child: SkillsView(accessApp: accessApp),
           ),
         ),
       ),
@@ -742,6 +743,21 @@ void main() {
       await tester.tap(find.text('Enter activation code'));
       await tester.pumpAndSettle();
       expect(find.text('activation form'), findsOneWidget);
+    });
+
+    testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SkillsFailed(AppError(ErrorCodes.notEnrolled)),
+        accessApp: true,
+      );
+      expect(find.text('No active courses on this account'), findsOneWidget);
+      expect(find.text('Enter activation code'), findsNothing);
+      expect(find.text('Browse courses'), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
     });
 
     testWidgets('ANL-01: network_error_retries', (tester) async {

@@ -6,8 +6,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
@@ -47,7 +49,11 @@ class SkillsScreen extends StatelessWidget {
 
 /// Reads [SkillsCubit] from context (testable with a mock cubit).
 class SkillsView extends StatelessWidget {
-  const SkillsView({super.key});
+  const SkillsView({super.key, this.accessApp});
+
+  /// Access app: no activation or browse actions (null follows
+  /// `Env.isAccessApp`).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
@@ -67,7 +73,10 @@ class SkillsView extends StatelessWidget {
         ),
         SkillsLoaded(:final overview) => _Loaded(overview: overview),
         SkillsEmpty() => const _Empty(),
-        SkillsFailed(:final error) => _Failed(error: error),
+        SkillsFailed(:final error) => _Failed(
+          error: error,
+          accessApp: accessApp ?? Env.isAccessApp,
+        ),
       },
     ),
   );
@@ -321,14 +330,19 @@ class _Empty extends StatelessWidget {
 }
 
 class _Failed extends StatelessWidget {
-  const _Failed({required this.error});
+  const _Failed({required this.error, required this.accessApp});
 
   final AppError error;
+  final bool accessApp;
 
   @override
   Widget build(BuildContext context) => _Page(
     main: [
       switch (error.code) {
+        ErrorCodes.notEnrolled when accessApp => const EmptyState(
+          title: LearningCopy.accessAppNoCourses,
+          message: '',
+        ),
         ErrorCodes.notEnrolled => EmptyState(
           title: SkillsCopy.notEnrolledTitle,
           message: SkillsCopy.notEnrolledBody,
