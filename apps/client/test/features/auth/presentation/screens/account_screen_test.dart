@@ -62,6 +62,7 @@ void main() {
     Size size,
     AccountState state, {
     Stream<AccountState> states = const Stream<AccountState>.empty(),
+    bool accessApp = false,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.physicalSize = size;
@@ -81,7 +82,10 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.light(),
           home: Scaffold(
-            body: AccountView(now: () => DateTime(2026, 10, 18, 12)),
+            body: AccountView(
+              now: () => DateTime(2026, 10, 18, 12),
+              accessApp: accessApp,
+            ),
           ),
         ),
       ),
@@ -154,6 +158,20 @@ void main() {
       );
     });
   }
+
+  testWidgets('ACC-02: access app hides the teacher area tile', (tester) async {
+    auth = mockCubit(
+      const AuthSignedIn(AppUser(id: 'u1', email: 'email', isTeacher: true)),
+    );
+    await pump(
+      tester,
+      const Size(360, 800),
+      AccountLoaded(_profile, const [], 2),
+      accessApp: true,
+    );
+    expect(find.text('Teacher area'), findsNothing);
+    expect(find.text('My orders'), findsNothing);
+  });
 
   for (final (name, size) in viewports) {
     testWidgets('AUTH-02: account shows enrollment dates at $name', (

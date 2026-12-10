@@ -26,6 +26,7 @@ Future<void> _pump(
   Size size = const Size(360, 800),
   FakeCourseMapCubit? cubit,
   bool reduced = false,
+  bool accessApp = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -47,7 +48,7 @@ Future<void> _pump(
         builder: (context, _) => Scaffold(
           body: BlocProvider<CourseMapCubit>.value(
             value: c,
-            child: const CourseMapView(),
+            child: CourseMapView(accessApp: accessApp),
           ),
         ),
         routes: [
@@ -118,6 +119,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('activation form'), findsOneWidget);
     expect(find.text('topic:paid'), findsNothing);
+  });
+  testWidgets('ACC-02: access app preview has no banner or activation', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CourseMapLoaded(previewMapFixture()),
+      accessApp: true,
+    );
+    expect(find.text(CourseMapCopy.previewBanner), findsNothing);
+    expect(find.text('Enter activation code'), findsNothing);
+    expect(find.text('Activation needed'), findsNothing);
+    expect(find.text('Not available on this account'), findsWidgets);
+  });
+  testWidgets('ACC-02: access app locked-for-access row does not navigate', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CourseMapLoaded(previewMapFixture()),
+      accessApp: true,
+    );
+    await tester.tap(find.text('Not available on this account').first);
+    await tester.pumpAndSettle();
+    expect(find.text('activation form'), findsNothing);
+    expect(find.text('topic:paid'), findsNothing);
+  });
+  testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CourseMapFailed(AppError(ErrorCodes.notEnrolled)),
+      accessApp: true,
+    );
+    expect(find.text('No active courses on this account'), findsOneWidget);
+    expect(find.text('Enter activation code'), findsNothing);
+    expect(find.text('Browse courses'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
   });
   testWidgets('CRS-06: preview with no free topic renders all locked', (
     tester,

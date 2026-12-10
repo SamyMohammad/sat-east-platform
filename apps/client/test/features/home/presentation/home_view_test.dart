@@ -86,6 +86,7 @@ Future<({GoRouter router, _HomeCubit cubit})> _pump(
   double width = 360,
   Brightness brightness = Brightness.light,
   double textScale = 1,
+  bool accessApp = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 1000);
@@ -100,7 +101,7 @@ Future<({GoRouter router, _HomeCubit cubit})> _pump(
         builder: (_, _) => Scaffold(
           body: BlocProvider<HomeCubit>.value(
             value: cubit,
-            child: const HomeView(),
+            child: HomeView(accessApp: accessApp),
           ),
         ),
       ),
@@ -235,6 +236,46 @@ void main() {
     await tester.tap(find.text('Browse courses'));
     await tester.pumpAndSettle();
     expect(find.text('route:/catalogue'), findsOneWidget);
+  });
+  testWidgets('ACC-02: access app expired card has no activation', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const HomeLoaded(HomeExpired('Student')),
+      accessApp: true,
+    );
+    expect(
+      find.text('Your access has ended. Your progress is saved.'),
+      findsOneWidget,
+    );
+    expect(find.text('Enter activation code'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+  testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const HomeLoaded(HomeNotEnrolled('Student')),
+      accessApp: true,
+    );
+    expect(find.text('No active courses on this account'), findsOneWidget);
+    expect(find.text("You're not in a course yet"), findsNothing);
+    expect(find.text('Browse courses'), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+  testWidgets('ACC-02: access app expiry banner has no activation action', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      HomeLoaded(_ready(expiry: ExpiryWarning(9, DateTime(2026, 11, 11)))),
+      accessApp: true,
+    );
+    expect(find.byType(AppBanner), findsOneWidget);
+    expect(find.textContaining('access ends in 9 days'), findsOneWidget);
+    expect(find.text('Enter activation code'), findsNothing);
   });
   for (final (code, copy) in [
     (ErrorCodes.network, 'Check your connection and try again.'),

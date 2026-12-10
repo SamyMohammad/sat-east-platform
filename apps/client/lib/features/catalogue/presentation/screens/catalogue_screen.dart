@@ -25,9 +25,13 @@ class CatalogueScreen extends StatelessWidget {
   const CatalogueScreen({
     super.key,
     this.enablePurchase = Env.enablePurchase,
+    this.accessApp,
   });
 
   final bool enablePurchase;
+
+  /// Access app: no price (null follows [Env.isAccessApp]).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) => BlocProvider(
@@ -36,7 +40,10 @@ class CatalogueScreen extends StatelessWidget {
       unawaited(cubit.load());
       return cubit;
     },
-    child: CatalogueView(enablePurchase: enablePurchase),
+    child: CatalogueView(
+      enablePurchase: enablePurchase,
+      accessApp: accessApp,
+    ),
   );
 }
 
@@ -44,54 +51,61 @@ class CatalogueView extends StatelessWidget {
   const CatalogueView({
     super.key,
     this.enablePurchase = Env.enablePurchase,
+    this.accessApp,
   });
 
   final bool enablePurchase;
 
+  /// Access app: no price (null follows [Env.isAccessApp]).
+  final bool? accessApp;
+
   @override
-  Widget build(BuildContext context) => CatalogueFrame(
-    fallbackLocation: AppRoutes.home,
-    showTitle: false,
-    child: BlocBuilder<CatalogueCubit, CatalogueState>(
-      builder: (context, state) => switch (state) {
-        CatalogueLoading() => const Padding(
-          padding: EdgeInsets.all(AppSpace.s6),
-          child: AppSkeleton(),
-        ),
-        CatalogueFailed(:final error) => ErrorRetry(
-          title: CatalogueCopy.errorTitle,
-          message: CatalogueCopy.errorBody(error.code),
-          onRetry: () => unawaited(context.read<CatalogueCubit>().retry()),
-        ),
-        CatalogueLoaded(data: final courses) =>
-          courses.isEmpty
-              ? ListView(
-                  padding: const EdgeInsets.all(AppSpace.s6),
-                  children: const [
-                    EmptyState(
-                      illustration: AppIllustrationName.emptyCourses,
-                      title: CatalogueCopy.emptyTitle,
-                      message: CatalogueCopy.emptyBody,
-                    ),
-                  ],
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(AppSpace.s6),
-                  children: [
-                    const CatalogueGreeting(),
-                    for (final (index, course) in courses.indexed) ...[
-                      const SizedBox(height: AppSpace.s6),
-                      _CourseCard(
-                        course: course,
-                        index: index,
-                        enablePurchase: enablePurchase,
+  Widget build(BuildContext context) {
+    final showPrice = enablePurchase && !(accessApp ?? Env.isAccessApp);
+    return CatalogueFrame(
+      fallbackLocation: AppRoutes.home,
+      showTitle: false,
+      child: BlocBuilder<CatalogueCubit, CatalogueState>(
+        builder: (context, state) => switch (state) {
+          CatalogueLoading() => const Padding(
+            padding: EdgeInsets.all(AppSpace.s6),
+            child: AppSkeleton(),
+          ),
+          CatalogueFailed(:final error) => ErrorRetry(
+            title: CatalogueCopy.errorTitle,
+            message: CatalogueCopy.errorBody(error.code),
+            onRetry: () => unawaited(context.read<CatalogueCubit>().retry()),
+          ),
+          CatalogueLoaded(data: final courses) =>
+            courses.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.all(AppSpace.s6),
+                    children: const [
+                      EmptyState(
+                        illustration: AppIllustrationName.emptyCourses,
+                        title: CatalogueCopy.emptyTitle,
+                        message: CatalogueCopy.emptyBody,
                       ),
                     ],
-                  ],
-                ),
-      },
-    ),
-  );
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(AppSpace.s6),
+                    children: [
+                      const CatalogueGreeting(),
+                      for (final (index, course) in courses.indexed) ...[
+                        const SizedBox(height: AppSpace.s6),
+                        _CourseCard(
+                          course: course,
+                          index: index,
+                          enablePurchase: showPrice,
+                        ),
+                      ],
+                    ],
+                  ),
+        },
+      ),
+    );
+  }
 }
 
 class _CourseCard extends StatelessWidget {

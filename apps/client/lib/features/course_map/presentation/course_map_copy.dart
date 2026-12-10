@@ -11,6 +11,7 @@ abstract final class CourseMapCopy {
   static const previewBanner =
       "You're previewing this course. "
       'Enter an activation code to unlock every topic.';
+  static const notAvailable = 'Not available on this account';
   static const activationNeeded = 'Activation needed';
   static const enterActivationCode = 'Enter activation code';
   static const freeChip = 'Free';

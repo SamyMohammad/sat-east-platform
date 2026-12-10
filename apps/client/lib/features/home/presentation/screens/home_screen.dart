@@ -39,7 +39,11 @@ class HomeScreen extends StatelessWidget {
 const double _wideBreakpoint = 900;
 
 class HomeView extends StatelessWidget {
-  const HomeView({super.key});
+  const HomeView({super.key, this.accessApp});
+
+  /// Access app: no activation or browse actions (null follows
+  /// `Env.isAccessApp`).
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
@@ -54,6 +58,7 @@ class HomeView extends StatelessWidget {
             HomeLoading() => const _Narrow(child: AppSkeleton()),
             HomeLoaded(summary: final HomeReady ready) => _ReadyBody(
               summary: ready,
+              accessApp: accessApp,
             ),
             HomeLoaded(:final summary) => _Narrow(
               child: Column(
@@ -61,7 +66,7 @@ class HomeView extends StatelessWidget {
                 spacing: AppSpace.s6,
                 children: [
                   HomeGreeting(firstName: summary.firstName),
-                  HomeMessageCard(summary: summary),
+                  HomeMessageCard(summary: summary, accessApp: accessApp),
                 ],
               ),
             ),
@@ -95,8 +100,9 @@ class _Narrow extends StatelessWidget {
 }
 
 class _ReadyBody extends StatelessWidget {
-  const _ReadyBody({required this.summary});
+  const _ReadyBody({required this.summary, required this.accessApp});
   final HomeReady summary;
+  final bool? accessApp;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -133,6 +139,7 @@ class _ReadyBody extends StatelessWidget {
                       child: HomeExpiryBanner(
                         courseTitle: summary.courseTitle,
                         warning: warning,
+                        accessApp: accessApp,
                       ),
                     ),
                   if (wide && (ledger != null || focusRow != null))

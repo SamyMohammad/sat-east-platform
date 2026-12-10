@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
@@ -26,6 +27,7 @@ class TopicRow extends StatelessWidget {
     this.step,
     this.justUnlocked = false,
     this.onUnlockComplete,
+    this.accessApp,
   });
 
   final MapTopic topic;
@@ -36,6 +38,10 @@ class TopicRow extends StatelessWidget {
   final bool justUnlocked;
   final VoidCallback? onUnlockComplete;
 
+  /// Access app: a locked-for-access topic is neutral, not a way to
+  /// /activate (null follows [Env.isAccessApp]).
+  final bool? accessApp;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -43,16 +49,20 @@ class TopicRow extends StatelessWidget {
     final locked = mark == TopicMark.locked;
     final current = mark == TopicMark.current;
     final reason = topic.lockReason;
+    final isAccessApp = accessApp ?? Env.isAccessApp;
     final lockLine = !locked
         ? null
         : switch (reason) {
             PreviousQuiz(:final afterTitle) => CourseMapCopy.lockLine(
               afterTitle,
             ),
-            NeedsAccess() => CourseMapCopy.activationNeeded,
+            NeedsAccess() =>
+              isAccessApp
+                  ? CourseMapCopy.notAvailable
+                  : CourseMapCopy.activationNeeded,
             null => null,
           };
-    final canActivate = locked && reason is NeedsAccess;
+    final canActivate = !isAccessApp && locked && reason is NeedsAccess;
     final actionable = !current && (!locked || canActivate);
     void onTap() => canActivate
         ? context.go(AppRoutes.activate)
