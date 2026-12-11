@@ -64,6 +64,7 @@ void main() {
     AccountState state, {
     Stream<AccountState> states = const Stream<AccountState>.empty(),
     bool accessApp = false,
+    bool enablePurchase = false,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.physicalSize = size;
@@ -86,6 +87,7 @@ void main() {
             body: AccountView(
               now: () => DateTime(2026, 10, 18, 12),
               accessApp: accessApp,
+              enablePurchase: enablePurchase,
             ),
           ),
         ),
@@ -179,6 +181,19 @@ void main() {
       accessApp: true,
     );
     expect(find.text('Teacher area'), findsNothing);
+    expect(find.text('My orders'), findsNothing);
+  });
+
+  testWidgets('ACC-02: access app hides My orders even with purchase on', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const Size(360, 800),
+      AccountLoaded(_profile, const [], 2),
+      accessApp: true,
+      enablePurchase: true,
+    );
     expect(find.text('My orders'), findsNothing);
   });
 
