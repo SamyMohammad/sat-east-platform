@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -215,18 +215,7 @@ class NativeVideoEngine implements VideoEngine, SurfaceVideoEngine {
   }
 
   @override
-  Widget buildSurface(BuildContext context) =>
-      ValueListenableBuilder<VideoPlayerController?>(
-        valueListenable: _surface,
-        builder: (context, controller, _) => controller == null
-            ? const SizedBox.expand()
-            : Center(
-                child: AspectRatio(
-                  aspectRatio: controller.value.aspectRatio,
-                  child: VideoPlayer(controller),
-                ),
-              ),
-      );
+  ValueListenable<VideoPlayerController?> get surface => _surface;
 
   @override
   Future<void> dispose() async {

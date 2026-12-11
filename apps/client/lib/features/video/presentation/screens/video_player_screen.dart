@@ -15,6 +15,7 @@ import 'package:sat_east_client/features/video/presentation/cubit/video_player_c
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/video_copy.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
+import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/video_controls.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -183,8 +184,8 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
           children: [
             if (widget.surfaceBuilder != null)
               widget.surfaceBuilder!(context, viewType ?? '')
-            else if (cubit.surface case final surface?)
-              surface.buildSurface(context)
+            else if (cubit.surface case final engine?)
+              NativeVideoSurface(source: engine.surface)
             else if (viewType != null)
               HtmlElementView(viewType: viewType),
             if (state case VideoPlayerReady(:final HlsPlayback playback))
