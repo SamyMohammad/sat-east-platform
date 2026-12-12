@@ -5,13 +5,21 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
+
+class _SurfaceEngine implements SurfaceVideoEngine {
+  @override
+  Widget buildSurface(BuildContext context) =>
+      const SizedBox.expand(key: Key('native-surface'));
+}
 
 class _Cubit extends MockCubit<VideoPlayerState> implements VideoPlayerCubit {}
 
@@ -112,4 +120,48 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'SEC-01: a native engine surface is rendered with the watermark',
+    (
+      tester,
+    ) async {
+      final cubit = _Cubit();
+      final playback = HlsPlayback(
+        hlsUrl: 'https://example.test/master.m3u8',
+        expiresAt: DateTime.utc(2026, 10, 26),
+        watermarkName: 'Sara Ali',
+        watermarkShortId: '3FA2C1',
+        resumeS: 0,
+      );
+      whenListen(
+        cubit,
+        const Stream<VideoPlayerState>.empty(),
+        initialState: VideoPlayerReady(
+          playback: playback,
+          status: EngineStatus.paused,
+          positionS: 0,
+          durationS: 600,
+          rate: 1,
+          fullscreen: false,
+          done: false,
+          watermarkMoveS: 7,
+        ),
+      );
+      when(() => cubit.surface).thenReturn(_SurfaceEngine());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: BlocProvider<VideoPlayerCubit>.value(
+            value: cubit,
+            child: VideoPlayerView(topicId: 't', random: Random(1)),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('native-surface')), findsOneWidget);
+      expect(find.byType(MovingWatermark), findsOneWidget);
+      expect(find.byType(HtmlElementView), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

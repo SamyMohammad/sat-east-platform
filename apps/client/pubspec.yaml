@@ -50,6 +50,7 @@ dependencies:
   sentry_flutter: ^10.7.0
   supabase_flutter: ^2.18.3
   url_launcher: ^6.3.3
+  video_player: ^2.14.1
   web: ^1.1.1
 
 dev_dependencies:
@@ -59,6 +60,7 @@ dev_dependencies:
     sdk: flutter
   mocktail: ^1.0.5
   very_good_analysis: ^10.3.0
+  video_player_platform_interface: ^6.9.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
