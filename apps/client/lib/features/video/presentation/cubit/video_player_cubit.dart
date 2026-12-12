@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_settings.dart';
@@ -44,11 +43,9 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
   bool get _active => !isClosed && !_closing;
   String? get viewType => _engine?.viewType;
 
-  /// Non-null when the engine draws its own surface (native builds).
-  SurfaceVideoEngine? get surface => switch (_engine) {
-    final SurfaceVideoEngine engine => engine,
-    _ => null,
-  };
+  /// The attached engine. Presentation checks whether it draws its own
+  /// surface (native builds), so plugin types stay out of this eager file.
+  VideoEngine? get engine => _engine;
 
   /// Provider may be omitted on a deep link; the grant identifies the engine.
   Future<void> load(String assetId, [VideoProvider? provider]) async {

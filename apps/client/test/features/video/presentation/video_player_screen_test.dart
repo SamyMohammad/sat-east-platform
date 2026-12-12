@@ -18,7 +18,7 @@ import 'package:sat_east_client/features/video/presentation/widgets/moving_water
 import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
 import 'package:video_player/video_player.dart';
 
-class _SurfaceEngine implements SurfaceVideoEngine {
+class _SurfaceEngine extends Mock implements VideoEngine, SurfaceVideoEngine {
   @override
   final ValueListenable<VideoPlayerController?> surface = ValueNotifier(null);
 }
@@ -149,7 +149,7 @@ void main() {
           watermarkMoveS: 7,
         ),
       );
-      when(() => cubit.surface).thenReturn(_SurfaceEngine());
+      when(() => cubit.engine).thenReturn(_SurfaceEngine());
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
