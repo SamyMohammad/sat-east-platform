@@ -51,7 +51,8 @@ class AccountView extends StatelessWidget {
   /// Access app: no teacher area (null follows [Env.isAccessApp]).
   final bool? accessApp;
 
-  /// Purchase UI is web-only (ADR-006); the orders link follows the flag.
+  /// Purchase UI is web-only (ADR-006); the orders link follows the flag
+  /// and is always hidden in the access app.
   final bool enablePurchase;
 
   @override
@@ -117,7 +118,9 @@ class AccountView extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
-            if (enablePurchase)
+            // Purchase UI never shows in the access app, even with the flag
+            // on: the router drops `/orders` there (ADR-006).
+            if (enablePurchase && !(accessApp ?? Env.isAccessApp))
               ListTile(
                 leading: const Icon(AppIcons.courses),
                 title: const Text(PaymentsCopy.ordersTitle),
