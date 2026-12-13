@@ -13,6 +13,8 @@ import 'package:sat_east_client/features/teacher/questions/presentation/screens/
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_import_screen.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/screens/sales_screen.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/assistants_tab.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/prices_tab.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/widgets/requests_tab.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/screens/teacher_settings_screen.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_shell.dart';
@@ -81,25 +83,13 @@ Widget salesRequests({
 
 Widget salesPrices() => const TeacherShell(
   purchaseEnabled: true,
-  child: SalesScreen(
-    child: _SalesPlaceholder(), // Replaced in task 5.
-  ),
+  child: SalesScreen(child: PricesTab()),
 );
 
 Widget salesAssistants() => const TeacherShell(
   purchaseEnabled: true,
-  child: SalesScreen(
-    child: _SalesPlaceholder(), // Replaced in task 6.
-  ),
+  child: SalesScreen(child: AssistantsTab()),
 );
-
-/// Empty tab body until the tab's own task lands.
-class _SalesPlaceholder extends StatelessWidget {
-  const _SalesPlaceholder();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.expand();
-}
 
 /// Owns the editor's key so the router can ask it to confirm leaving
 /// without naming the editor's state type.

@@ -20,6 +20,9 @@ import 'package:sat_east_client/features/teacher/questions/presentation/cubit/qu
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_bank_screen.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_editor_screen.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/screens/sales_screen.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/prices_tab.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/requests_tab.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/cubit/delete_student_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/cubit/teacher_settings_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/screens/teacher_settings_screen.dart';
@@ -30,16 +33,42 @@ import '../../../features/teacher/mock/mock_fakes.dart';
 import '../../../features/teacher/questions/bank_fixtures.dart';
 import '../../../features/teacher/questions/editor_fixtures.dart';
 import '../../../features/teacher/review/review_fixtures.dart';
+import '../../../features/teacher/sales/sales_fixtures.dart';
 import '../../../features/teacher/settings/settings_fixtures.dart';
 import '../feature_golden_harness.dart';
 
 void main() {
-  setUp(
-    () => registerReviewFakes(
+  setUp(() {
+    registerReviewFakes(
       repository: FakeReviewRepository()..reportsValue = openReports,
-    ),
-  );
-  tearDown(unregisterReviewFakes);
+    );
+    registerSalesFakes(
+      repository: FakeSalesRepository()
+        ..pages['under_review'] = {
+          1: pageOf([
+            request(),
+            request(
+              id: 'o2',
+              extra: {'student_name': 'Omar Hany', 'payment_method': 'wallet'},
+            ),
+          ]),
+        }
+        ..prices = [
+          coursePrice(),
+          coursePrice(
+            id: 'c2',
+            title: 'EST Math',
+            published: false,
+            amount: null,
+          ),
+        ]
+        ..transfer = sampleTransfer,
+    );
+  });
+  tearDown(() async {
+    await unregisterReviewFakes();
+    await unregisterSalesFakes();
+  });
   for (final brightness in Brightness.values) {
     for (final surface in [
       'builder',
@@ -49,12 +78,16 @@ void main() {
       'editor',
       'mock',
       'mockform',
+      'sales_requests',
+      'sales_prices',
     ]) {
       final widths =
           surface == 'builder' ||
               surface == 'bank' ||
               surface == 'mock' ||
-              surface == 'mockform'
+              surface == 'mockform' ||
+              surface == 'sales_requests' ||
+              surface == 'sales_prices'
           ? [360.0, 1280.0]
           : [1280.0];
       for (final width in widths) {
@@ -144,6 +177,12 @@ void main() {
                 child: const MockFormView(),
               );
               location = '/teacher/mock-exams/1/2';
+            case 'sales_requests':
+              body = SalesScreen(child: RequestsTab.fromRoute(query: const {}));
+              location = '/teacher/sales/requests';
+            case 'sales_prices':
+              body = const SalesScreen(child: PricesTab());
+              location = '/teacher/sales/prices';
           }
           await expectFeatureGolden(
             tester,
@@ -152,7 +191,10 @@ void main() {
             height: 1000,
             brightness: brightness,
             location: location,
-            child: TeacherShell(child: body),
+            child: TeacherShell(
+              purchaseEnabled: surface.startsWith('sales'),
+              child: body,
+            ),
           );
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pumpAndSettle();

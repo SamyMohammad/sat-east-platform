@@ -78,4 +78,70 @@ abstract final class SalesCopy {
     ErrorCodes.invalidInput => 'Check the reason and try again',
     _ => PaymentsCopy.errorBody(code),
   };
+
+  // Prices (ADM-05).
+  static const pricesTitle = 'Course prices';
+  static const pricesNote = 'Existing requests keep their price.';
+  static const pricesLoadErrorTitle = "Couldn't load prices";
+  static const pricesEmptyTitle = 'No courses yet';
+  static const pricesEmptyBody = 'Courses you create appear here.';
+  static const noPrice = 'No price set';
+  static const draftChip = 'Draft';
+  static const priceFieldLabel = 'New price';
+  static const priceCurrency = 'EGP';
+  static const priceFieldHint = 'Whole pounds';
+  static const savePrice = 'Save price';
+  static const priceSaved = 'Price saved';
+
+  static String priceError(String code) => switch (code) {
+    ErrorCodes.invalidInput => 'Enter a whole number of pounds above 0.',
+    _ => PaymentsCopy.errorBody(code),
+  };
+
+  // Transfer details (ADM-05).
+  static const transferTitle = 'Transfer details';
+  static const transferNote =
+      'Students see these on the checkout screen when they pay.';
+  static const transferLoadErrorTitle = "Couldn't load transfer details";
+  static const instapayHeading = 'InstaPay';
+  static const ipaLabel = 'IPA address';
+  static const receiverNameLabel = 'Receiver name';
+  static const walletHeading = 'Wallet';
+  static const walletNumberLabel = 'Wallet number';
+  static const walletProviderLabel = 'Provider';
+  static const discard = 'Discard';
+  static const saveDetails = 'Save details';
+  static const transferSaved = 'Transfer details saved';
+  static const transferFieldMaxLength = 100;
+
+  static String transferError(String code) => switch (code) {
+    ErrorCodes.invalidInput => 'Each value can be up to 100 characters.',
+    _ => PaymentsCopy.errorBody(code),
+  };
+
+  // Assistants (ADM-08).
+  static const assistantsExplain =
+      'Assistants can review payment requests only \u2014 no prices, codes, '
+      'coupons, refunds or content.';
+  static const assistantsLoadErrorTitle = "Couldn't load assistants";
+  static const assistantsEmptyTitle = 'No assistants yet';
+  static const assistantsEmptyBody =
+      'Add the email of an existing account to let them review requests.';
+  static const assistantEmailLabel = 'Assistant email';
+  static const addAssistant = 'Add assistant';
+  static const assistantAdded = 'Assistant added';
+  static const assistantRemoved = 'Assistant removed';
+  static const removeAssistant = 'Remove';
+  static const removeAssistantTitle = 'Remove this assistant?';
+  static String removeAssistantBody(String who) =>
+      '$who will lose access to payment requests and become a regular '
+      'student.';
+  static String assistantSince(String date) => 'Since $date';
+
+  static String addAssistantError(String code) => switch (code) {
+    ErrorCodes.invalidInput => 'Enter a valid email address.',
+    ErrorCodes.studentNotFound => 'No account with that email',
+    ErrorCodes.forbidden => "That account can't be an assistant",
+    _ => PaymentsCopy.errorBody(code),
+  };
 }
