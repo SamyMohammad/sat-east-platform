@@ -14,6 +14,9 @@ import 'package:sat_east_client/features/teacher/questions/presentation/screens/
 import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/screens/sales_screen.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/widgets/assistants_tab.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/code_batch_view.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/codes_tab.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/coupons_tab.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/widgets/prices_tab.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/widgets/requests_tab.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/screens/teacher_settings_screen.dart';
@@ -78,6 +81,21 @@ Widget salesRequests({
       query: query,
       orderId: orderId,
     ),
+  ),
+);
+
+Widget salesCoupons() => const TeacherShell(
+  purchaseEnabled: true,
+  child: SalesScreen(child: CouponsTab()),
+);
+
+// [batchId] opens one batch; without it the batch list shows.
+Widget salesCodes({String? batchId}) => TeacherShell(
+  purchaseEnabled: true,
+  child: SalesScreen(
+    child: batchId == null
+        ? const CodesTab()
+        : CodeBatchView(key: ValueKey(batchId), batchId: batchId),
   ),
 );
 

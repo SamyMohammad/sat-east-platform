@@ -1,3 +1,4 @@
+import 'package:sat_east_client/features/teacher/sales/data/models/json_fields.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/course_price.dart';
 
 /// Parses `teacher_list_prices`. Throws [FormatException] on bad input.
@@ -21,19 +22,13 @@ CoursePrice _coursePrice(Map<String, Object?> json) {
     throw const FormatException('currency');
   }
   return CoursePrice(
-    courseId: _string(json, 'course_id'),
-    code: _string(json, 'code'),
-    title: _string(json, 'title'),
+    courseId: jsonString(json, 'course_id'),
+    code: jsonString(json, 'code'),
+    title: jsonString(json, 'title'),
     isPublished: json['is_published'] is bool
         ? json['is_published']! as bool
         : throw const FormatException('is_published'),
     amountMinor: amount as int?,
     currency: currency as String?,
   );
-}
-
-String _string(Map<String, Object?> json, String key) {
-  final value = json[key];
-  if (value is String && value.isNotEmpty) return value;
-  throw FormatException(key);
 }

@@ -7,6 +7,8 @@ abstract final class SalesCopy {
   static const title = 'Sales';
   static const assistantArea = 'Assistant';
   static const tabRequests = 'Requests';
+  static const tabCoupons = 'Coupons';
+  static const tabCodes = 'Codes';
   static const tabPrices = 'Prices';
   static const tabAssistants = 'Assistants';
   static const pendingBadgeLabel = 'requests waiting for review';

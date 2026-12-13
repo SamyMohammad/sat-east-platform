@@ -167,6 +167,19 @@ void main() {
       });
     }
 
+    for (final (code, constant) in [
+      ('coupon_not_found', ErrorCodes.couponNotFound),
+      ('coupon_code_taken', ErrorCodes.couponCodeTaken),
+      ('coupon_covers_price', ErrorCodes.couponCoversPrice),
+    ]) {
+      test('PAY-05: mapPostgrestException keeps $code', () {
+        final error = mapPostgrestException(PostgrestException(message: code));
+        expect(error.code, constant);
+        expect(constant, code);
+        expect(ErrorCodes.isServerCode(code), isTrue);
+      });
+    }
+
     for (final code in ['not_enrolled', 'access_expired', 'topic_locked']) {
       test('L-1: mapPostgrestException keeps $code', () {
         expect(

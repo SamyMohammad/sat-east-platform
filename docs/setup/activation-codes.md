@@ -1,7 +1,12 @@
 # Activation codes (PAY-06, PAY-07)
 
-Run these statements as `postgres` in the Supabase SQL editor. The private generator is
-not executable by `anon`, `authenticated` or `service_role`; there is no code-generation API.
+The normal way to make codes is the **Codes** tab of the teacher Sales area (`/teacher/sales/codes`): pick a
+course, a count and a label, then copy the unused codes from the batch page. That tab exists only in builds with
+`ENABLE_PURCHASE` on (the production web build keeps it off during the beta).
+
+For builds with the flag off, run these statements as `postgres` in the Supabase SQL editor. The private
+generator is not executable by `anon`, `authenticated` or `service_role`; the only code-generation API is the
+teacher RPC behind the Codes tab. Each SQL call makes one batch (`created_by` stays null).
 
 Generate a batch for a course (replace the slug, count and note):
 

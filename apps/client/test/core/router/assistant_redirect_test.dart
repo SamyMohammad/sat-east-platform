@@ -30,6 +30,11 @@ void main() {
       _requests: null,
       '$_requests/abc': null,
       '/teacher/sales/requestsx': _requests,
+      '/teacher/sales/coupons': _requests,
+      '/teacher/sales/codes': _requests,
+      '/teacher/sales/codes/b1': _requests,
+      '/teacher/sales/prices': _requests,
+      '/teacher/sales/assistants': _requests,
       // Signed-in on an auth route is the post-sign-in landing.
       '/sign-in': _requests,
       '/sign-up': _requests,
@@ -75,6 +80,9 @@ void main() {
       '/teacher/settings': AppRoutes.home,
       _requests: AppRoutes.home,
       '$_requests/abc': AppRoutes.home,
+      '/teacher/sales/coupons': AppRoutes.home,
+      '/teacher/sales/codes': AppRoutes.home,
+      '/teacher/sales/codes/b1': AppRoutes.home,
       '/sign-in': AppRoutes.home,
     }.entries) {
       test('${entry.key} -> ${entry.value}', () {
@@ -106,10 +114,24 @@ void main() {
         '/teacher',
       );
       expect(_redirect(UserRole.teacher, _requests, purchase: true), isNull);
+      for (final path in [
+        '/teacher/sales/coupons',
+        '/teacher/sales/codes',
+        '/teacher/sales/codes/b1',
+      ]) {
+        expect(_redirect(UserRole.teacher, path, purchase: true), isNull);
+      }
     });
 
     test('flag off sends every /teacher/sales path to /teacher', () {
-      for (final path in ['/teacher/sales', _requests, '$_requests/abc']) {
+      for (final path in [
+        '/teacher/sales',
+        _requests,
+        '$_requests/abc',
+        '/teacher/sales/coupons',
+        '/teacher/sales/codes',
+        '/teacher/sales/codes/b1',
+      ]) {
         expect(
           _redirect(UserRole.teacher, path, purchase: false),
           '/teacher',

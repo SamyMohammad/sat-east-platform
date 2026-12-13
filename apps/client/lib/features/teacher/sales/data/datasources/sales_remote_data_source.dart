@@ -5,6 +5,7 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_rpc.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/assistant_model.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/course_price_model.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/payment_request_model.dart';
@@ -101,17 +102,7 @@ class SalesRemoteDataSource {
     String fn,
     Map<String, Object?> params,
     T Function(Object?) parse,
-  ) async {
-    try {
-      return Success(parse(await _rpc(fn, params)));
-    } on PostgrestException catch (e) {
-      return Failure(mapPostgrestException(e));
-    } on FormatException {
-      return const Failure(AppError(ErrorCodes.internal));
-    } on Object catch (e) {
-      return Failure(mapUnknownError(e));
-    }
-  }
+  ) => callSalesRpc(_rpc, fn, params, parse);
 }
 
 int _totalFromJson(Object? json) {

@@ -115,7 +115,8 @@ payment_proofs(id uuid pk, order_id fk orders, method text, reference text not n
   -- `settings.proof_max_mb`, jpeg/png/webp. Planned (later story): deleted `proof_retention_days` after the decision (pg_cron).
 
 activation_codes(id uuid pk, code text unique, course_id fk, created_by fk,
-  redeemed_by uuid null, redeemed_at timestamptz null, note text)
+  redeemed_by uuid null, redeemed_at timestamptz null, note text, created_at timestamptz,
+  batch_id uuid not null default gen_random_uuid())   -- one generator call = one batch (PAY-06, S4-6)
 
 enrollments(id uuid pk, user_id fk, course_id fk, order_id uuid null,
   activation_code_id uuid null, status enrollment_status,
@@ -370,7 +371,8 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `refund_window_hours` | 24 | PAY-11 | `teacher_refund_order`; teacher-editable |
 | `rate_order_per_hour` | 10 | PAY-02 | `create_order` quota per user per hour |
 | `rate_proof_per_hour` | 10 | PAY-03 | `submit_payment_proof` quota per user per hour |
-| `payment_page_size` | 20 | ADM-08 | `list_payment_requests` page size |
+| `payment_page_size` | 20 | ADM-08 | `list_payment_requests` and `teacher_list_code_batches` page size |
+| `code_batch_max` | 100 | PAY-06 | most codes in one batch (`teacher_generate_activation_codes`); hidden, not in the settings screen |
 | `proof_max_mb` | 5 | PAY-03 | `payment-proofs` bucket size limit |
 
 Other tunables (quiz/review/drill sizes and mixes, rate limits, mock blueprints) are seeded by the

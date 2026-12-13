@@ -95,6 +95,10 @@ abstract final class AppRoutes {
   static const teacherSalesRequests = '/teacher/sales/requests';
   static String teacherSalesRequest(String orderId) =>
       '$teacherSalesRequests/$orderId';
+  static const teacherSalesCoupons = '/teacher/sales/coupons';
+  static const teacherSalesCodes = '/teacher/sales/codes';
+  static String teacherSalesCodeBatch(String batchId) =>
+      '$teacherSalesCodes/$batchId';
   static const teacherSalesPrices = '/teacher/sales/prices';
   static const teacherSalesAssistants = '/teacher/sales/assistants';
   static String teacherMockForm(int setNo, int formNo) =>
@@ -642,6 +646,30 @@ GoRouter createRouter({
                   },
                   query: state.uri.queryParameters,
                   orderId: state.pathParameters['orderId'],
+                ),
+              ),
+            ),
+          ),
+        GoRoute(
+          path: AppRoutes.teacherSalesCoupons,
+          pageBuilder: (context, state) => fadeThroughPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(() => teacher_routes.salesCoupons()),
+          ),
+        ),
+        for (final path in [
+          AppRoutes.teacherSalesCodes,
+          '${AppRoutes.teacherSalesCodes}/:batchId',
+        ])
+          GoRoute(
+            path: path,
+            pageBuilder: (context, state) => fadeThroughPage(
+              context,
+              key: state.pageKey,
+              child: teacherRoute(
+                () => teacher_routes.salesCodes(
+                  batchId: state.pathParameters['batchId'],
                 ),
               ),
             ),

@@ -40,11 +40,22 @@ import 'package:sat_east_client/features/teacher/review/domain/usecases/review_a
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_counts_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_queue_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_reports_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/data/datasources/activation_codes_remote_data_source.dart';
+import 'package:sat_east_client/features/teacher/sales/data/datasources/coupons_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
+import 'package:sat_east_client/features/teacher/sales/data/repositories/activation_codes_repository_impl.dart';
+import 'package:sat_east_client/features/teacher/sales/data/repositories/coupons_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/sales/data/repositories/sales_repository_impl.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/repositories/activation_codes_repository.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/repositories/coupons_repository.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/assistants_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/code_batch_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/code_batches_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/coupon_form_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/coupons_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/course_prices_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/generate_codes_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
@@ -121,6 +132,45 @@ void registerTeacher(GetIt getIt) {
     )
     ..registerFactory<AssistantsCubit>(
       () => AssistantsCubit(getIt<SalesRepository>()),
+    )
+    ..registerLazySingleton<CouponsRemoteDataSource>(
+      () => CouponsRemoteDataSource(
+        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
+      ),
+    )
+    ..registerLazySingleton<CouponsRepository>(
+      () => CouponsRepositoryImpl(getIt<CouponsRemoteDataSource>()),
+    )
+    ..registerFactory<CouponsCubit>(
+      () => CouponsCubit(getIt<CouponsRepository>()),
+    )
+    ..registerFactory<CouponFormCubit>(
+      () => CouponFormCubit(
+        getIt<CouponsRepository>(),
+        getIt<CourseBuilderRepository>(),
+      ),
+    )
+    ..registerLazySingleton<ActivationCodesRemoteDataSource>(
+      () => ActivationCodesRemoteDataSource(
+        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
+      ),
+    )
+    ..registerLazySingleton<ActivationCodesRepository>(
+      () => ActivationCodesRepositoryImpl(
+        getIt<ActivationCodesRemoteDataSource>(),
+      ),
+    )
+    ..registerFactory<CodeBatchesCubit>(
+      () => CodeBatchesCubit(getIt<ActivationCodesRepository>()),
+    )
+    ..registerFactory<CodeBatchCubit>(
+      () => CodeBatchCubit(getIt<ActivationCodesRepository>()),
+    )
+    ..registerFactory<GenerateCodesCubit>(
+      () => GenerateCodesCubit(
+        getIt<ActivationCodesRepository>(),
+        getIt<CourseBuilderRepository>(),
+      ),
     )
     ..registerLazySingleton<TeacherSettingsRemoteDataSource>(
       () => TeacherSettingsRemoteDataSource(

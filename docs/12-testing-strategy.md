@@ -51,6 +51,8 @@ exam timing.** UI polish gets lighter coverage.
 **Payments**
 - Duplicate webhook → one enrollment. Bad HMAC → nothing created. Client-supplied amount ignored.
 - Coupon expired/over-used rejected.
+- Coupon admin refuses assistants and students (`forbidden`); a coupon can't reach a 0 amount (`coupon_covers_price` on save, `invalid_coupon` in `create_order`); discount and course lock once an order uses the coupon (pgTAP `70`).
+- Code batches: a generated batch shares one `batch_id`; its page shows each redemption (student name, email) and a deleted student still counts as redeemed; assistants and students get `forbidden`; the audit row holds no code (pgTAP `71`).
 
 **Exam engine**
 - Auto-submit at deadline even if the client was offline; resume shows server remaining time.

@@ -42,6 +42,9 @@ abstract final class ErrorCodes {
   static const duplicateReference = 'duplicate_reference';
   static const invalidState = 'invalid_state';
   static const refundWindowClosed = 'refund_window_closed';
+  static const couponNotFound = 'coupon_not_found';
+  static const couponCodeTaken = 'coupon_code_taken';
+  static const couponCoversPrice = 'coupon_covers_price';
 
   // Client-only (GoTrue / transport).
   static const invalidCredentials = 'invalid_credentials';
@@ -130,6 +133,9 @@ abstract final class ErrorCodes {
     duplicateReference,
     invalidState,
     refundWindowClosed,
+    couponNotFound,
+    couponCodeTaken,
+    couponCoversPrice,
   };
 
   /// Whether [code] is a `docs/07` §9 server code.

@@ -100,10 +100,10 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | T-12 | AI escalations inbox | Reply / add to live session |
 | T-13 | Live sessions manager | Schedule, attach recording |
 | T-14 | Mock templates & mock sets | Blueprint config, generate set. Built (MCK-03, `/teacher/mock-exams`): readiness / shortage report, forms list, assemble a form per set; form detail `/teacher/mock-exams/:set/:form` with preview, swap, delete draft, publish. Blueprint is read-only (changed by migration) |
-| T-15 | Coupons & activation codes | |
+| T-15 | Coupons & activation codes | Built in the Sales area, see T-18 (Coupons and Codes tabs) |
 | T-16 | Announcements | |
 | T-17 | Settings | Pass mark, cooldown, device limit, access window, pool split |
-| T-18 | Sales | Lane F story 3 (PAY-03, ADM-05, ADM-08), web, behind `ENABLE_PURCHASE`. Tabs: **Requests** (`/teacher/sales/requests`: status filter, paged list, detail with proof screenshot, fixed bank-check warning, Approve / Reject with reason; phones open `/teacher/sales/requests/:orderId`), **Prices** (EGP price per course + InstaPay / wallet transfer details), **Assistants** (add by email, remove). Pending badge on the nav entry. An assistant sees only Requests. Coupons and Codes tabs come in story 4 (T-15) |
+| T-18 | Sales | Lane F story 3 (PAY-03, ADM-05, ADM-08), web, behind `ENABLE_PURCHASE`. Tabs: **Requests** (`/teacher/sales/requests`: status filter, paged list, detail with proof screenshot, fixed bank-check warning, Approve / Reject with reason; phones open `/teacher/sales/requests/:orderId`), **Prices** (EGP price per course + InstaPay / wallet transfer details), **Assistants** (add by email, remove). Pending badge on the nav entry. An assistant sees only Requests. **Coupons** (`/teacher/sales/coupons`, PAY-05: cards with status, New coupon / Edit / Activate / Deactivate; percent or fixed EGP, course or all, max uses, last day; discount and course lock once an order uses it; an active coupon can't make the price 0) and **Codes** (`/teacher/sales/codes`, PAY-06: Generate codes for a course with a required label and a count up to `code_batch_max`; batch cards; `/teacher/sales/codes/:batchId` lists every code with its redemption and has Copy unused codes) are teacher only: an assistant is sent back to Requests (story 4) |
 
 ## 3. Responsive rules
 - Phone (≤ 600 px): bottom nav, single column, question player full screen.
