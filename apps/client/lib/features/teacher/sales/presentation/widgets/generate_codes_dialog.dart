@@ -112,113 +112,116 @@ class _GenerateCodesDialogState extends State<_GenerateCodesDialog> {
           final theme = Theme.of(context);
           final error = state.error;
           final ready = state.coursesPhase == GenerateCoursesPhase.loaded;
-          return AppDialog(
-            title: CodesCopy.generateTitle,
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.s4,
-              children: [
-                if (error != null)
-                  DialogErrorNotice(
-                    key: const Key('codes-generate-error'),
-                    message: CodesCopy.generateError(error.code),
-                  ),
-                if (state.coursesPhase == GenerateCoursesPhase.error)
-                  DialogErrorNotice(
-                    key: const Key('codes-courses-error'),
-                    message: CodesCopy.coursesLoadError,
-                    actionLabel: CodesCopy.retry,
-                    onAction: () => unawaited(
-                      context.read<GenerateCodesCubit>().loadCourses(),
+          return PopScope(
+            canPop: !state.generating,
+            child: AppDialog(
+              title: CodesCopy.generateTitle,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: AppSpace.s4,
+                children: [
+                  if (error != null)
+                    DialogErrorNotice(
+                      key: const Key('codes-generate-error'),
+                      message: CodesCopy.generateError(error.code),
                     ),
-                  )
-                else
-                  DropdownButtonFormField<String>(
-                    key: const Key('codes-course'),
-                    initialValue: _courseId,
-                    isExpanded: true,
+                  if (state.coursesPhase == GenerateCoursesPhase.error)
+                    DialogErrorNotice(
+                      key: const Key('codes-courses-error'),
+                      message: CodesCopy.coursesLoadError,
+                      actionLabel: CodesCopy.retry,
+                      onAction: () => unawaited(
+                        context.read<GenerateCodesCubit>().loadCourses(),
+                      ),
+                    )
+                  else
+                    DropdownButtonFormField<String>(
+                      key: const Key('codes-course'),
+                      initialValue: _courseId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: CodesCopy.courseLabel,
+                        errorText: _submitted && _courseId == null
+                            ? CodesCopy.courseRequired
+                            : null,
+                      ),
+                      items: [
+                        for (final course in state.courses)
+                          DropdownMenuItem(
+                            value: course.id,
+                            child: Text(
+                              course.isPublished
+                                  ? course.title
+                                  : '${course.title}${CodesCopy.draftSuffix}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: state.generating || !ready
+                          ? null
+                          : (value) => setState(() => _courseId = value),
+                    ),
+                  if (_isDraft(state.courses))
+                    Text(
+                      CodesCopy.draftNote,
+                      key: const Key('codes-draft-note'),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  TextField(
+                    key: const Key('codes-count'),
+                    controller: _count,
+                    enabled: !state.generating,
+                    keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(4),
+                    ],
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      labelText: CodesCopy.courseLabel,
-                      errorText: _submitted && _courseId == null
-                          ? CodesCopy.courseRequired
+                      labelText: CodesCopy.countLabel,
+                      hintText: CodesCopy.countHint(widget.maxCount),
+                      errorText: _submitted && _countValue == null
+                          ? CodesCopy.countInvalid(widget.maxCount)
+                          : null,
+                      errorMaxLines: 2,
+                    ),
+                  ),
+                  TextField(
+                    key: const Key('codes-label'),
+                    controller: _label,
+                    enabled: !state.generating,
+                    maxLength: CodesCopy.labelMaxLength,
+                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                    textCapitalization: TextCapitalization.sentences,
+                    textDirection: TextDirection.ltr,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: CodesCopy.labelLabel,
+                      hintText: CodesCopy.labelHint,
+                      errorText: _submitted && _labelText.isEmpty
+                          ? CodesCopy.labelRequired
                           : null,
                     ),
-                    items: [
-                      for (final course in state.courses)
-                        DropdownMenuItem(
-                          value: course.id,
-                          child: Text(
-                            course.isPublished
-                                ? course.title
-                                : '${course.title}${CodesCopy.draftSuffix}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: state.generating || !ready
-                        ? null
-                        : (value) => setState(() => _courseId = value),
                   ),
-                if (_isDraft(state.courses))
-                  Text(
-                    CodesCopy.draftNote,
-                    key: const Key('codes-draft-note'),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                TextField(
-                  key: const Key('codes-count'),
-                  controller: _count,
-                  enabled: !state.generating,
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(4),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: CodesCopy.countLabel,
-                    hintText: CodesCopy.countHint(widget.maxCount),
-                    errorText: _submitted && _countValue == null
-                        ? CodesCopy.countInvalid(widget.maxCount)
-                        : null,
-                    errorMaxLines: 2,
-                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: state.generating
+                      ? null
+                      : () => Navigator.of(context).pop(),
+                  child: const Text(CodesCopy.cancel),
                 ),
-                TextField(
-                  key: const Key('codes-label'),
-                  controller: _label,
-                  enabled: !state.generating,
-                  maxLength: CodesCopy.labelMaxLength,
-                  maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                  textCapitalization: TextCapitalization.sentences,
-                  textDirection: TextDirection.ltr,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: CodesCopy.labelLabel,
-                    hintText: CodesCopy.labelHint,
-                    errorText: _submitted && _labelText.isEmpty
-                        ? CodesCopy.labelRequired
-                        : null,
-                  ),
+                LoadingButton(
+                  key: const Key('codes-submit'),
+                  label: CodesCopy.generate,
+                  isLoading: state.generating,
+                  onPressed: ready ? _submit : null,
                 ),
               ],
             ),
-            actions: [
-              TextButton(
-                onPressed: state.generating
-                    ? null
-                    : () => Navigator.of(context).pop(),
-                child: const Text(CodesCopy.cancel),
-              ),
-              LoadingButton(
-                key: const Key('codes-submit'),
-                label: CodesCopy.generate,
-                isLoading: state.generating,
-                onPressed: ready ? _submit : null,
-              ),
-            ],
           );
         },
       );

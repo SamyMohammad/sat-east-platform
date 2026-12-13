@@ -179,6 +179,38 @@ void main() {
         expect(repo.saves.single.expiresAt, isNull);
       });
 
+      testWidgets('PAY-05: a barrier tap cannot close the form mid-call', (
+        tester,
+      ) async {
+        final gate = Completer<Result<String>>();
+        repo.saveGate = gate;
+        await _pump(tester, width: width);
+        await _tap(tester, _key('coupon-new'));
+        await _enter(tester, 'coupon-code', 'off150');
+        await _tap(tester, _key('coupon-type-fixed'));
+        await _enter(tester, 'coupon-value', '150');
+        await tester.ensureVisible(_key('coupon-save'));
+        await tester.tap(_key('coupon-save'));
+        await tester.pump();
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_key('coupon-save'), findsOneWidget);
+        gate.complete(const Success('cp-new'));
+        await tester.pumpAndSettle();
+        expect(_key('coupon-save'), findsNothing);
+        expect(find.text('Coupon saved'), findsOneWidget);
+      });
+
+      testWidgets('PAY-05: a barrier tap closes an idle form', (tester) async {
+        await _pump(tester, width: width);
+        await _tap(tester, _key('coupon-new'));
+        expect(_key('coupon-save'), findsOneWidget);
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+        expect(_key('coupon-save'), findsNothing);
+        expect(repo.saves, isEmpty);
+      });
+
       testWidgets('PAY-05: guides the teacher before saving', (tester) async {
         await _pump(tester, width: width);
         await _tap(tester, _key('coupon-new'));

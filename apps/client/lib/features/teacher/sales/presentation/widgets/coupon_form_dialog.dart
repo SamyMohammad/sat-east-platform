@@ -203,190 +203,196 @@ class _CouponFormDialogState extends State<_CouponFormDialog> {
       final lastDay = expiresAt == null
           ? CouponsCopy.noExpiry
           : CouponsCopy.lastDay(expiresAt);
-      return AppDialog(
-        title: _editing ? CouponsCopy.editTitle : CouponsCopy.createTitle,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s4,
-          children: [
-            if (error != null)
-              DialogErrorNotice(
-                key: const Key('coupon-form-error'),
-                message: CouponsCopy.saveError(error.code),
+      return PopScope(
+        canPop: !state.saving,
+        child: AppDialog(
+          title: _editing ? CouponsCopy.editTitle : CouponsCopy.createTitle,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.s4,
+            children: [
+              if (error != null)
+                DialogErrorNotice(
+                  key: const Key('coupon-form-error'),
+                  message: CouponsCopy.saveError(error.code),
+                ),
+              TextField(
+                key: const Key('coupon-code'),
+                controller: _code,
+                enabled: !_editing && !state.saving,
+                textCapitalization: TextCapitalization.characters,
+                textDirection: TextDirection.ltr,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp('[a-zA-Z0-9_-]')),
+                  LengthLimitingTextInputFormatter(32),
+                  _UpperCaseFormatter(),
+                ],
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: CouponsCopy.codeLabel,
+                  helperText: _editing
+                      ? CouponsCopy.codeFixed
+                      : CouponsCopy.codeHint,
+                  helperMaxLines: 2,
+                  errorText: _submitted && !_codeOk
+                      ? CouponsCopy.codeInvalid
+                      : null,
+                ),
               ),
-            TextField(
-              key: const Key('coupon-code'),
-              controller: _code,
-              enabled: !_editing && !state.saving,
-              textCapitalization: TextCapitalization.characters,
-              textDirection: TextDirection.ltr,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp('[a-zA-Z0-9_-]')),
-                LengthLimitingTextInputFormatter(32),
-                _UpperCaseFormatter(),
-              ],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: CouponsCopy.codeLabel,
-                helperText: _editing
-                    ? CouponsCopy.codeFixed
-                    : CouponsCopy.codeHint,
-                helperMaxLines: 2,
-                errorText: _submitted && !_codeOk
-                    ? CouponsCopy.codeInvalid
-                    : null,
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: AppSpace.s2,
-              children: [
-                Semantics(
-                  label: CouponsCopy.typeLabel,
-                  child: Wrap(
-                    spacing: AppSpace.s2,
-                    runSpacing: AppSpace.s2,
-                    children: [
-                      ChoiceChip(
-                        key: const Key('coupon-type-percent'),
-                        label: const Text(CouponsCopy.typePercent),
-                        selected: _percent,
-                        onSelected: _locked || state.saving
-                            ? null
-                            : (_) => setState(() => _percent = true),
-                      ),
-                      ChoiceChip(
-                        key: const Key('coupon-type-fixed'),
-                        label: const Text(CouponsCopy.typeFixed),
-                        selected: !_percent,
-                        onSelected: _locked || state.saving
-                            ? null
-                            : (_) => setState(() => _percent = false),
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpace.s2,
+                children: [
+                  Semantics(
+                    label: CouponsCopy.typeLabel,
+                    child: Wrap(
+                      spacing: AppSpace.s2,
+                      runSpacing: AppSpace.s2,
+                      children: [
+                        ChoiceChip(
+                          key: const Key('coupon-type-percent'),
+                          label: const Text(CouponsCopy.typePercent),
+                          selected: _percent,
+                          onSelected: _locked || state.saving
+                              ? null
+                              : (_) => setState(() => _percent = true),
+                        ),
+                        ChoiceChip(
+                          key: const Key('coupon-type-fixed'),
+                          label: const Text(CouponsCopy.typeFixed),
+                          selected: !_percent,
+                          onSelected: _locked || state.saving
+                              ? null
+                              : (_) => setState(() => _percent = false),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextField(
+                    key: const Key('coupon-value'),
+                    controller: _value,
+                    enabled: !_locked && !state.saving,
+                    keyboardType: TextInputType.number,
+                    textDirection: TextDirection.ltr,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(7),
                     ],
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: _percent
+                          ? CouponsCopy.percentLabel
+                          : CouponsCopy.amountLabel,
+                      hintText: _percent
+                          ? CouponsCopy.percentHint
+                          : CouponsCopy.amountHint,
+                      prefixText: _percent ? null : 'EGP ',
+                      suffixText: _percent ? '%' : null,
+                      errorText: _submitted && _discount == null
+                          ? (_percent
+                                ? CouponsCopy.percentInvalid
+                                : CouponsCopy.amountInvalid)
+                          : null,
+                      errorMaxLines: 2,
+                    ),
                   ),
-                ),
-                TextField(
-                  key: const Key('coupon-value'),
-                  controller: _value,
-                  enabled: !_locked && !state.saving,
-                  keyboardType: TextInputType.number,
-                  textDirection: TextDirection.ltr,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(7),
-                  ],
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: _percent
-                        ? CouponsCopy.percentLabel
-                        : CouponsCopy.amountLabel,
-                    hintText: _percent
-                        ? CouponsCopy.percentHint
-                        : CouponsCopy.amountHint,
-                    prefixText: _percent ? null : 'EGP ',
-                    suffixText: _percent ? '%' : null,
-                    errorText: _submitted && _discount == null
-                        ? (_percent
-                              ? CouponsCopy.percentInvalid
-                              : CouponsCopy.amountInvalid)
-                        : null,
-                    errorMaxLines: 2,
+                ],
+              ),
+              if (state.coursesPhase == FormCoursesPhase.error)
+                DialogErrorNotice(
+                  key: const Key('coupon-courses-error'),
+                  message: CouponsCopy.coursesLoadError,
+                  actionLabel: CouponsCopy.retry,
+                  onAction: () =>
+                      unawaited(context.read<CouponFormCubit>().loadCourses()),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  key: const Key('coupon-course'),
+                  initialValue: _courseId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: CouponsCopy.courseLabel,
                   ),
+                  items: _courseItems(state.courses),
+                  onChanged: _locked || state.saving || !ready
+                      ? null
+                      : (value) =>
+                            setState(() => _courseId = value ?? _courseId),
                 ),
-              ],
-            ),
-            if (state.coursesPhase == FormCoursesPhase.error)
-              DialogErrorNotice(
-                key: const Key('coupon-courses-error'),
-                message: CouponsCopy.coursesLoadError,
-                actionLabel: CouponsCopy.retry,
-                onAction: () =>
-                    unawaited(context.read<CouponFormCubit>().loadCourses()),
-              )
-            else
-              DropdownButtonFormField<String>(
-                key: const Key('coupon-course'),
-                initialValue: _courseId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: CouponsCopy.courseLabel,
-                ),
-                items: _courseItems(state.courses),
-                onChanged: _locked || state.saving || !ready
-                    ? null
-                    : (value) => setState(() => _courseId = value ?? _courseId),
-              ),
-            if (_locked)
-              Text(
-                CouponsCopy.lockedNote,
-                key: const Key('coupon-locked-note'),
-                style: theme.textTheme.bodySmall,
-              ),
-            TextField(
-              key: const Key('coupon-max-uses'),
-              controller: _maxUses,
-              enabled: !state.saving,
-              keyboardType: TextInputType.number,
-              textDirection: TextDirection.ltr,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(7),
-              ],
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: CouponsCopy.maxUsesLabel,
-                hintText: CouponsCopy.maxUsesHint,
-                errorText: _submitted && !_maxUsesValue.ok
-                    ? CouponsCopy.maxUsesInvalid
-                    : null,
-                errorMaxLines: 2,
-              ),
-            ),
-            Wrap(
-              spacing: AppSpace.s2,
-              runSpacing: AppSpace.s2,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
+              if (_locked)
                 Text(
-                  '${CouponsCopy.lastDayLabel}: $lastDay',
-                  key: const Key('coupon-last-day'),
-                  style: theme.textTheme.bodyLarge,
+                  CouponsCopy.lockedNote,
+                  key: const Key('coupon-locked-note'),
+                  style: theme.textTheme.bodySmall,
                 ),
-                LoadingButton(
-                  key: const Key('coupon-pick-day'),
-                  label: CouponsCopy.pickDay,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: state.saving ? null : () => unawaited(_pickDay()),
+              TextField(
+                key: const Key('coupon-max-uses'),
+                controller: _maxUses,
+                enabled: !state.saving,
+                keyboardType: TextInputType.number,
+                textDirection: TextDirection.ltr,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(7),
+                ],
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: CouponsCopy.maxUsesLabel,
+                  hintText: CouponsCopy.maxUsesHint,
+                  errorText: _submitted && !_maxUsesValue.ok
+                      ? CouponsCopy.maxUsesInvalid
+                      : null,
+                  errorMaxLines: 2,
                 ),
-                if (_expiresAt != null)
+              ),
+              Wrap(
+                spacing: AppSpace.s2,
+                runSpacing: AppSpace.s2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${CouponsCopy.lastDayLabel}: $lastDay',
+                    key: const Key('coupon-last-day'),
+                    style: theme.textTheme.bodyLarge,
+                  ),
                   LoadingButton(
-                    key: const Key('coupon-clear-day'),
-                    label: CouponsCopy.clearDay,
-                    variant: AppButtonVariant.tertiary,
+                    key: const Key('coupon-pick-day'),
+                    label: CouponsCopy.pickDay,
+                    variant: AppButtonVariant.secondary,
                     onPressed: state.saving
                         ? null
-                        : () => setState(() => _expiresAt = null),
+                        : () => unawaited(_pickDay()),
                   ),
-              ],
+                  if (_expiresAt != null)
+                    LoadingButton(
+                      key: const Key('coupon-clear-day'),
+                      label: CouponsCopy.clearDay,
+                      variant: AppButtonVariant.tertiary,
+                      onPressed: state.saving
+                          ? null
+                          : () => setState(() => _expiresAt = null),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: state.saving
+                  ? null
+                  : () => Navigator.of(context).pop(false),
+              child: const Text(CouponsCopy.cancel),
+            ),
+            LoadingButton(
+              key: const Key('coupon-save'),
+              label: CouponsCopy.save,
+              isLoading: state.saving,
+              onPressed: ready ? _save : null,
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: state.saving
-                ? null
-                : () => Navigator.of(context).pop(false),
-            child: const Text(CouponsCopy.cancel),
-          ),
-          LoadingButton(
-            key: const Key('coupon-save'),
-            label: CouponsCopy.save,
-            isLoading: state.saving,
-            onPressed: ready ? _save : null,
-          ),
-        ],
       );
     },
   );

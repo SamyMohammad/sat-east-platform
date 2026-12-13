@@ -185,6 +185,40 @@ void main() {
         expect(repo.batchCalls, ['b-new']);
       });
 
+      testWidgets('PAY-06: a barrier tap cannot close the dialog mid-call', (
+        tester,
+      ) async {
+        final gate = Completer<Result<String>>();
+        repo.generateGate = gate;
+        final router = await _pump(tester, width: width);
+        await _openDialog(tester);
+        await _choose(tester, 'SAT Math');
+        await _enter(tester, 'codes-count', '3');
+        await _enter(tester, 'codes-label', 'x');
+        await tester.ensureVisible(_key('codes-submit'));
+        await tester.tap(_key('codes-submit'));
+        await tester.pump();
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(_key('codes-submit'), findsOneWidget);
+        gate.complete(const Success('b-new'));
+        await tester.pumpAndSettle();
+        expect(_key('codes-submit'), findsNothing);
+        expect(_path(router), '/teacher/sales/codes/b-new');
+      });
+
+      testWidgets('PAY-06: a barrier tap closes an idle dialog', (
+        tester,
+      ) async {
+        await _pump(tester, width: width);
+        await _openDialog(tester);
+        expect(_key('codes-submit'), findsOneWidget);
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+        expect(_key('codes-submit'), findsNothing);
+        expect(repo.generated, isEmpty);
+      });
+
       testWidgets('PAY-06: a draft course shows the publish note', (
         tester,
       ) async {
