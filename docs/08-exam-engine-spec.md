@@ -72,8 +72,9 @@ Student starts mock → pick lowest form_no in student's set_no not yet taken
   running when the student comes back) and is auto-finished if the whole time has passed.
 - **Nothing before M2 ends.** Until module 2 is finished the student receives no route, no score, no keys and no
   module-1 answers: `submit_attempt` on a module returns only `{stage, …}`, and the `attempts` / `attempt_answers` rows of
-  a mock stay hidden by RLS until the group has a `mock_results` row (06 §Mocks). `get_attempt_review` for mock modules
-  arrives with the report (part 4).
+  a mock stay hidden by RLS until the group has a `mock_results` row (06 §Mocks). `get_attempt_review` accepts an own
+  `mock_module` attempt only once its group has a `mock_results` row; before that it answers `invalid_input`, the same as an
+  unknown id, so nothing is revealed. After the finish both modules return their keys and explanations (MCK-04).
 - **Mastery.** Mock answers feed `apply_mastery` (weight `mock`) once, when module 2 finishes — not per module.
 - **Active exam.** `private.has_active_exam(uid)` is true during a quiz, a mock module or the gap; the AI tutor (AI-03)
   uses it to refuse during an exam.
@@ -189,7 +190,7 @@ range   = est_mid ± 30   (round to nearest 10, clamp 200–800)
 - Show as a **range** with the note "estimate — official scoring uses a different, unpublished model".
 - Calibration (P1): when students log official scores (MCK-06), compare and adjust tables.
 
-**Report contents (MCK-04):** estimated range · correct per module · per-domain and per-skill accuracy ·
+**Report contents (MCK-04):** *(built: range, per-module correct, per-domain and per-skill accuracy, every question with the student's answer, key and explanation, wrong ones first; open: time chart, marked list, drill set)* estimated range · correct per module · per-domain and per-skill accuracy ·
 time per question chart with "spent > 2× average" flags · list of marked questions · wrong answers
 with explanations · CTA "Start drill set" (10–15 practice questions on the 3 weakest skills).
 

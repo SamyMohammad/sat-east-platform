@@ -71,4 +71,8 @@ class MockRepositoryImpl implements MockRepository {
   @override
   Future<Result<MockResult>> result(String resultId) =>
       _remote.result(resultId);
+
+  @override
+  Future<Result<List<MockModuleAttempt>>> moduleAttempts(String groupId) =>
+      _remote.moduleAttempts(groupId);
 }

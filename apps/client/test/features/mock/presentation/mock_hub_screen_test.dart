@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_hub_screen.dart';
@@ -68,9 +69,69 @@ void main() {
     expect(find.text(MockCopy.available), findsOneWidget);
     expect(find.text(MockCopy.unlockHint(12, 7)), findsOneWidget);
     expect(find.text(MockCopy.resume), findsOneWidget);
+    expect(find.text(MockCopy.viewReport), findsOneWidget);
     // An unfinished run is resumed before anything new can start.
     expect(find.text(MockCopy.start), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('MCK-04: View report opens the run route of the finished form', (
+    tester,
+  ) async {
+    final repo = FakeMockRepository()
+      ..hubResult = const Success(
+        MockHub(
+          passedTopics: 7,
+          forms: [
+            MockHubForm(
+              formNo: 1,
+              k: 1,
+              need: 3,
+              state: MockFormState.finished,
+              groupId: 'finished-group',
+            ),
+            MockHubForm(
+              formNo: 2,
+              k: 2,
+              need: 6,
+              state: MockFormState.inProgress,
+            ),
+          ],
+          // Another run is active: the report still opens.
+          activeGroup: 'active-group',
+        ),
+      );
+    final (_, router) = await _pump(tester, repo);
+    await tester.tap(find.text(MockCopy.viewReport));
+    await tester.pumpAndSettle();
+    expect(find.text('Run page finished-group'), findsOneWidget);
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      AppRoutes.mockRun('finished-group'),
+    );
+  });
+
+  testWidgets('MCK-04: a finished form without a group id has no button', (
+    tester,
+  ) async {
+    final repo = FakeMockRepository()
+      ..hubResult = const Success(
+        MockHub(
+          passedTopics: 7,
+          forms: [
+            MockHubForm(
+              formNo: 1,
+              k: 1,
+              need: 3,
+              state: MockFormState.finished,
+            ),
+          ],
+          activeGroup: null,
+        ),
+      );
+    await _pump(tester, repo);
+    expect(find.text(MockCopy.finished), findsOneWidget);
+    expect(find.text(MockCopy.viewReport), findsNothing);
   });
 
   testWidgets('MCK-01: Start opens the pre-exam page', (tester) async {

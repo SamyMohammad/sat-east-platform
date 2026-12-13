@@ -9,6 +9,8 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_state.dart';
 
 import '../mock_fakes.dart';
 
@@ -73,4 +75,23 @@ Future<void> pumpExamWidget(
     ),
   );
   await tester.pump();
+}
+
+class FakeMockReportCubit extends MockCubit<MockReportState>
+    implements MockReportCubit {}
+
+/// A [MockReportCubit] fake in [state]; `load` and `close` are stubbed.
+FakeMockReportCubit fakeReportCubit(
+  MockReportState state, {
+  Stream<MockReportState>? stream,
+}) {
+  final cubit = FakeMockReportCubit();
+  whenListen(
+    cubit,
+    stream ?? const Stream<MockReportState>.empty(),
+    initialState: state,
+  );
+  when(cubit.load).thenAnswer((_) async {});
+  when(cubit.close).thenAnswer((_) async {});
+  return cubit;
 }

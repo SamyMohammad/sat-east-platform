@@ -1,21 +1,29 @@
 import 'package:flutter/material.dart';
 
+import 'package:sat_east_client/core/attempts/review_question.dart';
 import 'package:sat_east_client/core/math_render/math_text.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
-import 'package:sat_east_client/features/attempt_review/domain/entities/attempt_review.dart';
-import 'package:sat_east_client/features/attempt_review/presentation/attempt_review_copy.dart';
 
+const _myAnswer = 'My answer';
+const _correctAnswer = 'Correct answer';
+const _explanation = 'Explanation';
+const _unanswered = 'Unanswered';
+const _correct = 'Correct';
+const _incorrect = 'Incorrect';
+
+/// One reviewed question. [label] is the heading ("Question 3"); keys and
+/// explanations show only when [keysVisible] is true.
 class ReviewQuestionCard extends StatelessWidget {
   const ReviewQuestionCard({
     required this.question,
-    required this.index,
+    required this.label,
     required this.keysVisible,
     super.key,
   });
   final ReviewQuestion question;
-  final int index;
+  final String label;
   final bool keysVisible;
   @override
   Widget build(BuildContext context) => Card(
@@ -31,10 +39,7 @@ class ReviewQuestionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s3,
         children: [
-          Text(
-            AttemptReviewCopy.question(index),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text(label, style: Theme.of(context).textTheme.titleMedium),
           MathText(question.stemMd),
           for (final choice in question.choices)
             MathText('${choice.label}. ${choice.bodyMd}'),
@@ -52,9 +57,7 @@ class ReviewQuestionCard extends StatelessWidget {
                 ),
                 Flexible(
                   child: Text(
-                    question.isCorrect
-                        ? AttemptReviewCopy.correct
-                        : AttemptReviewCopy.incorrect,
+                    question.isCorrect ? _correct : _incorrect,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: question.isCorrect
                           ? context.appColors.correct
@@ -66,19 +69,13 @@ class ReviewQuestionCard extends StatelessWidget {
             ),
           ),
           _ReviewDetailRow(
-            label: AttemptReviewCopy.myAnswer,
-            value: question.myAnswer ?? AttemptReviewCopy.unanswered,
+            label: _myAnswer,
+            value: question.myAnswer ?? _unanswered,
           ),
           if (question.key case final key? when keysVisible)
-            _ReviewDetailRow(
-              label: AttemptReviewCopy.correctAnswer,
-              value: key,
-            ),
+            _ReviewDetailRow(label: _correctAnswer, value: key),
           if (question.explanationMd case final explanation? when keysVisible)
-            _ReviewDetailRow(
-              label: AttemptReviewCopy.explanation,
-              value: explanation,
-            ),
+            _ReviewDetailRow(label: _explanation, value: explanation),
         ],
       ),
     ),
@@ -97,9 +94,9 @@ class _ReviewDetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final labelWidget = Text(
       label,
-      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-        color: context.appColors.inkSecondary,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.labelMedium?.copyWith(color: context.appColors.inkSecondary),
     );
     final stacked =
         AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==

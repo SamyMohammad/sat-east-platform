@@ -5,6 +5,7 @@ import 'package:sat_east_client/core/di/mock_module.dart';
 import 'package:sat_east_client/features/mock/domain/repositories/mock_repository.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_cubit.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
 
 import '../router/fake_mock_hub_cubit.dart';
 
@@ -18,6 +19,7 @@ void main() {
       registerMock(locator);
       expect(locator.isRegistered<MockHubCubit>(), isTrue);
       expect(locator.isRegistered<MockExamCubit>(), isTrue);
+      expect(locator.isRegistered<MockReportCubit>(), isTrue);
       expect(locator.isRegistered<MockRepository>(), isTrue);
     });
 

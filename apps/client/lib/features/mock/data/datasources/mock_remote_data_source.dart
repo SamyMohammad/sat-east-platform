@@ -24,11 +24,29 @@ MockResultReader supabaseMockResultReader(SupabaseClient client) =>
         .eq('id', resultId)
         .maybeSingle();
 
+/// Reads the caller's own module attempts of a mock (`id`, `module_no`).
+/// RLS shows them only once the mock has a result.
+typedef MockAttemptsReader =
+    Future<List<Map<String, Object?>>> Function(String groupId);
+
+/// [MockAttemptsReader] over the Supabase client, wired in DI.
+MockAttemptsReader supabaseMockAttemptsReader(SupabaseClient client) =>
+    (groupId) => client
+        .from('attempts')
+        .select('id, module_no')
+        .eq('mock_attempt_group', groupId)
+        .eq('kind', 'mock_module');
+
 class MockRemoteDataSource {
-  MockRemoteDataSource(this._rpc, {required this.readResult});
+  MockRemoteDataSource(
+    this._rpc, {
+    required this.readResult,
+    required this.readAttempts,
+  });
 
   final RpcCaller _rpc;
   final MockResultReader readResult;
+  final MockAttemptsReader readAttempts;
 
   Future<Result<MockHub>> hub(String courseId) =>
       _call('get_mock_hub', {'p_course_id': courseId}, mockHubFromJson);
@@ -74,6 +92,21 @@ class MockRemoteDataSource {
       final row = await readResult(resultId);
       if (row == null) return const Failure(_malformed);
       return Success(mockResultFromJson(row));
+    } on PostgrestException catch (e) {
+      return Failure(mapPostgrestException(e));
+    } on FormatException {
+      return const Failure(_malformed);
+    } on Object catch (e) {
+      return Failure(mapUnknownError(e));
+    }
+  }
+
+  Future<Result<List<MockModuleAttempt>>> moduleAttempts(
+    String groupId,
+  ) async {
+    try {
+      final rows = await readAttempts(groupId);
+      return Success(List.unmodifiable(rows.map(mockModuleAttemptFromJson)));
     } on PostgrestException catch (e) {
       return Failure(mapPostgrestException(e));
     } on FormatException {

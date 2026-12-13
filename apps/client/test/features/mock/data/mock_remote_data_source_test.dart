@@ -10,8 +10,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/fakes/fake_rpc.dart';
 import 'mock_fixtures.dart';
 
-MockRemoteDataSource _source(FakeRpc rpc, {Map<String, Object?>? row}) =>
-    MockRemoteDataSource(rpc.call, readResult: (id) async => row);
+MockRemoteDataSource _source(
+  FakeRpc rpc, {
+  Map<String, Object?>? row,
+  Future<List<Map<String, Object?>>> Function(String)? attempts,
+}) => MockRemoteDataSource(
+  rpc.call,
+  readResult: (id) async => row,
+  readAttempts: attempts ?? (_) async => moduleAttemptRowsJson(),
+);
 
 T _ok<T>(Result<T> r) => (r as Success<T>).value;
 
@@ -384,8 +391,114 @@ void main() {
         FakeRpc().call,
         readResult: (_) async =>
             throw const PostgrestException(message: 'forbidden'),
+        readAttempts: (_) async => const [],
       );
       expect(_err(await source.result(resultId)).code, ErrorCodes.forbidden);
+    });
+  });
+
+  group('hub group_id', () {
+    Map<String, Object?> hubWith(Map<String, Object?> form) => {
+      'passed_topics': 1,
+      'forms': [form],
+      'active_group': null,
+    };
+    const base = {'form_no': 1, 'k': 1, 'need': 3, 'state': 'finished'};
+
+    test('MCK-04: a finished form carries its group id', () async {
+      final rpc = FakeRpc()..response = hubJson();
+      final hub = _ok(await _source(rpc).hub(courseId));
+      expect(hub.forms.first.groupId, groupId);
+      expect(hub.forms[1].groupId, isNull);
+    });
+
+    test('MCK-04: a null group_id parses to null', () async {
+      final rpc = FakeRpc()..response = hubWith({...base, 'group_id': null});
+      expect(
+        _ok(await _source(rpc).hub(courseId)).forms.single.groupId,
+        isNull,
+      );
+    });
+
+    test('MCK-04: a missing group_id parses to null (old server)', () async {
+      final rpc = FakeRpc()..response = hubWith(base);
+      expect(
+        _ok(await _source(rpc).hub(courseId)).forms.single.groupId,
+        isNull,
+      );
+    });
+
+    for (final bad in <Object?>['', '  ', 5, true]) {
+      test('MCK-04: group_id $bad is malformed', () async {
+        final rpc = FakeRpc()..response = hubWith({...base, 'group_id': bad});
+        expect(
+          _err(await _source(rpc).hub(courseId)).code,
+          ErrorCodes.internal,
+        );
+      });
+    }
+  });
+
+  group('moduleAttempts', () {
+    test('MCK-04: rows are parsed and the group id is passed on', () async {
+      String? asked;
+      final source = _source(
+        FakeRpc(),
+        attempts: (id) async {
+          asked = id;
+          return moduleAttemptRowsJson();
+        },
+      );
+      final attempts = _ok(await source.moduleAttempts(groupId));
+      expect(asked, groupId);
+      expect(attempts.map((a) => (a.moduleNo, a.attemptId)), [
+        (1, attemptId),
+        (2, '55555555-5555-5555-5555-555555555555'),
+      ]);
+    });
+
+    test('MCK-04: no rows is an empty list', () async {
+      final source = _source(FakeRpc(), attempts: (_) async => const []);
+      expect(_ok(await source.moduleAttempts(groupId)), isEmpty);
+    });
+
+    for (final row in <Map<String, Object?>>[
+      {'id': attemptId, 'module_no': 3},
+      {'id': attemptId, 'module_no': 'x'},
+      {'id': attemptId, 'module_no': 0},
+      {'id': '', 'module_no': 1},
+      {'module_no': 1},
+    ]) {
+      test('MCK-04: a bad attempt row $row is internal', () async {
+        final source = _source(FakeRpc(), attempts: (_) async => [row]);
+        expect(
+          _err(await source.moduleAttempts(groupId)).code,
+          ErrorCodes.internal,
+        );
+      });
+    }
+
+    test('MCK-04: a Postgrest error is mapped', () async {
+      final source = _source(
+        FakeRpc(),
+        attempts: (_) async =>
+            throw const PostgrestException(message: 'forbidden'),
+      );
+      expect(
+        _err(await source.moduleAttempts(groupId)).code,
+        ErrorCodes.forbidden,
+      );
+    });
+
+    test('MCK-04: an unknown error is mapped, not thrown', () async {
+      final source = _source(
+        FakeRpc(),
+        attempts: (_) async => throw StateError('boom'),
+      );
+      expect(
+        await source.moduleAttempts(groupId),
+        isA<Failure<List<MockModuleAttempt>>>(),
+      );
     });
   });
 }

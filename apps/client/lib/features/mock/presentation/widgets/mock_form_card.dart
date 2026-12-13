@@ -7,8 +7,9 @@ import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_chip.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
-/// One mock form on the hub. [onAction] is null when the form has no action
-/// (locked, finished, or another run must be resumed first).
+/// One mock form on the hub. [onAction] starts, resumes or (finished) opens
+/// the report; it is null when the form has no action (locked, or another
+/// run must be resumed first).
 class MockFormCard extends StatelessWidget {
   const MockFormCard({
     required this.form,
@@ -32,9 +33,11 @@ class MockFormCard extends StatelessWidget {
       MockFormState.inProgress => (MockCopy.inProgress, AppIcons.time),
       MockFormState.finished => (MockCopy.finished, AppIcons.completed),
     };
-    final actionLabel = form.state == MockFormState.inProgress
-        ? MockCopy.resume
-        : MockCopy.start;
+    final actionLabel = switch (form.state) {
+      MockFormState.inProgress => MockCopy.resume,
+      MockFormState.finished => MockCopy.viewReport,
+      MockFormState.locked || MockFormState.available => MockCopy.start,
+    };
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.s4),
