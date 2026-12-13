@@ -5,14 +5,21 @@ import 'dart:typed_data';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/receiver.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/payment_request_model.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/assistant.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/course_price.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_request.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_requests_page.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/transfer_details.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/assistants_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/course_prices_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/transfer_details_cubit.dart';
 
 /// A valid 1x1 PNG.
 final Uint8List tinyPng = base64Decode(
@@ -75,6 +82,63 @@ PaymentRequestsPage pageOf(
   rows: rows,
 );
 
+/// One `teacher_list_prices` row; override any key.
+Map<String, Object?> coursePriceJson({
+  String id = 'c1',
+  String title = 'SAT Math',
+  bool published = true,
+  Object? amount = 120000,
+  Object? currency = 'EGP',
+}) => {
+  'course_id': id,
+  'code': 'CODE-$id',
+  'title': title,
+  'is_published': published,
+  'amount_minor': amount,
+  'currency': amount == null ? null : currency,
+};
+
+CoursePrice coursePrice({
+  String id = 'c1',
+  String title = 'SAT Math',
+  bool published = true,
+  int? amount = 120000,
+}) => CoursePrice(
+  courseId: id,
+  code: 'CODE-$id',
+  title: title,
+  isPublished: published,
+  amountMinor: amount,
+  currency: amount == null ? null : 'EGP',
+);
+
+const sampleTransfer = TransferDetails(
+  instapay: InstapayReceiver(ipa: 'sara@instapay', receiverName: 'Sara Ali'),
+  wallet: WalletReceiver(
+    number: '01012345678',
+    provider: 'Vodafone Cash',
+    receiverName: 'Sara Ali',
+  ),
+);
+
+Map<String, Object?> assistantJson({
+  String id = 'u1',
+  String? name = 'Omar Hassan',
+  String email = 'omar@example.com',
+  String? since = '2026-12-01T09:00:00Z',
+}) => {'user_id': id, 'name': name, 'email': email, 'since': since};
+
+Assistant assistant({
+  String id = 'u1',
+  String name = 'Omar Hassan',
+  String email = 'omar@example.com',
+}) => Assistant(
+  userId: id,
+  name: name,
+  email: email,
+  since: DateTime.utc(2026, 12, 1, 9),
+);
+
 class FakeSalesRepository implements SalesRepository {
   int pendingValue = 0;
   AppError? pendingError;
@@ -93,6 +157,78 @@ class FakeSalesRepository implements SalesRepository {
 
   Result<Uint8List> proofResult = Success(Uint8List(0));
   final proofCalls = <String>[];
+
+  List<CoursePrice> prices = [];
+  AppError? pricesError;
+  Completer<Result<List<CoursePrice>>>? pricesGate;
+  int pricesCalls = 0;
+  Result<void> setPriceResult = const Success(null);
+  Completer<Result<void>>? setPriceGate;
+  final priceSets = <(String, int)>[];
+
+  TransferDetails transfer = TransferDetails.empty;
+  AppError? transferError;
+  Completer<Result<TransferDetails>>? transferGate;
+  AppError? saveTransferError;
+  Completer<Result<TransferDetails>>? saveTransferGate;
+  final transferSaves = <TransferDetails>[];
+
+  List<Assistant> assistants = [];
+  AppError? assistantsError;
+  int assistantsCalls = 0;
+  Result<void> setAssistantResult = const Success(null);
+  Completer<Result<void>>? setAssistantGate;
+  final assistantSets = <(String, bool)>[];
+
+  @override
+  Future<Result<List<CoursePrice>>> listPrices() async {
+    pricesCalls++;
+    if (pricesGate case final gate?) return gate.future;
+    if (pricesError case final error?) return Failure(error);
+    return Success(List.of(prices));
+  }
+
+  @override
+  Future<Result<void>> setPrice(String courseId, int amountMinor) async {
+    priceSets.add((courseId, amountMinor));
+    if (setPriceGate case final gate?) return gate.future;
+    return setPriceResult;
+  }
+
+  @override
+  Future<Result<TransferDetails>> getPaymentSettings() async {
+    if (transferGate case final gate?) return gate.future;
+    if (transferError case final error?) return Failure(error);
+    return Success(transfer);
+  }
+
+  @override
+  Future<Result<TransferDetails>> savePaymentSettings(
+    TransferDetails details,
+  ) async {
+    transferSaves.add(details);
+    if (saveTransferGate case final gate?) return gate.future;
+    if (saveTransferError case final error?) return Failure(error);
+    transfer = details;
+    return Success(details);
+  }
+
+  @override
+  Future<Result<List<Assistant>>> listAssistants() async {
+    assistantsCalls++;
+    if (assistantsError case final error?) return Failure(error);
+    return Success(List.of(assistants));
+  }
+
+  @override
+  Future<Result<void>> setAssistant(
+    String email, {
+    required bool enabled,
+  }) async {
+    assistantSets.add((email, enabled));
+    if (setAssistantGate case final gate?) return gate.future;
+    return setAssistantResult;
+  }
 
   @override
   Future<Result<int>> pendingCount() async {
@@ -140,7 +276,10 @@ void registerSalesFakes({FakeSalesRepository? repository}) {
     ..registerFactory<SalesCountCubit>(() => SalesCountCubit(repo))
     ..registerFactory<PaymentRequestsCubit>(() => PaymentRequestsCubit(repo))
     ..registerFactory<RequestDecisionCubit>(() => RequestDecisionCubit(repo))
-    ..registerFactory<ProofImageCubit>(() => ProofImageCubit(repo));
+    ..registerFactory<ProofImageCubit>(() => ProofImageCubit(repo))
+    ..registerFactory<CoursePricesCubit>(() => CoursePricesCubit(repo))
+    ..registerFactory<TransferDetailsCubit>(() => TransferDetailsCubit(repo))
+    ..registerFactory<AssistantsCubit>(() => AssistantsCubit(repo));
 }
 
 Future<void> unregisterSalesFakes() async {
@@ -155,5 +294,14 @@ Future<void> unregisterSalesFakes() async {
   }
   if (getIt.isRegistered<ProofImageCubit>()) {
     await getIt.unregister<ProofImageCubit>();
+  }
+  if (getIt.isRegistered<CoursePricesCubit>()) {
+    await getIt.unregister<CoursePricesCubit>();
+  }
+  if (getIt.isRegistered<TransferDetailsCubit>()) {
+    await getIt.unregister<TransferDetailsCubit>();
+  }
+  if (getIt.isRegistered<AssistantsCubit>()) {
+    await getIt.unregister<AssistantsCubit>();
   }
 }

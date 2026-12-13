@@ -43,10 +43,13 @@ import 'package:sat_east_client/features/teacher/review/presentation/cubit/revie
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/sales/data/repositories/sales_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/assistants_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/course_prices_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/transfer_details_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/data/datasources/teacher_settings_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/settings/data/repositories/teacher_settings_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/settings/domain/repositories/teacher_settings_repository.dart';
@@ -109,6 +112,15 @@ void registerTeacher(GetIt getIt) {
     )
     ..registerFactory<ProofImageCubit>(
       () => ProofImageCubit(getIt<SalesRepository>()),
+    )
+    ..registerFactory<CoursePricesCubit>(
+      () => CoursePricesCubit(getIt<SalesRepository>()),
+    )
+    ..registerFactory<TransferDetailsCubit>(
+      () => TransferDetailsCubit(getIt<SalesRepository>()),
+    )
+    ..registerFactory<AssistantsCubit>(
+      () => AssistantsCubit(getIt<SalesRepository>()),
     )
     ..registerLazySingleton<TeacherSettingsRemoteDataSource>(
       () => TeacherSettingsRemoteDataSource(
