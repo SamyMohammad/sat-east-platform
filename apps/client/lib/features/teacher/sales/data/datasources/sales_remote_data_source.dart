@@ -5,8 +5,14 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/teacher/sales/data/models/assistant_model.dart';
+import 'package:sat_east_client/features/teacher/sales/data/models/course_price_model.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/payment_request_model.dart';
+import 'package:sat_east_client/features/teacher/sales/data/models/transfer_details_model.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/assistant.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/course_price.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_requests_page.dart';
+import 'package:sat_east_client/features/teacher/sales/domain/entities/transfer_details.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Downloads one object of the `payment-proofs` bucket (wired in DI).
@@ -47,6 +53,39 @@ class SalesRemoteDataSource {
     {'p_order_id': orderId, 'p_reason': reason},
     _expectOk,
   );
+
+  Future<Result<List<CoursePrice>>> listPrices() =>
+      _call('teacher_list_prices', const {}, coursePricesFromJson);
+
+  Future<Result<void>> setPrice(String courseId, int amountMinor) => _call(
+    'teacher_set_price',
+    {'p_course_id': courseId, 'p_amount_minor': amountMinor},
+    _expectOk,
+  );
+
+  Future<Result<TransferDetails>> getPaymentSettings() => _call(
+    'teacher_get_payment_settings',
+    const {},
+    transferDetailsFromJson,
+  );
+
+  Future<Result<TransferDetails>> savePaymentSettings(
+    TransferDetails details,
+  ) => _call(
+    'teacher_save_payment_settings',
+    {'p_methods': transferDetailsToJson(details)},
+    transferDetailsFromJson,
+  );
+
+  Future<Result<List<Assistant>>> listAssistants() =>
+      _call('teacher_list_assistants', const {}, assistantsFromJson);
+
+  Future<Result<void>> setAssistant(String email, {required bool enabled}) =>
+      _call(
+        'teacher_set_assistant',
+        {'p_email': email, 'p_enabled': enabled},
+        _expectOk,
+      );
 
   Future<Result<Uint8List>> downloadProof(String path) async {
     try {
