@@ -10,6 +10,8 @@ import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/screens/sales_screen.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/assistants_tab.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/prices_tab.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_bottom_navigation.dart';
 
 import '../../features/auth/presentation/screens/auth_screen_harness.dart'
@@ -18,6 +20,7 @@ import '../../features/teacher/review/review_fixtures.dart';
 import '../../features/teacher/sales/sales_fixtures.dart';
 
 late FakeReviewRepository _review;
+late FakeSalesRepository _sales;
 
 Future<GoRouter> _pump(
   WidgetTester tester, {
@@ -64,7 +67,8 @@ void main() {
   setUp(() {
     _review = FakeReviewRepository();
     registerReviewFakes(repository: _review);
-    registerSalesFakes();
+    _sales = FakeSalesRepository();
+    registerSalesFakes(repository: _sales);
   });
   tearDown(() async {
     await unregisterReviewFakes();
@@ -125,17 +129,44 @@ void main() {
     expect(_review.countCalls, 0);
   });
 
-  testWidgets('ADM-08: an assistant is sent back from the prices tab', (
-    tester,
-  ) async {
-    final router = await _pump(
+  for (final location in [
+    AppRoutes.teacherSalesPrices,
+    AppRoutes.teacherSalesAssistants,
+  ]) {
+    testWidgets('ADM-05: an assistant never reaches $location', (tester) async {
+      final router = await _pump(
+        tester,
+        location: location,
+        purchase: true,
+        role: UserRole.assistant,
+      );
+      expect(_path(router), AppRoutes.teacherSalesRequests);
+      expect(find.byType(PricesTab), findsNothing);
+      expect(find.byType(AssistantsTab), findsNothing);
+      expect(_sales.pricesCalls, 0, reason: 'no teacher-only RPC is called');
+      expect(_sales.assistantsCalls, 0);
+    });
+  }
+
+  for (final entry in {
+    AppRoutes.teacherSalesPrices: PricesTab,
+    AppRoutes.teacherSalesAssistants: AssistantsTab,
+  }.entries) {
+    testWidgets('ADM-05: a teacher sees the tab body at ${entry.key}', (
       tester,
-      location: AppRoutes.teacherSalesPrices,
-      purchase: true,
-      role: UserRole.assistant,
-    );
-    expect(_path(router), AppRoutes.teacherSalesRequests);
-  });
+    ) async {
+      await _pump(
+        tester,
+        location: entry.key,
+        purchase: true,
+        role: UserRole.teacher,
+      );
+      expect(
+        find.byWidgetPredicate((w) => w.runtimeType == entry.value),
+        findsOneWidget,
+      );
+    });
+  }
 
   for (final location in [
     AppRoutes.teacherSales,
