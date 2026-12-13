@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug only: lets an emulator load the captcha page from a local http server
+         (WEB_APP_URL=http://localhost:8080). The main manifest keeps cleartext off. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

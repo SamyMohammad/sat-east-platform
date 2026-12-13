@@ -27,3 +27,7 @@ updates:
         versions: [">=3.8.0"]
       - dependency-name: web
         versions: [">=1.1.2"]
+      # webview_flutter_wkwebview 3.27+ needs Dart 3.13 (iOS side of webview_flutter); lift with the
+      # Flutter SDK bump.
+      - dependency-name: webview_flutter_wkwebview
+        versions: [">=3.27.0"]

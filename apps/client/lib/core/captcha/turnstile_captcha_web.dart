@@ -4,9 +4,10 @@ import 'dart:js_interop_unsafe';
 
 import 'package:flutter/material.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
-import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/core/captcha/captcha_load_failed.dart';
+import 'package:sat_east_client/core/links/external_link_launcher.dart';
+import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/web/script_loader.dart';
-import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:web/web.dart' as web;
 
 /// Cloudflare's loader. Origin must be allowed by `script-src`/`frame-src`
@@ -23,9 +24,15 @@ extension type _Turnstile(JSObject _) implements JSObject {
   external void remove(String widgetId);
 }
 
-/// Empty site key → captcha off.
-Captcha createCaptcha(String siteKey) =>
-    siteKey.isEmpty ? const NoCaptcha() : TurnstileCaptcha(siteKey);
+/// Empty site key → captcha off. The other parameters exist for the mobile
+/// build (same signature as `turnstile_captcha_native.dart`); the web widget
+/// runs in the page itself and ignores them.
+Captcha createCaptcha(
+  String siteKey, {
+  String webAppUrl = '',
+  ErrorReporter reporter = const NoopErrorReporter(),
+  ExternalLinkLauncher openLink = launchExternalLink,
+}) => siteKey.isEmpty ? const NoCaptcha() : TurnstileCaptcha(siteKey);
 
 class TurnstileCaptcha implements Captcha {
   const TurnstileCaptcha(this.siteKey);
@@ -151,17 +158,6 @@ class _TurnstileViewState extends State<_TurnstileView> {
         onElementCreated: _render,
       ),
     ),
-    _Load.failed => Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpace.s2,
-      children: [
-        const Text("The security check didn't load."),
-        LoadingButton(
-          label: 'Try again',
-          variant: AppButtonVariant.tertiary,
-          onPressed: () => unawaited(_loadScript()),
-        ),
-      ],
-    ),
+    _Load.failed => CaptchaLoadFailed(onRetry: () => unawaited(_loadScript())),
   };
 }
