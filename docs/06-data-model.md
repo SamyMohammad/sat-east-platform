@@ -362,7 +362,7 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `device_changes_30d` | 2 | Q-14 | `remove_device` |
 | `capture_event_rate_limit` | 20 | SEC-06 | `log_capture_event` calls per user per window (hidden, not teacher-editable) |
 | `capture_event_rate_window_s` | 60 | SEC-06 | `log_capture_event` window length in seconds |
-| `currency_by_country` | `{"EG":"EGP","default":"USD"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create_order` (07 §7) |
+| `currency_by_country` | `{"EG":"EGP","default":"EGP"}` | PAY-04 | `get_catalogue`, `get_course_page`, `create_order` (07 §7) |
 | `device_header_required` | false | 07 §8 | `has_access`: missing `x-device-id` denied when true (flip after A-1) |
 | `payment_methods` | `{"instapay":{"ipa":"","receiver_name":""},"wallet":{"number":"","provider":"","receiver_name":""}}` | PAY-02 | receiver details on the checkout screen; teacher edits in the Sales area |
 | `order_expiry_hours` | 48 | PAY-02 | `awaiting_payment` → `expired` (a student can also cancel it), and `rejected` → `expired` that long after the rejection (pg_cron `expire-orders`); teacher-editable |

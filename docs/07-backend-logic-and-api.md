@@ -260,7 +260,7 @@ log everything for teacher review.
 ## 7. Payments (ADR-003)
 No payment gateway. The student pays by InstaPay or a mobile wallet outside the app; a teacher or an
 `assistant` approves the request. Design: `docs/superpowers/specs/2026-12-07-pay-manual-transfer-design.md`.
-- **Currency (PAY-04):** display is unchanged: `private.currency_for(country)` maps through
+- **Currency (PAY-04):** EGP is the default for every visitor. `private.currency_for(country)` maps through
   `settings.currency_by_country`, with the same fallbacks as before. Checkout accepts EGP only:
   `create_order` refuses a non-EGP price until an international option exists (ADR-003).
 - **Amount:** prices are minor units. `create_order` computes price minus coupon on the server and locks it on
