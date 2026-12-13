@@ -351,10 +351,18 @@ class _Failed extends StatelessWidget {
           secondaryActionLabel: SkillsCopy.browseAction,
           onSecondaryAction: () => context.go(AppRoutes.catalogue),
         ),
-        ErrorCodes.accessExpired => ErrorRetry(
+        ErrorCodes.accessExpired when accessApp => ErrorRetry(
           title: SkillsCopy.expiredTitle,
           message: SkillsCopy.expiredBody,
           onRetry: () => unawaited(context.read<SkillsCubit>().retry()),
+        ),
+        ErrorCodes.accessExpired => EmptyState(
+          title: SkillsCopy.expiredTitle,
+          message: SkillsCopy.expiredBuyBody,
+          actionLabel: SkillsCopy.browseAction,
+          onAction: () => context.go(AppRoutes.catalogue),
+          secondaryActionLabel: SkillsCopy.activateAction,
+          onSecondaryAction: () => context.go(AppRoutes.activate),
         ),
         final code => ErrorRetry(
           title: SkillsCopy.errorTitle,

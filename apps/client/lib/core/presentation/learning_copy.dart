@@ -11,6 +11,11 @@ abstract final class LearningCopy {
   static const notAvailable = 'Not available on this account';
   static const expiredTitle = 'Access ended';
   static const expiredBody = 'Your access has ended. Contact your teacher.';
+
+  /// Web build only: the expired student can buy again or activate a code.
+  static const expiredBuyBody =
+      'Your access has ended. Buy the course again or enter an activation '
+      'code.';
   static const networkBody = 'Check your connection and try again.';
   static const genericBody = 'Something went wrong. Try again.';
 

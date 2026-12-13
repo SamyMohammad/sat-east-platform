@@ -570,12 +570,6 @@ void main() {
       '',
     ),
     (
-      ErrorCodes.accessExpired,
-      'Access ended',
-      'Your access has ended. Contact your teacher.',
-      '',
-    ),
-    (
       ErrorCodes.network,
       "Couldn't load your course",
       'Check your connection and try again.',
@@ -621,11 +615,73 @@ void main() {
     expect(find.text('activation form'), findsOneWidget);
   });
 
-  for (final code in [ErrorCodes.accessExpired, ErrorCodes.network]) {
-    testWidgets('S-10: $code has no activation action', (tester) async {
-      await _pump(tester, CourseMapFailed(AppError(code)));
+  testWidgets('S-10: network failure has no activation action', (tester) async {
+    await _pump(tester, const CourseMapFailed(AppError(ErrorCodes.network)));
 
-      expect(find.text('Enter activation code'), findsNothing);
-    });
-  }
+    expect(find.text('Enter activation code'), findsNothing);
+  });
+
+  const buyBody =
+      'Your access has ended. Buy the course again or enter an activation '
+      'code.';
+
+  testWidgets('PAY-02: web expired shows buy copy and both actions', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CourseMapFailed(AppError(ErrorCodes.accessExpired)),
+    );
+
+    expect(find.text('Access ended'), findsOneWidget);
+    expect(find.text(buyBody), findsOneWidget);
+    expect(find.text('Browse courses'), findsOneWidget);
+    expect(find.text('Enter activation code'), findsOneWidget);
+  });
+
+  testWidgets('PAY-02: web expired Browse courses opens the catalogue', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CourseMapFailed(AppError(ErrorCodes.accessExpired)),
+    );
+
+    await tester.tap(find.text('Browse courses'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('catalogue page'), findsOneWidget);
+  });
+
+  testWidgets('PAY-02: web expired activation code opens the form', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CourseMapFailed(AppError(ErrorCodes.accessExpired)),
+    );
+
+    await tester.tap(find.text('Enter activation code'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('activation form'), findsOneWidget);
+  });
+
+  testWidgets('PAY-02: access app expired shows no buy or activation action', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const CourseMapFailed(AppError(ErrorCodes.accessExpired)),
+      accessApp: true,
+    );
+
+    expect(find.text('Access ended'), findsOneWidget);
+    expect(
+      find.text('Your access has ended. Contact your teacher.'),
+      findsOneWidget,
+    );
+    expect(find.text('Browse courses'), findsNothing);
+    expect(find.text('Enter activation code'), findsNothing);
+  });
 }

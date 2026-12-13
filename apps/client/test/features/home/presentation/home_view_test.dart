@@ -220,12 +220,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('route:/courses'), findsOneWidget);
   });
-  testWidgets('LRN-07: expired offers activation', (tester) async {
+  testWidgets('PAY-02: web expired offers both browse and activation', (
+    tester,
+  ) async {
     await _pump(tester, const HomeLoaded(HomeExpired('Student')));
     expect(
       find.text('Your access has ended. Your progress is saved.'),
       findsOneWidget,
     );
+    expect(find.text('Browse courses'), findsOneWidget);
+    expect(find.text('Enter activation code'), findsOneWidget);
+  });
+  testWidgets('PAY-02: web expired Browse courses opens the catalogue', (
+    tester,
+  ) async {
+    await _pump(tester, const HomeLoaded(HomeExpired('Student')));
+    await tester.tap(find.text('Browse courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('route:/catalogue'), findsOneWidget);
+  });
+  testWidgets('PAY-02: web expired activation code opens the form', (
+    tester,
+  ) async {
+    await _pump(tester, const HomeLoaded(HomeExpired('Student')));
     await tester.tap(find.text('Enter activation code'));
     await tester.pumpAndSettle();
     expect(find.text('route:/activate'), findsOneWidget);
@@ -250,6 +267,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Enter activation code'), findsNothing);
+    expect(find.text('Browse courses'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
   });
   testWidgets('ACC-02: access app not enrolled shows only the neutral text', (

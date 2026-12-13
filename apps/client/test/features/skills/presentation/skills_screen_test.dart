@@ -718,10 +718,61 @@ void main() {
       expect(find.text('courses page'), findsOneWidget);
     });
 
-    testWidgets('ANL-01: access_expired_copy', (tester) async {
+    testWidgets('PAY-02: web expired shows buy copy and both actions', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SkillsFailed(AppError(ErrorCodes.accessExpired)),
+      );
+
+      expect(find.text('Access ended'), findsOneWidget);
+      expect(
+        find.text(
+          'Your access has ended. Buy the course again or enter an '
+          'activation code.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Browse courses'), findsOneWidget);
+      expect(find.text('Enter activation code'), findsOneWidget);
+    });
+
+    testWidgets('PAY-02: web expired Browse courses opens the catalogue', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SkillsFailed(AppError(ErrorCodes.accessExpired)),
+      );
+
+      await tester.tap(find.text('Browse courses'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('catalogue page'), findsOneWidget);
+    });
+
+    testWidgets('PAY-02: web expired activation code opens the form', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const SkillsFailed(AppError(ErrorCodes.accessExpired)),
+      );
+
+      await tester.tap(find.text('Enter activation code'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('activation form'), findsOneWidget);
+    });
+
+    testWidgets('PAY-02: access app expired keeps copy and Retry only', (
+      tester,
+    ) async {
       final cubit = await _pump(
         tester,
         const SkillsFailed(AppError(ErrorCodes.accessExpired)),
+        accessApp: true,
       );
 
       expect(find.text('Access ended'), findsOneWidget);
@@ -729,6 +780,8 @@ void main() {
         find.text('Your access has ended. Contact your teacher.'),
         findsOneWidget,
       );
+      expect(find.text('Browse courses'), findsNothing);
+      expect(find.text('Enter activation code'), findsNothing);
       await tester.tap(find.text('Retry'));
       verify(cubit.retry).called(1);
     });
