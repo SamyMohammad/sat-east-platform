@@ -147,9 +147,9 @@ select ok(not has_function_privilege('anon', 'public.teacher_generate_activation
   and not has_function_privilege('anon', 'public.teacher_list_code_batches(integer)', 'execute')
   and not has_function_privilege('anon', 'public.teacher_get_code_batch(uuid)', 'execute'),
   'PAY-06: anon cannot execute the batch RPCs');
+reset role;  -- resolving a private function name needs usage on the schema
 select ok(not has_function_privilege('authenticated', 'private.generate_activation_codes(uuid,integer,text)', 'execute'),
   'PAY-06: authenticated still cannot execute the private generator');
-reset role;
 select is((select array(select k from jsonb_object_keys(a.diff) k order by k) from public.audit_log a
   where a.action = 'codes.generate' and a.entity_id = (current_setting('test.b1')::jsonb ->> 'batch_id')::uuid),
   array['count', 'course_id'], 'PAY-06: the audit diff has only count and course_id');
