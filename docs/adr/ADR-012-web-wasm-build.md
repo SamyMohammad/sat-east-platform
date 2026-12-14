@@ -13,7 +13,7 @@ Measured on commit `da66457` with Flutter 3.44.1, from page load to the first Fl
 | CPU 4x slower, 9 Mbps | 6.5–6.7 s | 4.9–5.0 s |
 | CPU 6x slower, 1.6 Mbps | 22.1–22.8 s | 21.4 s |
 
-Main-thread blocking time falls by 52–63%. Total download is about the same (3.67 MB JS, 3.73 MB wasm).
+Main-thread blocking time falls by 53–63%. Total download is about the same (3,666 KB JS, 3,728 KB wasm).
 
 ## Decision
 1. CI, staging and prod build with `--wasm`, so staging tests what prod ships.
