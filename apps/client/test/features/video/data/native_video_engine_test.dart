@@ -12,6 +12,7 @@ import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/features/video/data/services/native_video_engine.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
+import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -127,6 +128,7 @@ void main() {
 
   test('SEC-01: native engine exposes a surface and a non-web viewType', () {
     expect(engine, isA<SurfaceVideoEngine>());
+    expect(engine.surface.value, isNull);
     expect(engine.viewType, startsWith('native-video-'));
   });
 
@@ -347,9 +349,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: engine.buildSurface,
-        ),
+        home: NativeVideoSurface(source: engine.surface),
       ),
     );
     expect(find.byKey(const Key('platform-view')), findsNothing);

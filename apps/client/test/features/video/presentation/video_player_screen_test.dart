@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,11 +15,12 @@ import 'package:sat_east_client/features/video/presentation/cubit/video_player_c
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
+import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
+import 'package:video_player/video_player.dart';
 
-class _SurfaceEngine implements SurfaceVideoEngine {
+class _SurfaceEngine extends Mock implements VideoEngine, SurfaceVideoEngine {
   @override
-  Widget buildSurface(BuildContext context) =>
-      const SizedBox.expand(key: Key('native-surface'));
+  final ValueListenable<VideoPlayerController?> surface = ValueNotifier(null);
 }
 
 class _Cubit extends MockCubit<VideoPlayerState> implements VideoPlayerCubit {}
@@ -147,7 +149,7 @@ void main() {
           watermarkMoveS: 7,
         ),
       );
-      when(() => cubit.surface).thenReturn(_SurfaceEngine());
+      when(() => cubit.engine).thenReturn(_SurfaceEngine());
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light(),
@@ -158,7 +160,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byKey(const Key('native-surface')), findsOneWidget);
+      expect(find.byType(NativeVideoSurface), findsOneWidget);
       expect(find.byType(MovingWatermark), findsOneWidget);
       expect(find.byType(HtmlElementView), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
