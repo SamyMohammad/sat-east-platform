@@ -1,7 +1,7 @@
 -- PAY-01 / PAY-04 — public catalogue + course page (docs/07 §1.1, §7).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(20);
 
 select tests.create_supabase_user('student_eg');
 update public.profiles set country = 'EG' where id = tests.get_supabase_uid('student_eg');
@@ -25,6 +25,17 @@ insert into public.prices (course_id, currency, amount_minor, kind, active) valu
   ('00000000-0000-0000-0000-0000000000c1', 'USD', 4900, 'full', true),
   ('00000000-0000-0000-0000-0000000000c1', 'EGP', 90000, 'renewal', true),
   ('00000000-0000-0000-0000-0000000000c2', 'USD', 3900, 'full', true);
+
+-- Shipped setting: EGP is the default, so a visitor without a country sees the only price sold.
+set local role anon;
+select is(public.get_catalogue() -> 0 -> 'price', '{"currency":"EGP","amount_minor":150000}'::jsonb,
+          'PAY-04: no country → the EGP price on the catalogue');
+select is(public.get_course_page('sat') -> 'price', '{"currency":"EGP","amount_minor":150000}'::jsonb,
+          'PAY-04: no country → the EGP price on the course page (checkout reads it)');
+reset role;
+
+-- Per-country prices stay supported for later (ADR-003): the rest runs with a USD default.
+update public.settings set value = '{"EG": "EGP", "default": "USD"}' where key = 'currency_by_country';
 
 -- Anonymous visitor: the catalogue is public (PAY-01).
 set local role anon;
