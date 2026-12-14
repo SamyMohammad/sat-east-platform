@@ -96,7 +96,7 @@ jobs:
             '{FLAVOR:"prod",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
               SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile}' > env/prod.json
           flutter pub get
-          flutter build web --release --source-maps --dart-define-from-file=env/prod.json
+          flutter build web --wasm --release --source-maps --dart-define-from-file=env/prod.json
       - name: Upload source maps to Sentry, then strip them
         working-directory: apps/client
         env:
@@ -104,6 +104,8 @@ jobs:
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_CLI: '@sentry/cli@3.8.2'
         run: |
+          # Sentry can't symbolicate Flutter wasm stack traces, so only the JS maps are useful (ADR-012).
+          find build/web -name '*.wasm.map' -delete
           if [ -n "$SENTRY_AUTH_TOKEN" ] && [ -n "$SENTRY_ORG" ]; then
             npx -y "$SENTRY_CLI" sourcemaps upload --org "$SENTRY_ORG" --project client \
               --release "$GITHUB_SHA" build/web

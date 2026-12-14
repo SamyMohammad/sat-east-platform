@@ -107,7 +107,13 @@ jobs:
           cat > env/ci.json <<'EOF'
           {"FLAVOR":"staging","SUPABASE_URL":"https://example.supabase.co","SUPABASE_PUBLISHABLE_KEY":"sb_publishable_ci","ENABLE_PURCHASE":true}
           EOF
-      - run: flutter build web --release --dart-define-from-file=env/ci.json
+      # --wasm also emits the dart2js build, used by Safari and Firefox (ADR-012).
+      - run: flutter build web --wasm --release --dart-define-from-file=env/ci.json
+      - name: Check both the wasm and the JS fallback builds exist
+        run: |
+          test -s build/web/main.dart.wasm
+          test -s build/web/main.dart.mjs
+          test -s build/web/main.dart.js
       - run: bash ../../scripts/tests/secret-grep.test.sh
       - run: bash ../../scripts/secret-grep.sh build/web
       # Cloudflare Pages rejects any file over 25 MiB.
@@ -247,7 +253,7 @@ jobs:
             '{FLAVOR:"staging",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:true,TURNSTILE_SITE_KEY:$turnstile,
               SENTRY_DSN:$sentry,SENTRY_RELEASE:$release}' > env/staging.json
           flutter pub get
-          flutter build web --release --source-maps --dart-define-from-file=env/staging.json
+          flutter build web --wasm --release --source-maps --dart-define-from-file=env/staging.json
       - name: Upload source maps to Sentry, then strip them
         working-directory: apps/client
         env:
@@ -255,6 +261,8 @@ jobs:
           SENTRY_ORG: ${{ vars.SENTRY_ORG }}
           SENTRY_CLI: '@sentry/cli@3.8.2'
         run: |
+          # Sentry can't symbolicate Flutter wasm stack traces, so only the JS maps are useful (ADR-012).
+          find build/web -name '*.wasm.map' -delete
           if [ -n "$SENTRY_AUTH_TOKEN" ] && [ -n "$SENTRY_ORG" ]; then
             npx -y "$SENTRY_CLI" sourcemaps upload --org "$SENTRY_ORG" --project client \
               --release "$GITHUB_SHA" build/web
