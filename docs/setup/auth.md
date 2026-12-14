@@ -18,7 +18,10 @@ Sign In / Providers → Email (or Attack Protection / password settings). The cl
 for UX only; GoTrue re-validates and answers `weak_password`.
 
 ### Captcha (Cloudflare Turnstile)
-Sign-up, sign-in and password-reset requests carry a Turnstile token (web build only).
+Sign-up, sign-in and password-reset requests carry a Turnstile token, on the web and in the Android app.
+The app runs the challenge in a WebView on `<web app URL>/app-captcha/`, a page the web build serves
+(`apps/client/web/app-captcha/`). It lives on the web app's own host, so the widget needs no extra
+hostname and web and app share one site key (Supabase holds one CAPTCHA secret per project).
 1. Cloudflare dashboard → Turnstile → add a widget. Hostnames: `sat-staging.pages.dev` and the prod
    web hostname. Managed mode.
 2. Supabase dashboard → Authentication → Attack Protection → enable CAPTCHA, provider
@@ -27,8 +30,17 @@ Sign-up, sign-in and password-reset requests carry a Turnstile token (web build 
    Empty means captcha off: no widget and no token. Turn the Supabase CAPTCHA setting on only
    together with a client build that has the key, otherwise sign-in is rejected with
    `captcha_failed`.
+   Mobile builds also need `WEB_APP_URL`, the web app's origin (public, `https://host`, no path).
+   With a key but no valid `WEB_APP_URL` the form shows "The security check didn't load."; the
+   Android release workflow refuses to build that combination. The key must be the same as the
+   web build's.
+   **Deploy order:** the web deploy that contains `/app-captcha/` goes out before an app build
+   that uses it, and a web rollback past it breaks app sign-in.
 4. The CSP in `apps/client/web/_headers` already allows `https://challenges.cloudflare.com`.
    Local Supabase keeps captcha off (`[auth.captcha]` stays commented in `config.toml`).
+5. Do not remove the web hostname from the widget: the app page is served from it, so both web and
+   app sign-in would stop. Error `110200` in Sentry (reported by the app, code only) means the
+   hostname is missing from the widget.
 
 The default Site URL is `http://localhost:3000`. If it is left as is, the confirmation link still
 confirms the email, but it then redirects to localhost and shows "This site can't be reached".

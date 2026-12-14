@@ -47,6 +47,12 @@ abstract final class Env {
     'TURNSTILE_SITE_KEY',
   );
 
+  /// Origin of the web app (public, e.g. `https://sat-staging.pages.dev`).
+  /// The mobile captcha loads its hosted page from `<this>/app-captcha/`, so
+  /// Turnstile sees the web app's own hostname. Empty with a site key set
+  /// shows the captcha's failed state, never "no captcha".
+  static const String webAppUrl = String.fromEnvironment('WEB_APP_URL');
+
   /// Public base URL of the landing site, which serves the Terms and Privacy
   /// pages. Public value, safe to ship in the client (ADR-008).
   static const String landingUrl = String.fromEnvironment(

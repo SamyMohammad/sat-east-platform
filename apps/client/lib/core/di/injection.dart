@@ -148,7 +148,16 @@ void configureDependencies({
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
     ..registerLazySingleton<FilePickerService>(createFilePicker)
-    ..registerLazySingleton<Captcha>(() => createCaptcha(Env.turnstileSiteKey))
+    ..registerLazySingleton<Captcha>(
+      () => createCaptcha(
+        Env.turnstileSiteKey,
+        // Env.webAppUrl is a build-time define; its default only matches here.
+        // ignore: avoid_redundant_argument_values
+        webAppUrl: Env.webAppUrl,
+        reporter: getIt<ErrorReporter>(),
+        openLink: getIt<ExternalLinkLauncher>(),
+      ),
+    )
     ..registerSingleton<ErrorReporter>(errorReporter)
     ..registerSingleton<AnalyticsService>(analytics)
     ..registerLazySingleton<PendingAnswers>(

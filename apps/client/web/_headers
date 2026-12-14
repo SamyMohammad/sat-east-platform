@@ -55,3 +55,7 @@
 # Flutter assets are not hashed: revalidate (ETag) so a deploy never mixes old assets with a new main.dart.js.
 /assets/*
   Cache-Control: no-cache
+
+# Mobile captcha page (loaded by the Android/iOS WebView): always revalidate, so a deploy never leaves a stale page.
+/app-captcha/*
+  Cache-Control: no-cache

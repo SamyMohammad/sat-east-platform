@@ -56,6 +56,7 @@ jobs:
           SENTRY_DSN: ${{ vars.PROD_SENTRY_DSN }}
           POSTHOG_KEY: ${{ vars.PROD_POSTHOG_KEY }}
           TURNSTILE_SITE_KEY: ${{ vars.PROD_TURNSTILE_SITE_KEY }}
+          WEB_APP_URL: ${{ vars.PROD_WEB_APP_URL }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -63,12 +64,19 @@ jobs:
           for v in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
           done
+          # The mobile captcha loads its page from the web app: a site key needs a valid web origin.
+          if [ -n "$TURNSTILE_SITE_KEY" ]; then
+            [[ "$WEB_APP_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] \
+              || { echo "::error::WEB_APP_URL must be the web app origin (https://host), got '$WEB_APP_URL'"; exit 1; }
+          else
+            echo "::warning::TURNSTILE_SITE_KEY is empty: sign-in will fail if the Supabase CAPTCHA is on"
+          fi
           # Purchase UI stays off in the Android build (ADR-006).
           jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
-            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" \
+            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" --arg webapp "$WEB_APP_URL" \
             --arg release "$BUILD_NAME_TAG" \
             '{FLAVOR:"prod",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
-              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile}' > env/prod.json
+              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile,WEB_APP_URL:$webapp}' > env/prod.json
           flutter pub get
           flutter build appbundle --flavor prod --release \
             --build-number "$GITHUB_RUN_NUMBER" --build-name "$BUILD_NAME" \
@@ -159,6 +167,7 @@ jobs:
           SENTRY_DSN: ${{ vars.STAGING_SENTRY_DSN }}
           POSTHOG_KEY: ${{ vars.STAGING_POSTHOG_KEY }}
           TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
+          WEB_APP_URL: https://${{ vars.CF_PAGES_PROJECT }}.pages.dev
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -166,11 +175,18 @@ jobs:
           for v in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
           done
+          # The mobile captcha loads its page from the web app: a site key needs a valid web origin.
+          if [ -n "$TURNSTILE_SITE_KEY" ]; then
+            [[ "$WEB_APP_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] \
+              || { echo "::error::WEB_APP_URL must be the web app origin (https://host), got '$WEB_APP_URL'"; exit 1; }
+          else
+            echo "::warning::TURNSTILE_SITE_KEY is empty: sign-in will fail if the Supabase CAPTCHA is on"
+          fi
           jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
-            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" \
+            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" --arg webapp "$WEB_APP_URL" \
             --arg release "$GITHUB_SHA" \
             '{FLAVOR:"staging",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
-              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile}' > env/staging.json
+              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile,WEB_APP_URL:$webapp}' > env/staging.json
           flutter pub get
           flutter build apk --flavor staging --release \
             --build-number "$GITHUB_RUN_NUMBER" --build-name "$BUILD_NAME" \

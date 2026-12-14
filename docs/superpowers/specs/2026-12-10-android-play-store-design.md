@@ -47,8 +47,23 @@ Each story gets its own brainstorm → plan → implement → review loop.
 | A3 | `NativeVideoEngine` (`video_player` + `FLAG_SECURE` + watermark) | progress tracking parity with web |
 | A4 | Turnstile captcha in a WebView | sign-in, sign-up, reset |
 | A5 | Self-service account deletion (7-day grace, order anonymisation), web + Android, public deletion page | migration + RLS + pgTAP; ADR candidate for the anonymisation rule |
-| A6 | Store listing: privacy update, Data safety, content rating, target audience, screenshots, feature graphic, description | owner fills Play Console |
+| A6 | Store listing: privacy update, Data safety, content rating, target audience, screenshots, feature graphic, description | owner fills Play Console. The privacy page and Data safety form must mention the Turnstile check (`apps/landing/privacy.html:51` lists Cloudflare only for hosting, video and backups) |
 | A7 | Internal testing (≈1 week) → Production staged rollout | smoke list on real devices |
+
+## A4 decisions
+
+Plan: `docs/superpowers/plans/2026-12-12-android-turnstile.md`.
+
+| # | Decision |
+|---|----------|
+| A4-1 | `webview_flutter` plus a small hosted page, not a Turnstile package (the community packages are single-maintainer, tied to an unstable WebView engine or abandoned). |
+| A4-2 | The page ships inside the web client at `apps/client/web/app-captcha/`, served at `<web app URL>/app-captcha/`. Its hostname is the web app's own, so no extra hostname is needed in Cloudflare and web and app share one site key (decision 5). |
+| A4-3 | New public define `WEB_APP_URL` (the web app origin), no default. A site key without a valid URL shows the failed state and is reported; it never falls back to "no captcha". |
+| A4-4 | Site key, theme and an attempt counter go in the query string. A fragment would make a retry a same-document navigation that does nothing. |
+| A4-5 | The page posts JSON on a JavaScript channel named `CaptchaBridge` and Dart calls `setToken`. The token is never logged, stored, put in a URL or sent to `ErrorReporter`. |
+| A4-6 | The failed state reuses the web copy ("The security check didn't load." and "Try again") through a shared widget. Retry is manual. |
+| A4-7 | The page scales itself down when the slot is narrower than 300 px (296 px at a 360 dp phone), instead of using the compact size. |
+| A4-8 | Third-party cookies are turned on for this WebView on Android, as Cloudflare's mobile guide shows. This makes `webview_flutter_android` a direct dependency. |
 
 ## Owner actions
 

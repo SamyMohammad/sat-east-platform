@@ -17,7 +17,7 @@ Secrets above, plus (optional now):
 - `SENTRY_AUTH_TOKEN` (secret) and `SENTRY_ORG` (var, repo-level): symbol upload is skipped with a notice if missing.
 - `PLAY_SERVICE_ACCOUNT_JSON` (secret) and `PLAY_UPLOAD_ENABLED=true` (var): enables the Play internal-track upload. Leave off until the first manual upload (section 4).
 
-Vars: staging uses the repo-level `STAGING_*` vars. Prod reads `PROD_SUPABASE_URL` and `PROD_PUBLISHABLE_KEY` from this environment (copied from `production`; re-copy when `sat-prod` is restored), plus `PROD_SENTRY_DSN`, `PROD_POSTHOG_KEY`, `PROD_TURNSTILE_SITE_KEY` when they exist. `STAGING_POSTHOG_KEY` may be empty.
+Vars: staging uses the repo-level `STAGING_*` vars. Prod reads `PROD_SUPABASE_URL` and `PROD_PUBLISHABLE_KEY` from this environment (copied from `production`; re-copy when `sat-prod` is restored), plus `PROD_SENTRY_DSN`, `PROD_POSTHOG_KEY`, `PROD_TURNSTILE_SITE_KEY` and `PROD_WEB_APP_URL` (the prod web app origin, `https://host`) when they exist. `PROD_TURNSTILE_SITE_KEY` must equal the key of the prod web build, and the prod web app with `/app-captcha/` must be deployed before the AAB is built. The workflow fails when a site key is set without a valid `PROD_WEB_APP_URL`. Staging derives its web origin from the repo var `CF_PAGES_PROJECT`. `STAGING_POSTHOG_KEY` may be empty.
 
 ## 3. Building
 - **Staging APK:** Actions → *Android release* → Run workflow on `main`. Artifact `android-staging-*` (installable, signed with the upload key). `versionName` `0.0.<run>`.
