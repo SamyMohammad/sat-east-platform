@@ -29,8 +29,8 @@ class HomeMessageCard extends StatelessWidget {
       ),
       HomeExpired() => (
         HomeCopy.expired,
-        isAccessApp ? null : HomeCopy.activate,
-        AppRoutes.activate,
+        isAccessApp ? null : HomeCopy.browseCourses,
+        AppRoutes.catalogue,
         AppIcons.locked,
       ),
       HomeNotEnrolled() => (
@@ -52,6 +52,12 @@ class HomeMessageCard extends StatelessWidget {
             Text(message, style: Theme.of(context).textTheme.titleLarge),
             if (label != null)
               LoadingButton(label: label, onPressed: () => context.go(route)),
+            if (summary is HomeExpired && !isAccessApp)
+              LoadingButton(
+                label: HomeCopy.activate,
+                onPressed: () => context.go(AppRoutes.activate),
+                variant: AppButtonVariant.tertiary,
+              ),
           ],
         ),
       ),

@@ -28,6 +28,7 @@ abstract final class SkillsCopy {
   static const String notEnrolledBody = LearningCopy.notEnrolledBody;
   static const String expiredTitle = LearningCopy.expiredTitle;
   static const String expiredBody = LearningCopy.expiredBody;
+  static const String expiredBuyBody = LearningCopy.expiredBuyBody;
   static const activateAction = 'Enter activation code';
   static const browseAction = 'Browse courses';
 

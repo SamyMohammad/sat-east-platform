@@ -189,12 +189,20 @@ class _Failed extends StatelessWidget {
       message: CourseMapCopy.notEnrolledBody,
       actionLabel: CourseMapCopy.enterActivationCode,
       onAction: () => context.go(AppRoutes.activate),
-      secondaryActionLabel: 'Browse courses',
+      secondaryActionLabel: CourseMapCopy.browseCourses,
       onSecondaryAction: () => context.go(AppRoutes.catalogue),
     ),
-    ErrorCodes.accessExpired => const EmptyState(
+    ErrorCodes.accessExpired when accessApp => const EmptyState(
       title: CourseMapCopy.expiredTitle,
       message: CourseMapCopy.expiredBody,
+    ),
+    ErrorCodes.accessExpired => EmptyState(
+      title: CourseMapCopy.expiredTitle,
+      message: CourseMapCopy.expiredBuyBody,
+      actionLabel: CourseMapCopy.browseCourses,
+      onAction: () => context.go(AppRoutes.catalogue),
+      secondaryActionLabel: CourseMapCopy.enterActivationCode,
+      onSecondaryAction: () => context.go(AppRoutes.activate),
     ),
     final code => ErrorRetry(
       title: CourseMapCopy.errorTitle,
