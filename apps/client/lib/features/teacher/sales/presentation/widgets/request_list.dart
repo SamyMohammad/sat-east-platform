@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
-import 'package:sat_east_client/core/theme/app_type.dart';
 import 'package:sat_east_client/features/catalogue/domain/entities/price.dart';
 import 'package:sat_east_client/features/catalogue/presentation/price_format.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
@@ -15,6 +14,7 @@ import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_r
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_state.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/sales_copy.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/widgets/sales_pager.dart';
 import 'package:sat_east_client/shared/widgets/app_chip.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
@@ -148,29 +148,14 @@ class _Loaded extends StatelessWidget {
               onTap: () => onOpen(row),
             ),
           ),
-        Wrap(
-          alignment: WrapAlignment.end,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              SalesCopy.pageRange(page.start, page.end, page.total),
-              style: AppType.count,
-            ),
-            IconButton(
-              tooltip: SalesCopy.previousPage,
-              onPressed: page.hasPrevious
-                  ? () => unawaited(cubit.previousPage())
-                  : null,
-              icon: const Icon(AppIcons.previous),
-            ),
-            IconButton(
-              tooltip: SalesCopy.nextPage,
-              onPressed: page.hasNext
-                  ? () => unawaited(cubit.nextPage())
-                  : null,
-              icon: const Icon(AppIcons.next),
-            ),
-          ],
+        SalesPager(
+          start: page.start,
+          end: page.end,
+          total: page.total,
+          onPrevious: page.hasPrevious
+              ? () => unawaited(cubit.previousPage())
+              : null,
+          onNext: page.hasNext ? () => unawaited(cubit.nextPage()) : null,
         ),
       ],
     );

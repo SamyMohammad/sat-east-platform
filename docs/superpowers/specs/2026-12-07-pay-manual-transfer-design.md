@@ -78,7 +78,7 @@ approved --(teacher refunds within refund_window_hours)--> refunded (enrolment r
 
 | # | Decision |
 |---|---|
-| S3-1 | One **Sales** entry in the teacher navigation with tabs Requests, Prices, Assistants; each tab is its own route (`/teacher/sales/requests`, `/teacher/sales/prices`, `/teacher/sales/assistants`). Story 4 adds Coupons and Codes tabs. On phones Sales sits in the drawer, not the bottom nav (five items is the 360 px limit). |
+| S3-1 | One **Sales** entry in the teacher navigation with tabs Requests, Prices, Assistants; each tab is its own route (`/teacher/sales/requests`, `/teacher/sales/prices`, `/teacher/sales/assistants`). Story 4 adds Coupons and Codes tabs (S4-1). On phones Sales sits in the drawer, not the bottom nav (five items is the 360 px limit). |
 | S3-2 | The **assistant** uses the same teacher shell with only Sales → Requests and sign out: no bottom nav, no question-review badge. The router sends an assistant to `/teacher/sales/requests` from sign-in, from any student route and from every other `/teacher` route; auth routes stay reachable. |
 | S3-3 | Refund (PAY-11) stays in story 5 with the refund wording. |
 | S3-4 | Reviewers see a pending badge on Sales: the `total` of `list_payment_requests('under_review', 1)`. No new RPC. Refreshed on navigation and after each approve or reject. |
@@ -89,6 +89,21 @@ approved --(teacher refunds within refund_window_hours)--> refunded (enrolment r
 | S3-9 | `invalid_state` on a decision means someone else already decided it: show "This request was already decided" and refresh. `forbidden` on a decision means the reviewer's own order. The status filter offers Under review (default), Awaiting payment, Approved, Rejected, Expired, Refunded and All; never `cancelled` (the RPC rejects it). |
 
 Found while planning story 3: the screenshot purge after `proof_retention_days` (D5) has no cron job yet; it is a story 5 follow-up.
+
+## Story 4 — coupon admin and codes (decisions 2026-12-12)
+
+| # | Decision |
+|---|---|
+| S4-1 | Tabs follow D11: Requests, Coupons, Codes, Prices, Assistants. Routes: `/teacher/sales/coupons`, `/teacher/sales/codes`, `/teacher/sales/codes/:batchId`. Teacher only, behind `ENABLE_PURCHASE` (S3-7). An assistant is sent to Requests from all three. |
+| S4-2 | Coupon codes are 3-32 characters from `A-Z 0-9 - _`, stored in capitals. The code can't change after creation. A coupon made in SQL may have another shape: it stays editable and its code is resent unchanged. |
+| S4-3 | Discount and course scope are editable until an order uses the coupon, then locked (`in_use`). Max uses, expiry and active are always editable. There is no delete: deactivate instead. Open orders keep their locked amount. |
+| S4-4 | **Owner decision (2026-12-12): a coupon can never make a course free.** Saving an **active** coupon of 100%, or of a fixed amount at or above the price (its course, or the cheapest published course for an "All courses" coupon), fails with `coupon_covers_price`. `create_order` also returns `invalid_coupon` if the result is 0, in case the price drops later. Free access goes through activation codes. |
+| S4-5 | Expiry is a day: the coupon works through the end of that day in the teacher's device time zone. The client sends the next local midnight as a UTC instant. No day means no expiry. |
+| S4-6 | Codes are managed by batch. A batch has a course, a required label (1-120 characters) and 1 to `code_batch_max` (100) codes. `activation_codes.batch_id` ties them together; existing codes are grouped by course, note and creation time. |
+| S4-7 | After generating, the app opens the batch page. It lists every code with its redemption (student name, email, date) and has "Copy unused codes", so codes can be copied again later. |
+| S4-8 | Codes may be generated for a draft course; the form says students can redeem only after it is published. |
+| S4-9 | Activation codes never go into `audit_log`, app logs, analytics or error reports. Audit rows hold ids and counts. |
+| S4-10 | **Owner decision (2026-12-12): the Sales area stays off in the production web build during the beta** (S3-7 unchanged). The codes-only beta keeps generating codes in the SQL editor until the flag is turned on. |
 
 ## Stories (to plan separately)
 

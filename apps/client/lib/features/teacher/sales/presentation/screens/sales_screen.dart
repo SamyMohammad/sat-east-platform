@@ -9,6 +9,8 @@ import 'package:sat_east_client/features/teacher/sales/presentation/sales_copy.d
 /// The Sales tabs, each its own route so they stay deep-linkable (S3-1).
 const List<(String, String)> salesTabs = [
   (SalesCopy.tabRequests, AppRoutes.teacherSalesRequests),
+  (SalesCopy.tabCoupons, AppRoutes.teacherSalesCoupons),
+  (SalesCopy.tabCodes, AppRoutes.teacherSalesCodes),
   (SalesCopy.tabPrices, AppRoutes.teacherSalesPrices),
   (SalesCopy.tabAssistants, AppRoutes.teacherSalesAssistants),
 ];
