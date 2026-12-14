@@ -58,7 +58,9 @@ abstract final class MockCopy {
   static const submitError = "Couldn't submit this module. Try again.";
   static const retrySubmit = 'Retry submit';
   static const backToHub = 'Back to mock exams';
-  static const finishedTitle = 'Mock exam finished';
+  static const reportTitle = 'Mock exam report';
+  static const reportLoading = 'Loading your report';
+  static const viewReport = 'View report';
   static const estimatedScore = 'Estimated score';
   static const rangeUnavailable =
       'A score range is not available for this mock yet.';
@@ -85,6 +87,10 @@ abstract final class MockCopy {
     _ => 'Module 2 was chosen from your Module 1 result.',
   };
 
+  static String missedHeading(int n) => 'Incorrect or unanswered ($n)';
+  static String correctHeading(int n) => 'Correct ($n)';
+  static String reportQuestion(int moduleNo, int number) =>
+      'Module $moduleNo \u00b7 Question $number';
   static String question(int index) => 'Question ${index + 1}';
   static String submitModuleN(int n) => 'Submit module $n';
   static String reviewTitle(int n) => 'Review module $n';

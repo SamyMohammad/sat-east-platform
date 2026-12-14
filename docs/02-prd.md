@@ -126,7 +126,7 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | MCK-01 | SAT mock: 2 modules × 22 Qs × 35 min, adaptive Module 2 (easier/harder) by Module 1 performance. | P0 |
 | MCK-02 | Bluebook-like UI: timer (hide/show), question navigator, mark for review, answer eliminator, reference sheet, Desmos graphing calculator. | P0 |
 | MCK-03 | Mocks assembled from `mock_reserve` pool by blueprint; never repeat a question the student has seen. | P0 |
-| MCK-04 | Estimated score **range** (200–800), per-domain breakdown, time analysis, auto-generated drill set on weak skills. | P0 |
+| MCK-04 | Estimated score **range** (200–800), per-domain breakdown, time analysis, auto-generated drill set on weak skills. *Basic part built: range, per-domain and per-skill breakdown, every question with key and explanation, reopen from the hub. Time analysis and drill set open.* | P0 |
 | MCK-05 | Diagnostic mock at course start. | P1 |
 | MCK-06 | Score history chart; student can log official scores (Bluebook practice tests, real test). | P1 |
 | MCK-07 | EST mock on a separate configurable template (non-adaptive). | P0 for EST launch |

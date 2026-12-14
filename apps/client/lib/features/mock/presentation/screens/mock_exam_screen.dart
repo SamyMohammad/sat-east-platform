@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_finished_view.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_gap_view.dart';
@@ -33,13 +34,26 @@ class MockExamScreen extends StatelessWidget {
   final MockLeaveSink? onConfirmLeave;
 
   @override
-  Widget build(BuildContext context) => BlocProvider<MockExamCubit>(
+  Widget build(BuildContext context) => MultiBlocProvider(
     key: ValueKey(groupId),
-    create: (_) {
-      final cubit = getIt<MockExamCubit>(param1: groupId);
-      unawaited(cubit.start());
-      return cubit;
-    },
+    providers: [
+      BlocProvider<MockExamCubit>(
+        create: (_) {
+          final cubit = getIt<MockExamCubit>(param1: groupId);
+          unawaited(cubit.start());
+          return cubit;
+        },
+      ),
+      // Lazy: created by the first widget that reads it, which is the report
+      // below the score. Nothing loads before the mock is finished.
+      BlocProvider<MockReportCubit>(
+        create: (_) {
+          final cubit = getIt<MockReportCubit>(param1: groupId);
+          unawaited(cubit.load());
+          return cubit;
+        },
+      ),
+    ],
     child: Scaffold(
       body: _LeaveGuard(
         onConfirmLeave: onConfirmLeave,

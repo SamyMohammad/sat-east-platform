@@ -9,12 +9,15 @@ import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_cubit.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_state.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_exam_screen.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_hub_screen.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_pre_exam_screen.dart';
 
 import '../../features/mock/mock_fakes.dart';
+import '../../features/mock/mock_report_fakes.dart';
 import '../../features/mock/presentation/mock_exam_fixture.dart';
 import 'feature_golden_harness.dart';
 
@@ -176,6 +179,32 @@ void _examGoldens() {
     }
   }
 
+  // The report below the score, scrolled to the first wrong card.
+  for (final (brightness, width) in [
+    (Brightness.light, 360.0),
+    (Brightness.dark, 1280.0),
+  ]) {
+    final suffix = '${brightness.name}_${width.toInt()}';
+    testWidgets('MCK-04: golden mock_report_questions_$suffix', (tester) async {
+      await expectFeatureGolden(
+        tester,
+        name: 'mock_report_questions_$suffix',
+        width: width,
+        brightness: brightness,
+        location: '/mock-exams/run/g',
+        child: _examScreen(
+          const MockExamFinished(resultId: 'r1', result: _result),
+        ),
+        interact: (tester) async {
+          await tester.scrollUntilVisible(
+            find.text(MockCopy.reportQuestion(1, 1)),
+            300,
+          );
+        },
+      );
+    });
+  }
+
   // The reference sheet: a bottom sheet at 360, a dialog at 1280.
   for (final (brightness, width) in [
     (Brightness.light, 360.0),
@@ -207,8 +236,13 @@ const List<(Brightness, double)> _all = [
 ];
 
 Widget _examScreen(MockExamState state) => Scaffold(
-  body: BlocProvider<MockExamCubit>.value(
-    value: fakeExamCubit(state),
+  body: MultiBlocProvider(
+    providers: [
+      BlocProvider<MockExamCubit>.value(value: fakeExamCubit(state)),
+      BlocProvider<MockReportCubit>.value(
+        value: fakeReportCubit(MockReportLoaded(fakeMockReport())),
+      ),
+    ],
     child: const MockExamView(),
   ),
 );

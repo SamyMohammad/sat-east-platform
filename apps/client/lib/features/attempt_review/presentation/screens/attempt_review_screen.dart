@@ -12,9 +12,9 @@ import 'package:sat_east_client/core/theme/app_type.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/attempt_review_copy.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/cubit/attempt_review_cubit.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/cubit/attempt_review_state.dart';
-import 'package:sat_east_client/features/attempt_review/presentation/widgets/review_question_card.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
+import 'package:sat_east_client/shared/widgets/review_question_card.dart';
 import 'package:sat_east_client/shared/widgets/skill_breakdown.dart';
 
 class AttemptReviewScreen extends StatelessWidget {
@@ -106,7 +106,7 @@ class AttemptReviewView extends StatelessWidget {
                 for (var i = 0; i < review.questions.length; i++)
                   ReviewQuestionCard(
                     question: review.questions[i],
-                    index: i,
+                    label: AttemptReviewCopy.question(i),
                     keysVisible: review.keysVisible,
                   ),
               ],

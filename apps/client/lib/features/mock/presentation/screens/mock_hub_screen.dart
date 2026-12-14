@@ -98,9 +98,14 @@ class _Loaded extends StatelessWidget {
   final MockHubLoaded state;
 
   /// An unfinished run is resumed before another form can start, and only the
-  /// lowest available form starts (the server picks the same one).
+  /// lowest available form starts (the server picks the same one). A finished
+  /// form opens its report whenever the server sent its group id.
   VoidCallback? _action(BuildContext context, MockHubForm form) {
     final active = state.hub.activeGroup;
+    final reportGroup = form.groupId;
+    if (form.state == MockFormState.finished && reportGroup != null) {
+      return () => context.go(AppRoutes.mockRun(reportGroup));
+    }
     if (form.state == MockFormState.inProgress && active != null) {
       return () => context.go(AppRoutes.mockRun(active));
     }

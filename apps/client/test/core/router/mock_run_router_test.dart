@@ -12,6 +12,8 @@ import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_state.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_exam_screen.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_view.dart';
@@ -19,6 +21,8 @@ import 'package:sat_east_client/shared/widgets/question_view/question_view.dart'
 import '../../features/auth/presentation/screens/auth_screen_harness.dart'
     as auth_screens;
 import '../../features/mock/mock_fakes.dart';
+import '../../features/mock/presentation/mock_exam_fixture.dart'
+    show fakeReportCubit;
 import 'fake_mock_hub_cubit.dart';
 
 class _FakeMockExamCubit extends MockCubit<MockExamState>
@@ -48,6 +52,15 @@ List<String> _registerExamCubit(MockExamState state) {
   });
   addTearDown(() => getIt.unregister<MockExamCubit>());
   return groupIds;
+}
+
+/// `registerFakeMockHubCubit` makes `registerMock` return early, so a run that
+/// reaches a finished state with a result needs its own report cubit fake.
+void _registerReportCubit() {
+  getIt.registerFactoryParam<MockReportCubit, String, void>(
+    (_, _) => fakeReportCubit(const MockReportLoading()),
+  );
+  addTearDown(() => getIt.unregister<MockReportCubit>());
 }
 
 Future<GoRouter> _pumpRun(WidgetTester tester) async {
@@ -145,7 +158,10 @@ void main() {
   });
 
   testWidgets('MCK-01: leaving a finished run does not ask', (tester) async {
-    _registerExamCubit(const MockExamFinished(resultId: 'r1'));
+    _registerExamCubit(
+      const MockExamFinished(resultId: 'r1', result: fakeResult),
+    );
+    _registerReportCubit();
     final router = await _pumpRun(tester);
     router.go(AppRoutes.mockExams);
     await tester.pumpAndSettle();

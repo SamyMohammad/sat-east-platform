@@ -29,4 +29,8 @@ abstract interface class MockRepository {
   Future<Result<MockStage>> submit(String attemptId);
 
   Future<Result<MockResult>> result(String resultId);
+
+  /// The two module attempts of a finished mock (RLS shows them only after
+  /// the mock has a result).
+  Future<Result<List<MockModuleAttempt>>> moduleAttempts(String groupId);
 }

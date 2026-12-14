@@ -20,18 +20,25 @@ MockHub mockHubFromJson(Map<String, Object?> json) {
   );
 }
 
-MockHubForm _hubForm(Map<String, Object?> json) => MockHubForm(
-  formNo: attemptJsonInt(json, 'form_no', min: 1),
-  k: attemptJsonInt(json, 'k', min: 1),
-  need: attemptJsonInt(json, 'need'),
-  state: switch (attemptJsonString(json, 'state')) {
-    'locked' => MockFormState.locked,
-    'available' => MockFormState.available,
-    'in_progress' => MockFormState.inProgress,
-    'finished' => MockFormState.finished,
-    _ => throw const FormatException('state'),
-  },
-);
+MockHubForm _hubForm(Map<String, Object?> json) {
+  final group = json['group_id'];
+  if (group != null && (group is! String || group.trim().isEmpty)) {
+    throw const FormatException('group_id');
+  }
+  return MockHubForm(
+    groupId: group as String?,
+    formNo: attemptJsonInt(json, 'form_no', min: 1),
+    k: attemptJsonInt(json, 'k', min: 1),
+    need: attemptJsonInt(json, 'need'),
+    state: switch (attemptJsonString(json, 'state')) {
+      'locked' => MockFormState.locked,
+      'available' => MockFormState.available,
+      'in_progress' => MockFormState.inProgress,
+      'finished' => MockFormState.finished,
+      _ => throw const FormatException('state'),
+    },
+  );
+}
 
 MockStage mockStageFromJson(Map<String, Object?> json) {
   final groupId = attemptJsonId(json, 'group_id');
@@ -111,3 +118,10 @@ DomainScore _domain(Map<String, Object?> json) {
     total: total,
   );
 }
+
+/// Parses one `attempts` row (`id`, `module_no`) of a mock module.
+MockModuleAttempt mockModuleAttemptFromJson(Map<String, Object?> json) =>
+    MockModuleAttempt(
+      moduleNo: _moduleNo(json),
+      attemptId: attemptJsonId(json, 'id'),
+    );

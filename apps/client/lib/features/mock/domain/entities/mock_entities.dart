@@ -10,6 +10,7 @@ final class MockHubForm extends Equatable {
     required this.k,
     required this.need,
     required this.state,
+    this.groupId,
   });
 
   final int formNo;
@@ -17,8 +18,11 @@ final class MockHubForm extends Equatable {
   final int need;
   final MockFormState state;
 
+  /// The mock's group id; set by the server only for a finished form.
+  final String? groupId;
+
   @override
-  List<Object?> get props => [formNo, k, need, state];
+  List<Object?> get props => [formNo, k, need, state, groupId];
 }
 
 final class MockHub extends Equatable {
@@ -186,4 +190,15 @@ final class MockResult extends Equatable {
     estHigh,
     domains,
   ];
+}
+
+/// One module attempt of a finished mock, to fetch its review.
+final class MockModuleAttempt extends Equatable {
+  const MockModuleAttempt({required this.moduleNo, required this.attemptId});
+
+  final int moduleNo;
+  final String attemptId;
+
+  @override
+  List<Object?> get props => [moduleNo, attemptId];
 }

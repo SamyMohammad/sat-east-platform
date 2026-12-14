@@ -26,6 +26,7 @@ MockRepositoryImpl _repo(
   MockRemoteDataSource(
     (rpc ?? FakeRpc()).call,
     readResult: (_) async => resultRowJson(),
+    readAttempts: (_) async => moduleAttemptRowsJson(),
   ),
   listEnrollments: () async => enrollments,
 );
@@ -85,5 +86,12 @@ void main() {
     expect(hub.activeGroup, groupId);
     final result = (await repo.result(resultId) as Success<MockResult>).value;
     expect(result.rawM2, 15);
+  });
+
+  group('moduleAttempts', () {
+    test('MCK-04: passes the data source result through', () async {
+      final result = await _repo(const Success([])).moduleAttempts('g');
+      expect((result as Success<List<MockModuleAttempt>>).value, hasLength(2));
+    });
   });
 }

@@ -12,6 +12,8 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
+import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_state.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_exam_screen.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
@@ -20,6 +22,7 @@ import 'package:sat_east_client/shared/widgets/question_view/question_view.dart'
 import 'package:sat_east_client/shared/widgets/question_view/question_view_mode.dart';
 
 import '../mock_fakes.dart';
+import 'mock_exam_fixture.dart' show fakeReportCubit;
 
 class _MockExamCubit extends MockCubit<MockExamState>
     implements MockExamCubit {}
@@ -81,8 +84,13 @@ Future<GoRouter> _pump(
                 onConfirmLeave: onConfirmLeave,
               )
             : Scaffold(
-                body: BlocProvider<MockExamCubit>.value(
-                  value: cubit,
+                body: MultiBlocProvider(
+                  providers: [
+                    BlocProvider<MockExamCubit>.value(value: cubit),
+                    BlocProvider<MockReportCubit>.value(
+                      value: fakeReportCubit(const MockReportLoading()),
+                    ),
+                  ],
                   child: const MockExamView(),
                 ),
               ),
@@ -399,9 +407,52 @@ void main() {
     stream.add(const MockExamFinished(resultId: 'r1', result: fakeResult));
     await tester.pump();
     await tester.pump();
-    expect(find.text(MockCopy.finishedTitle), findsOneWidget);
+    expect(find.text(MockCopy.reportTitle), findsOneWidget);
     expect(find.text(MockCopy.backToHub), findsOneWidget);
   });
+
+  testWidgets(
+    'MCK-04: the report cubit is created only when the result is shown',
+    (tester) async {
+      final stream = StreamController<MockExamState>();
+      addTearDown(stream.close);
+      final exam = _cubit(_module(), stream: stream.stream);
+      final report = fakeReportCubit(const MockReportLoading());
+      final reportGroups = <String>[];
+      getIt
+        ..registerFactoryParam<MockExamCubit, String, void>((_, _) => exam)
+        ..registerFactoryParam<MockReportCubit, String, void>((groupId, _) {
+          reportGroups.add(groupId);
+          return report;
+        });
+      addTearDown(() async {
+        await getIt.unregister<MockExamCubit>();
+        await getIt.unregister<MockReportCubit>();
+      });
+      await _pump(tester, exam, screen: true);
+      expect(reportGroups, isEmpty);
+
+      stream.add(
+        MockExamGap(
+          groupId: fakeGroupId,
+          gapUntil: _serverNow,
+          remaining: const Duration(minutes: 10),
+        ),
+      );
+      await tester.pump();
+      expect(reportGroups, isEmpty);
+
+      stream.add(const MockExamFinished(resultId: 'r1'));
+      await tester.pump();
+      expect(reportGroups, isEmpty);
+
+      stream.add(const MockExamFinished(resultId: 'r1', result: fakeResult));
+      await tester.pump();
+      await tester.pump();
+      expect(reportGroups, [fakeGroupId]);
+      verify(report.load).called(1);
+    },
+  );
 
   group('MCK-01: leave confirmation', () {
     Future<Future<bool> Function()> pumpScreen(

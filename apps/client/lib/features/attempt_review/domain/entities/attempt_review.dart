@@ -1,6 +1,9 @@
 import 'package:equatable/equatable.dart';
-import 'package:sat_east_client/core/attempts/attempt_question.dart';
+import 'package:sat_east_client/core/attempts/review_question.dart';
 import 'package:sat_east_client/core/attempts/skill_result.dart';
+
+export 'package:sat_east_client/core/attempts/review_question.dart'
+    show ReviewQuestion;
 
 class AttemptReview extends Equatable {
   const AttemptReview({
@@ -31,37 +34,5 @@ class AttemptReview extends Equatable {
     passed,
     questions,
     skills,
-  ];
-}
-
-class ReviewQuestion extends Equatable {
-  const ReviewQuestion({
-    required this.id,
-    required this.stemMd,
-    required this.choices,
-    required this.myAnswer,
-    required this.isCorrect,
-    required this.timeMs,
-    this.key,
-    this.explanationMd,
-  });
-  final String id;
-  final String stemMd;
-  final List<AttemptChoice> choices;
-  final String? myAnswer;
-  final bool isCorrect;
-  final int timeMs;
-  final String? key;
-  final String? explanationMd;
-  @override
-  List<Object?> get props => [
-    id,
-    stemMd,
-    choices,
-    myAnswer,
-    isCorrect,
-    timeMs,
-    key,
-    explanationMd,
   ];
 }

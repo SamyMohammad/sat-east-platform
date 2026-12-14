@@ -8,13 +8,25 @@ const resultId = '44444444-4444-4444-4444-444444444444';
 Map<String, Object?> hubJson() => {
   'passed_topics': 7,
   'forms': [
-    {'form_no': 1, 'k': 1, 'need': 3, 'state': 'finished'},
+    {
+      'form_no': 1,
+      'k': 1,
+      'need': 3,
+      'state': 'finished',
+      'group_id': groupId,
+    },
     {'form_no': 2, 'k': 2, 'need': 6, 'state': 'in_progress'},
     {'form_no': 3, 'k': 3, 'need': 7, 'state': 'available'},
     {'form_no': 4, 'k': 4, 'need': 12, 'state': 'locked'},
   ],
   'active_group': groupId,
 };
+
+/// Rows of the `attempts` read of a finished mock.
+List<Map<String, Object?>> moduleAttemptRowsJson() => [
+  {'id': attemptId, 'module_no': 1},
+  {'id': '55555555-5555-5555-5555-555555555555', 'module_no': 2},
+];
 
 Map<String, Object?> moduleJson({List<Object?>? answers}) => {
   'stage': 'module',

@@ -17,6 +17,7 @@ const fakeHub = MockHub(
       k: 1,
       need: 3,
       state: MockFormState.finished,
+      groupId: fakeGroupId,
     ),
     MockHubForm(
       formNo: 2,
@@ -57,7 +58,13 @@ abstract final class MockHubFixtures {
   static const allStates = MockHub(
     passedTopics: 7,
     forms: [
-      MockHubForm(formNo: 1, k: 1, need: 3, state: MockFormState.finished),
+      MockHubForm(
+        formNo: 1,
+        k: 1,
+        need: 3,
+        state: MockFormState.finished,
+        groupId: fakeGroupId,
+      ),
       MockHubForm(formNo: 2, k: 2, need: 6, state: MockFormState.inProgress),
       MockHubForm(formNo: 3, k: 3, need: 7, state: MockFormState.available),
       MockHubForm(formNo: 4, k: 4, need: 12, state: MockFormState.locked),
@@ -178,6 +185,12 @@ class FakeMockRepository implements MockRepository {
   final resultQueue = <Result<MockResult>>[];
   final resultCalls = <String>[];
 
+  Result<List<MockModuleAttempt>> moduleAttemptsResult = const Success([
+    MockModuleAttempt(moduleNo: 1, attemptId: 'attempt-1'),
+    MockModuleAttempt(moduleNo: 2, attemptId: 'attempt-2'),
+  ]);
+  final moduleAttemptsCalls = <String>[];
+
   @override
   Future<Result<String?>> satCourseId() async {
     courseCalls++;
@@ -242,6 +255,14 @@ class FakeMockRepository implements MockRepository {
     submitCalls.add(attemptId);
     await submitGate?.future;
     return submitQueue.isEmpty ? submitResult : submitQueue.removeAt(0);
+  }
+
+  @override
+  Future<Result<List<MockModuleAttempt>>> moduleAttempts(
+    String groupId,
+  ) async {
+    moduleAttemptsCalls.add(groupId);
+    return moduleAttemptsResult;
   }
 
   @override
