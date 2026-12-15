@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/catalogue/presentation/widgets/catalogue_frame.dart';
 import 'package:sat_east_client/features/payments/presentation/cubit/checkout_cubit.dart';
@@ -93,11 +94,23 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<CheckoutCubit>();
     return switch (state) {
-      final CheckoutChoose choose => ChooseCard(
-        state: choose,
-        now: now,
-        onBuy: (method, date, coupon) =>
-            unawaited(cubit.createOrder(method, date, coupon: coupon)),
+      final CheckoutChoose choose => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s3,
+        children: [
+          ChooseCard(
+            state: choose,
+            now: now,
+            onBuy: (method, date, coupon) =>
+                unawaited(cubit.createOrder(method, date, coupon: coupon)),
+          ),
+          Text(
+            PaymentsCopy.refundNote,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.appColors.inkSecondary,
+            ),
+          ),
+        ],
       ),
       CheckoutAwaitingPayment(
         :final order,

@@ -24,6 +24,10 @@ abstract interface class SalesRepository {
   /// [reason] is 1-500 characters, already trimmed.
   Future<Result<void>> reject(String orderId, String reason);
 
+  /// Refunds an approved order and removes the student's access. Fails with
+  /// `refund_window_closed`, `invalid_state` or `forbidden` (assistants).
+  Future<Result<void>> refund(String orderId);
+
   /// The proof screenshot's bytes. A missing object fails with
   /// `ErrorCodes.proofNotFound`.
   Future<Result<Uint8List>> downloadProof(String path);

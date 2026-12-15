@@ -55,6 +55,12 @@ class SalesRemoteDataSource {
     _expectOk,
   );
 
+  Future<Result<void>> refund(String orderId) => _call(
+    'teacher_refund_order',
+    {'p_order_id': orderId},
+    _expectOk,
+  );
+
   Future<Result<List<CoursePrice>>> listPrices() =>
       _call('teacher_list_prices', const {}, coursePricesFromJson);
 

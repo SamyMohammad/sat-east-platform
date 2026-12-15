@@ -15,6 +15,7 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
+import '../../settings/settings_fixtures.dart';
 import '../sales_fixtures.dart';
 
 const _warning =
@@ -22,6 +23,34 @@ const _warning =
     '\u2014 screenshots are easy to fake.';
 
 late FakeSalesRepository repo;
+late FakeTeacherSettingsRepository settings;
+
+// Approved at 12:00 UTC; the refund window (24 h) is open until the next day.
+final _decidedAt = DateTime.utc(2026, 12, 9, 12);
+late DateTime _clock;
+
+void _approvedOrder({String? decidedAt}) {
+  repo.pages['approved'] = {
+    1: pageOf([
+      request(
+        status: 'approved',
+        extra: {'decided_at': decidedAt ?? _decidedAt.toIso8601String()},
+      ),
+    ]),
+  };
+}
+
+Future<void> _openApproved(
+  WidgetTester tester, {
+  bool assistant = false,
+}) async {
+  await _pump(tester, width: 1280, assistant: assistant);
+  await _tap(tester, find.widgetWithText(FilterChip, 'Approved'));
+  await _tap(tester, find.text('Sara Ali'));
+}
+
+Finder _inDialog(Finder finder) =>
+    find.descendant(of: find.byType(AlertDialog), matching: finder);
 
 Future<GoRouter> _pump(
   WidgetTester tester, {
@@ -41,6 +70,7 @@ Future<GoRouter> _pump(
           key: ValueKey(state.uri.toString()),
           query: state.uri.queryParameters,
           orderId: state.pathParameters['orderId'],
+          canRefund: !assistant,
         ),
       ),
     ),
@@ -93,7 +123,10 @@ void main() {
         ),
       ]),
     };
-    registerSalesFakes(repository: repo);
+    settings = FakeTeacherSettingsRepository()
+      ..loadResult = Success(refundWindowSpecs());
+    _clock = _decidedAt.add(const Duration(hours: 8));
+    registerSalesFakes(repository: repo, settings: settings, now: () => _clock);
   });
   tearDown(unregisterSalesFakes);
 
@@ -302,9 +335,7 @@ void main() {
       expect(repo.listCalls.length, listCalls);
     });
 
-    testWidgets('PAY-03: a missing screenshot is not an error', (
-      tester,
-    ) async {
+    testWidgets('PAY-03: a missing screenshot is not an error', (tester) async {
       repo.proofResult = const Failure(AppError(ErrorCodes.proofNotFound));
       await _pump(tester, width: 1280);
       await _tap(tester, find.text('Sara Ali'));
@@ -386,6 +417,115 @@ void main() {
       expect(_button('Reject'), findsNothing);
     });
 
+    testWidgets('PAY-11: an approved order inside the window can be refunded', (
+      tester,
+    ) async {
+      _approvedOrder();
+      await _openApproved(tester);
+      expect(_button('Refund'), findsOneWidget);
+      expect(_button('Approve'), findsNothing);
+      expect(settings.loads, 1);
+    });
+
+    testWidgets('PAY-11: no Refund button once the window has closed', (
+      tester,
+    ) async {
+      _approvedOrder();
+      _clock = _decidedAt.add(const Duration(hours: 24));
+      await _openApproved(tester);
+      expect(find.text('REF-o1'), findsOneWidget);
+      expect(_button('Refund'), findsNothing);
+    });
+
+    testWidgets('PAY-11: no Refund button when the window did not load', (
+      tester,
+    ) async {
+      _approvedOrder();
+      settings.loadResult = const Failure(AppError(ErrorCodes.network));
+      await _openApproved(tester);
+      expect(find.text('REF-o1'), findsOneWidget);
+      expect(_button('Refund'), findsNothing);
+    });
+
+    testWidgets('PAY-11: no Refund button without a decision time', (
+      tester,
+    ) async {
+      repo.pages['approved'] = {
+        1: pageOf([request(status: 'approved')]),
+      };
+      await _openApproved(tester);
+      expect(find.text('REF-o1'), findsOneWidget);
+      expect(_button('Refund'), findsNothing);
+    });
+
+    for (final status in ['under_review', 'rejected', 'refunded', 'expired']) {
+      testWidgets('PAY-11: no Refund button when $status', (tester) async {
+        repo.pages['under_review'] = {
+          1: pageOf([
+            request(
+              status: status,
+              extra: {'decided_at': _decidedAt.toIso8601String()},
+            ),
+          ]),
+        };
+        await _pump(tester, width: 1280);
+        await _tap(tester, find.text('Sara Ali'));
+        expect(find.text('REF-o1'), findsOneWidget);
+        expect(_button('Refund'), findsNothing);
+      });
+    }
+
+    testWidgets('PAY-11: an assistant never sees Refund', (tester) async {
+      _approvedOrder();
+      await _openApproved(tester, assistant: true);
+      expect(find.text('REF-o1'), findsOneWidget);
+      expect(_button('Refund'), findsNothing);
+      expect(settings.loads, 0, reason: 'teacher-only RPC is not called');
+    });
+
+    testWidgets('PAY-11: refund asks first and says money goes back outside', (
+      tester,
+    ) async {
+      _approvedOrder();
+      await _openApproved(tester);
+      await _tap(tester, _button('Refund'));
+      expect(find.text('Refund this order?'), findsOneWidget);
+      expect(find.textContaining('outside the platform'), findsOneWidget);
+      expect(find.textContaining('InstaPay or wallet'), findsOneWidget);
+      expect(repo.refunded, isEmpty);
+      await _tap(tester, _inDialog(find.text('Cancel')));
+      expect(repo.refunded, isEmpty);
+    });
+
+    testWidgets('PAY-11: confirming refunds, shows the snackbar, refreshes', (
+      tester,
+    ) async {
+      _approvedOrder();
+      repo.pendingValue = 1;
+      await _openApproved(tester);
+      final listCalls = repo.listCalls.length;
+      final countCalls = repo.pendingCalls;
+      await _tap(tester, _button('Refund'));
+      await _tap(tester, _inDialog(_button('Refund')));
+      expect(repo.refunded, ['o1']);
+      expect(find.text('Order refunded'), findsOneWidget);
+      expect(repo.listCalls.length, listCalls + 1, reason: 'list refreshed');
+      expect(repo.pendingCalls, countCalls + 1, reason: 'badge refreshed');
+    });
+
+    testWidgets('PAY-11: refund_window_closed shows its copy', (tester) async {
+      _approvedOrder();
+      repo.decisionResult = const Failure(
+        AppError(ErrorCodes.refundWindowClosed),
+      );
+      await _openApproved(tester);
+      final listCalls = repo.listCalls.length;
+      await _tap(tester, _button('Refund'));
+      await _tap(tester, _inDialog(_button('Refund')));
+      expect(find.text('The refund window has closed'), findsOneWidget);
+      expect(repo.listCalls.length, listCalls, reason: 'no refresh');
+    });
+
     testWidgets('ADM-08: an assistant gets the same Requests tab', (
       tester,
     ) async {
@@ -399,9 +539,7 @@ void main() {
   });
 
   group('PAY-03 full-screen detail at 360', () {
-    testWidgets('PAY-03: tapping a row opens the detail route', (
-      tester,
-    ) async {
+    testWidgets('PAY-03: tapping a row opens the detail route', (tester) async {
       final router = await _pump(tester, width: 360);
       await _tap(tester, find.text('Omar Hany'));
       expect(

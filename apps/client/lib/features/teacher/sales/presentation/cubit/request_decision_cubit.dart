@@ -3,7 +3,7 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_state.dart';
 
-/// Approves or rejects one request. The screen listens for
+/// Approves, rejects or refunds one request. The screen listens for
 /// [RequestDecisionStateX.needsRefresh] and re-reads the list and the badge.
 class RequestDecisionCubit extends Cubit<RequestDecisionState> {
   RequestDecisionCubit(this._repository) : super(const RequestDecisionIdle());
@@ -14,6 +14,10 @@ class RequestDecisionCubit extends Cubit<RequestDecisionState> {
     RequestDecision.approve,
     () => _repository.approve(orderId),
   );
+
+  /// Refunds an approved order; the server enforces the refund window.
+  Future<void> refund(String orderId) =>
+      _run(RequestDecision.refund, () => _repository.refund(orderId));
 
   /// [reason] is trimmed and must be 1-500 characters (the server re-checks).
   Future<void> reject(String orderId, String reason) async {
