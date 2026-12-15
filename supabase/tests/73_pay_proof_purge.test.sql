@@ -2,7 +2,7 @@
 -- From templates/test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(22);
 
 select tests.create_supabase_user('pay73_a', 'pay73_a@example.test');
 select tests.create_supabase_user('pay73_b', 'pay73_b@example.test');
@@ -114,6 +114,13 @@ select is((select count(*)::int from net.http_request_queue), 0, 'PAY-02: no HTT
 
 select vault.create_secret('http://api.example.test/', 'project_url');
 select vault.create_secret('pay73-cron-secret', 'cron_secret');
+select ok(public.service_cron_secret_ok('pay73-cron-secret'), 'PAY-02: the Vault cron secret is accepted');
+select ok(not public.service_cron_secret_ok('wrong') and not public.service_cron_secret_ok('')
+  and not public.service_cron_secret_ok(null), 'PAY-02: a wrong or empty cron secret is refused');
+select ok(not has_function_privilege('authenticated', 'public.service_cron_secret_ok(text)', 'execute')
+  and not has_function_privilege('anon', 'public.service_cron_secret_ok(text)', 'execute')
+  and has_function_privilege('service_role', 'public.service_cron_secret_ok(text)', 'execute'),
+  'PAY-02: only the service role checks the cron secret');
 select isnt(private.request_proof_purge(), null::bigint, 'PAY-02: with the secrets the job calls the Edge Function');
 select is((select url || ' ' || (headers ->> 'x-cron-secret') from net.http_request_queue),
   'http://api.example.test/functions/v1/api/cron/purge-proofs pay73-cron-secret',

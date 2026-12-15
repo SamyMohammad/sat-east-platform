@@ -106,7 +106,6 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    - `SENTRY_ENVIRONMENT`
    - `BREVO_API_KEY`
    - `BREVO_SENDER_EMAIL`
-   - `CRON_SECRET`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
 
@@ -123,13 +122,13 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    `BREVO_SENDER_EMAIL` a sender address verified in Brevo (domain or single
    sender); without both, payment emails are skipped and payments still work.
    No LLM/Desmos secret is read by the current functions.
-5. Proof screenshot purge (PAY-02, `purge-payment-proofs`): generate `CRON_SECRET` with
-   `openssl rand -base64 32` and paste it into Secrets. In **SQL Editor**, store the same
-   value and the project URL in Vault once (replace the placeholders; nothing else reads them):
+5. Proof screenshot purge (PAY-02, `purge-payment-proofs`): no Edge secret is needed. In
+   **SQL Editor**, store the project URL and a random cron secret in Vault once (replace
+   `<project-ref>`). The secret is generated inside the database and has no other copy:
 
    ```sql
    select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
-   select vault.create_secret('<the CRON_SECRET value>', 'cron_secret');
+   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'base64'), 'cron_secret');
    ```
 
    Without both Vault secrets the daily job logs a warning and deletes nothing.

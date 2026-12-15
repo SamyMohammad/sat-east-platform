@@ -52,10 +52,10 @@ export type Deps = {
   /** service_role RPC (no user): get_payment_email_facts and release_payment_email only. */
   adminRpc?: Caller['rpc'];
   /**
-   * PAY-02 proof purge (pg_cron -> POST /cron/purge-proofs). Undefined when CRON_SECRET or the
-   * service key is missing: the route then refuses and the screenshots stay.
+   * PAY-02 proof purge (pg_cron -> POST /cron/purge-proofs): removes objects from the proof bucket
+   * with the service role. Undefined when the service key is missing: the route then refuses.
    */
-  proofPurge?: { secret: string; remove: (names: string[]) => Promise<void> };
+  proofPurge?: { remove: (names: string[]) => Promise<void> };
   /** EdgeRuntime.waitUntil: send after responding (docs/16 §8). Absent -> the route awaits the send. */
   waitUntil?: (task: Promise<unknown>) => void;
   /** Undefined when video secrets are unavailable; other routes remain usable. */
@@ -70,16 +70,6 @@ export type Deps = {
 
 // {user_id}/{order_id}/{file}, as private.proof_upload_allowed accepts it.
 const PROOF_OBJECT = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,100}$/;
-
-/** Constant-time comparison of two secrets (hashing first hides the length). */
-async function sameSecret(a: string, b: string): Promise<boolean> {
-  const enc = new TextEncoder();
-  const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest('SHA-256', enc.encode(v))));
-  const xa = new Uint8Array(x), ya = new Uint8Array(y);
-  let diff = 0;
-  for (let i = 0; i < xa.length; i++) diff |= xa[i] ^ ya[i];
-  return diff === 0;
-}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HLS = { 'content-type': 'application/vnd.apple.mpegurl', 'cache-control': 'no-store' };
@@ -326,9 +316,15 @@ export function createApp(deps: Deps) {
       await deps.reportError(new Error('Proof purge is not configured.'), { route: 'cron/purge-proofs' });
       return fail(c, 'internal', 'Proof purge is not configured.');
     }
-    if (!(await sameSecret(c.req.header('x-cron-secret') ?? '', purge.secret))) {
-      return fail(c, 'forbidden', 'Not allowed.');
+    // The secret lives only in Vault; the database compares it (service_cron_secret_ok).
+    const secret = c.req.header('x-cron-secret') ?? '';
+    if (secret === '' || secret.length > 200) return fail(c, 'forbidden', 'Not allowed.');
+    const check = await adminRpc('service_cron_secret_ok', { p_secret: secret }).catch(() => null);
+    if (!check || check.error) {
+      await deps.reportError(new Error('Cron secret check failed.'), { route: 'cron/purge-proofs' });
+      return fail(c, 'internal', 'Something went wrong.');
     }
+    if (check.data !== true) return fail(c, 'forbidden', 'Not allowed.');
     try {
       const due = await adminRpc('service_due_payment_proofs', {});
       if (due.error || !Array.isArray(due.data)) throw new Error('Due proofs lookup failed.');

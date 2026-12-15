@@ -57,16 +57,14 @@ function adminRpcFromEnv(): Deps['adminRpc'] {
   };
 }
 
-// PAY-02 proof purge: the cron secret (also in Vault as `cron_secret`) and a service-role Storage
-// client. Missing -> undefined: the route refuses and nothing is deleted.
+// PAY-02 proof purge: a service-role Storage client. Missing key -> undefined: the route refuses
+// and nothing is deleted. The cron secret is checked in the database (Vault), not here.
 function proofPurgeFromEnv(): Deps['proofPurge'] {
-  const secret = Deno.env.get('CRON_SECRET')?.trim();
   const url = Deno.env.get('SUPABASE_URL')?.trim();
   const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
-  if (!secret || !url || !key) return undefined;
+  if (!url || !key) return undefined;
   const admin = createAdminClient({ env: { url, secretKeys: { default: key } } });
   return {
-    secret,
     async remove(names) {
       const { error } = await admin.storage.from('payment-proofs').remove(names);
       if (error) throw new Error('Proof removal failed.');

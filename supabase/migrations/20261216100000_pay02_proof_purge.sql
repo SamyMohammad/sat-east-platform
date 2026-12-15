@@ -4,8 +4,10 @@
 -- Storage objects can't be deleted with SQL: storage.protect_delete() blocks it, and a SQL delete
 -- would orphan the file in the bucket. So pg_cron finds due screenshots and asks the `api` Edge
 -- Function (POST /api/cron/purge-proofs, shared secret) to remove them through the Storage API;
--- the function then marks the proof rows. The project URL and the secret live in Vault
--- (docs/16 §8): `project_url` and `cron_secret`. Without them the job does nothing.
+-- the function then marks the proof rows. The project URL and the secret live only in Vault:
+-- `project_url` and `cron_secret` (docs/setup/prod.md §4). The function checks the secret it
+-- receives against Vault through service_cron_secret_ok, so no copy exists outside the database.
+-- Without the Vault secrets the job does nothing.
 --
 -- Sections: 1 pg_net | 2 proof column | 3 setting | 4 due helper | 5 service RPCs | 6 cron.
 
@@ -95,6 +97,23 @@ as $$
 $$;
 revoke execute on function public.service_mark_purged_proofs() from public, anon, authenticated;
 grant execute on function public.service_mark_purged_proofs() to service_role;
+
+-- The `api` function's check of the x-cron-secret header. Hashing first keeps the comparison from
+-- depending on where the values differ. False when the secret is not set.
+create or replace function public.service_cron_secret_ok(p_secret text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(p_secret, '') <> ''
+     and exists (select 1 from vault.decrypted_secrets ds
+                 where ds.name = 'cron_secret' and coalesce(ds.decrypted_secret, '') <> ''
+                   and extensions.digest(ds.decrypted_secret, 'sha256') = extensions.digest(p_secret, 'sha256'));
+$$;
+revoke execute on function public.service_cron_secret_ok(text) from public, anon, authenticated;
+grant execute on function public.service_cron_secret_ok(text) to service_role;
 
 -- 6. Cron (pattern 20261207100200_pay02_order_rpcs.sql §4) -------------------------------------------
 -- Marks rows a previous run deleted but could not mark, then asks the Edge Function to delete the
