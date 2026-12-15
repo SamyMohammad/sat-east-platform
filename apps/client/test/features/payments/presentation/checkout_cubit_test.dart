@@ -11,6 +11,7 @@ import 'package:sat_east_client/features/catalogue/domain/entities/price.dart';
 import 'package:sat_east_client/features/catalogue/domain/repositories/catalogue_repository.dart';
 import 'package:sat_east_client/features/payments/data/models/order_model.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:sat_east_client/features/payments/domain/entities/purchase_status.dart';
 import 'package:sat_east_client/features/payments/domain/payment_limits.dart';
@@ -71,6 +72,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(PaymentMethod.instapay);
+    registerFallbackValue(PaymentEmailEvent.requested);
     registerFallbackValue(DateTime(2026));
     registerFallbackValue(image());
   });
@@ -84,6 +86,9 @@ void main() {
       () => catalogue.getCoursePage('sat-math'),
     ).thenAnswer((_) async => const Success(course));
     stubOrders(const []);
+    when(
+      () => payments.notifyPayment(any(), any()),
+    ).thenAnswer((_) async => const Success(null));
   });
 
   CheckoutChoose choose({
@@ -141,9 +146,9 @@ void main() {
       'history read fails -> choose without a notice',
       build: () {
         stubStatus(const PurchaseNone());
-        when(() => payments.getMyOrders(courseId: 'course-1')).thenAnswer(
-          (_) async => const Failure(AppError(ErrorCodes.network)),
-        );
+        when(
+          () => payments.getMyOrders(courseId: 'course-1'),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
         return build();
       },
       act: (c) => c.load('sat-math'),
@@ -194,9 +199,7 @@ void main() {
       'awaiting order without receiver -> failed internal',
       build: () {
         stubStatus(
-          PurchaseAwaitingPayment(
-            orderFromJson(orderJson(receiver: null)),
-          ),
+          PurchaseAwaitingPayment(orderFromJson(orderJson(receiver: null))),
         );
         return build();
       },
@@ -214,10 +217,7 @@ void main() {
         return build();
       },
       act: (c) => c.load('sat-math'),
-      expect: () => [
-        const CheckoutLoading(),
-        isA<CheckoutUnderReview>(),
-      ],
+      expect: () => [const CheckoutLoading(), isA<CheckoutUnderReview>()],
     );
 
     blocTest<CheckoutCubit, CheckoutState>(
@@ -258,9 +258,9 @@ void main() {
     blocTest<CheckoutCubit, CheckoutState>(
       'purchase status fails -> failed',
       build: () {
-        when(() => status('course-1')).thenAnswer(
-          (_) async => const Failure(AppError(ErrorCodes.network)),
-        );
+        when(
+          () => status('course-1'),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
         return build();
       },
       act: (c) => c.load('sat-math'),
@@ -412,9 +412,7 @@ void main() {
           await c.createOrder(PaymentMethod.instapay, bad);
         },
         skip: 2,
-        expect: () => [
-          choose(error: const AppError(ErrorCodes.invalidInput)),
-        ],
+        expect: () => [choose(error: const AppError(ErrorCodes.invalidInput))],
         verify: (_) => verifyNever(
           () => payments.createOrder(
             courseId: any(named: 'courseId'),
@@ -500,9 +498,9 @@ void main() {
     blocTest<CheckoutCubit, CheckoutState>(
       'failure keeps the order with actionError',
       build: () {
-        when(() => payments.cancelOrder('order-1')).thenAnswer(
-          (_) async => const Failure(AppError(ErrorCodes.network)),
-        );
+        when(
+          () => payments.cancelOrder('order-1'),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
         return build();
       },
       act: (c) async {
@@ -697,6 +695,56 @@ void main() {
     );
 
     blocTest<CheckoutCubit, CheckoutState>(
+      'PAY-12: success notifies the teacher once',
+      build: () {
+        stubSubmit(const Success(null));
+        return build();
+      },
+      act: (c) async {
+        await ready(c);
+        stubStatus(PurchaseUnderReview(order('under_review')));
+        await c.submitProof('REF1234', '0100');
+      },
+      verify: (_) => verify(
+        () => payments.notifyPayment('order-1', PaymentEmailEvent.requested),
+      ).called(1),
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'PAY-12: a failed email does not change the outcome',
+      build: () {
+        stubSubmit(const Success(null));
+        when(
+          () => payments.notifyPayment(any(), any()),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.internal)));
+        return build();
+      },
+      act: (c) async {
+        await ready(c);
+        stubStatus(PurchaseUnderReview(order('under_review')));
+        await c.submitProof('REF1234', '0100');
+      },
+      skip: 3,
+      expect: () => [
+        isA<CheckoutAwaitingPayment>(),
+        isA<CheckoutUnderReview>(),
+      ],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'PAY-12: a failed submit sends no email',
+      build: () {
+        stubSubmit(const Failure(AppError(ErrorCodes.duplicateReference)));
+        return build();
+      },
+      act: (c) async {
+        await ready(c);
+        await c.submitProof('REF1234', '0100');
+      },
+      verify: (_) => verifyNever(() => payments.notifyPayment(any(), any())),
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
       'server failure keeps the form and the draft',
       build: () {
         stubSubmit(const Failure(AppError(ErrorCodes.duplicateReference)));
@@ -809,9 +857,9 @@ void main() {
       },
       act: (c) async {
         await c.load('sat-math');
-        when(() => status('course-1')).thenAnswer(
-          (_) async => const Failure(AppError(ErrorCodes.network)),
-        );
+        when(
+          () => status('course-1'),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
         await c.refresh();
       },
       skip: 2,
@@ -877,9 +925,9 @@ void main() {
       act: (c) async {
         await toAwaiting(c);
         await c.pickProof();
-        when(() => status('course-1')).thenAnswer(
-          (_) async => const Failure(AppError(ErrorCodes.network)),
-        );
+        when(
+          () => status('course-1'),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
         await c.submitProof('REF1234', '0100');
       },
       skip: 3,
@@ -905,9 +953,9 @@ void main() {
       },
       act: (c) async {
         await toAwaiting(c);
-        when(() => status('course-1')).thenAnswer(
-          (_) async => const Failure(AppError(ErrorCodes.network)),
-        );
+        when(
+          () => status('course-1'),
+        ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
         await c.cancelOrder();
       },
       skip: 2,
@@ -937,10 +985,7 @@ void main() {
         await first;
       },
       // The second identical loading state is de-duplicated by Bloc.
-      expect: () => [
-        const CheckoutLoading(),
-        const CheckoutEnrolled(course),
-      ],
+      expect: () => [const CheckoutLoading(), const CheckoutEnrolled(course)],
     );
 
     blocTest<CheckoutCubit, CheckoutState>(

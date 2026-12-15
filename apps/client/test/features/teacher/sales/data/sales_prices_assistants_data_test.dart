@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/transfer_details_model.dart';
 import 'package:sat_east_client/features/teacher/sales/data/repositories/sales_repository_impl.dart';
@@ -36,6 +37,7 @@ void main() {
     rpc = FakeRpc();
     repo = SalesRepositoryImpl(
       SalesRemoteDataSource(rpc.call, (_) async => Uint8List(0)),
+      PaymentNotifyRemoteDataSource((_, _) async => null),
     );
   });
 
@@ -168,10 +170,7 @@ void main() {
 
     test('ADM-05: get maps forbidden', () async {
       rpc.error = const PostgrestException(message: ErrorCodes.forbidden);
-      expect(
-        _fail(await repo.getPaymentSettings()).code,
-        ErrorCodes.forbidden,
-      );
+      expect(_fail(await repo.getPaymentSettings()).code, ErrorCodes.forbidden);
     });
 
     test('ADM-05: save sends exactly the keys the server accepts', () async {

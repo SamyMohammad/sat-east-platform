@@ -1,0 +1,88 @@
+-- PAY-12: once-only payment email claims. From templates/test.sql.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(21);
+
+select tests.create_supabase_user('pay72_s1', 'pay72_s1@example.test');
+select tests.create_supabase_user('pay72_s2', 'pay72_s2@example.test');
+select tests.create_supabase_user('pay72_t', 'pay72_t@example.test');
+update public.profiles set role = 'teacher' where id = tests.get_supabase_uid('pay72_t');
+
+insert into public.courses (id, code, title, slug, is_published) values
+  ('00000000-0000-0000-0000-0000000072c1', 'SAT', 'Pay72 SAT', 'pay72-sat', true);
+insert into public.prices (id, course_id, currency, amount_minor, kind) values
+  ('00000000-0000-0000-0000-0000000072a1', '00000000-0000-0000-0000-0000000072c1', 'EGP', 100000, 'full');
+
+-- b1: s1 under_review; b2: s2 approved; b3: s2 rejected with a reason.
+insert into public.orders (id, user_id, course_id, price_id, amount_minor, currency, status,
+                           payment_method, target_test_date, expires_at, decided_at, reject_reason) values
+  ('00000000-0000-0000-0000-0000000072b1', tests.get_supabase_uid('pay72_s1'),
+   '00000000-0000-0000-0000-0000000072c1', '00000000-0000-0000-0000-0000000072a1',
+   100000, 'EGP', 'under_review', 'instapay', current_date + 100, now() + interval '1 day', null, null),
+  ('00000000-0000-0000-0000-0000000072b2', tests.get_supabase_uid('pay72_s2'),
+   '00000000-0000-0000-0000-0000000072c1', '00000000-0000-0000-0000-0000000072a1',
+   100000, 'EGP', 'approved', 'wallet', current_date + 100, now() + interval '1 day', now(), null),
+  ('00000000-0000-0000-0000-0000000072b3', tests.get_supabase_uid('pay72_s2'),
+   '00000000-0000-0000-0000-0000000072c1', '00000000-0000-0000-0000-0000000072a1',
+   100000, 'EGP', 'rejected', 'wallet', current_date + 100, now() + interval '1 day', now(), 'Blurry proof');
+
+-- Grants -----------------------------------------------------------------------------------------------
+select is(has_function_privilege('anon', 'public.claim_payment_email(uuid,text)', 'execute'), false,
+  'PAY-12: anon cannot execute claim_payment_email');
+select is(has_function_privilege('anon', 'public.release_payment_email(uuid,text)', 'execute'), false,
+  'PAY-12: anon cannot execute release_payment_email');
+select is(has_function_privilege('authenticated', 'public.claim_payment_email(uuid,text)', 'execute'), true,
+  'PAY-12: authenticated can execute claim_payment_email');
+select is(has_table_privilege('authenticated', 'private.order_emails', 'select'), false,
+  'PAY-12: authenticated has no access to private.order_emails');
+
+-- requested: the owner claims once; the teacher is the recipient ---------------------------------------
+select tests.authenticate_as('pay72_s2');
+select throws_ok($$ select public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') $$,
+  'P0001', 'forbidden', 'PAY-12: another student cannot claim a requested email');
+
+select tests.authenticate_as('pay72_s1');
+select is((public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') -> 'to')
+  @> '["pay72_t@example.test"]'::jsonb, true, 'PAY-12: a requested claim returns the teacher emails');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'false',
+  'PAY-12: a second claim returns send:false');
+select lives_ok($$ select public.release_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') $$,
+  'PAY-12: the owner releases the claim');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'true',
+  'PAY-12: after a release the claim can be taken again');
+-- Retry cap: claim 2 (above), release, claim 3, release, claim 4 is refused.
+select lives_ok($$ select public.release_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') $$,
+  'PAY-12: second release');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'true',
+  'PAY-12: third claim is allowed');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'false',
+  'PAY-12: a claim that is not released returns send:false');
+select lives_ok($$ select public.release_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') $$,
+  'PAY-12: third release');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'false',
+  'PAY-12: the fourth claim is refused after the cap');
+select throws_ok($$ select public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'approved') $$,
+  'P0001', 'forbidden', 'PAY-12: a student cannot claim a decision email');
+select throws_ok($$ select public.claim_payment_email(gen_random_uuid(), 'requested') $$,
+  'P0001', 'forbidden', 'PAY-12: an unknown order is forbidden');
+
+-- decisions: reviewer only, status must match, recipient is the student ----------------------------------
+select tests.authenticate_as('pay72_t');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b2', 'approved') -> 'to',
+  '["pay72_s2@example.test"]'::jsonb, 'PAY-12: an approved claim returns the student email');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b3', 'rejected') ->> 'reject_reason',
+  'Blurry proof', 'PAY-12: a rejected claim carries the reason');
+select throws_ok($$ select public.claim_payment_email('00000000-0000-0000-0000-0000000072b3', 'approved') $$,
+  'P0001', 'forbidden', 'PAY-12: the event must match the order status');
+select throws_ok($$ select public.claim_payment_email('00000000-0000-0000-0000-0000000072b2', 'bogus') $$,
+  'P0001', 'invalid_input', 'PAY-12: an unknown event is invalid_input');
+
+-- Anonymous -----------------------------------------------------------------------------------------
+select tests.clear_authentication();
+set local role anon;
+select throws_ok($$ select public.claim_payment_email('00000000-0000-0000-0000-0000000072b2', 'approved') $$,
+  '42501', null, 'PAY-12: anon is denied');
+reset role;
+
+select * from finish();
+rollback;

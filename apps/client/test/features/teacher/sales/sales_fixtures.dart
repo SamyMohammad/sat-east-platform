@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/receiver.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/payment_request_model.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/assistant.dart';
@@ -154,6 +155,8 @@ class FakeSalesRepository implements SalesRepository {
   Result<void> decisionResult = const Success(null);
   final approved = <String>[];
   final rejected = <(String, String)>[];
+  final notified = <(String, PaymentEmailEvent)>[];
+  Result<void> notifyResult = const Success(null);
 
   Result<Uint8List> proofResult = Success(Uint8List(0));
   final proofCalls = <String>[];
@@ -255,6 +258,15 @@ class FakeSalesRepository implements SalesRepository {
   Future<Result<void>> approve(String orderId) async {
     approved.add(orderId);
     return decisionResult;
+  }
+
+  @override
+  Future<Result<void>> notifyPayment(
+    String orderId,
+    PaymentEmailEvent event,
+  ) async {
+    notified.add((orderId, event));
+    return notifyResult;
   }
 
   @override

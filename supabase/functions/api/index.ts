@@ -3,6 +3,7 @@ import { appCheckConfigFromEnv } from '../_shared/app_check.ts';
 import { captureError, initSentry } from '../_shared/sentry.ts';
 import { createApp, type Deps } from './app.ts';
 import { R2Storage } from './video/r2.ts';
+import type { BrevoConfig } from './notify/brevo.ts';
 
 initSentry('api');
 
@@ -36,6 +37,13 @@ function videoFromEnv(): Deps['video'] {
   };
 }
 
+// Brevo secrets (PAY-12). Missing -> undefined: the notify route degrades, payments are unaffected.
+function notifyFromEnv(): BrevoConfig | undefined {
+  const apiKey = Deno.env.get('BREVO_API_KEY')?.trim();
+  const senderEmail = Deno.env.get('BREVO_SENDER_EMAIL')?.trim();
+  return apiKey && senderEmail ? { apiKey, senderEmail } : undefined;
+}
+
 // Anon read of one published course row through PostgREST: proves API + DB are up, needs no
 // migration, and returns no data to the caller.
 async function pingDb(): Promise<boolean> {
@@ -55,6 +63,9 @@ const app = createApp({
   appCheck: appCheckConfigFromEnv(),
   reportError: captureError,
   video: videoFromEnv(),
+  notify: notifyFromEnv(),
+  // deno-lint-ignore no-explicit-any
+  waitUntil: (task) => (globalThis as any).EdgeRuntime?.waitUntil(task),
   // Production fails closed; only injected test deps default to wildcard CORS.
   videoAllowedOrigins: (Deno.env.get('VIDEO_ALLOWED_ORIGINS') ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   async authenticate(req) {

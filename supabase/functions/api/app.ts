@@ -7,6 +7,8 @@ import { type AppCheckConfig, appCheckGate } from '../_shared/app_check.ts';
 import { rewriteMediaPlaylist } from './video/playlist.ts';
 import type { VideoStorage } from './video/r2.ts';
 import { signToken, verifyToken } from './video/token.ts';
+import { type BrevoConfig, sendEmail } from './notify/brevo.ts';
+import { buildEmail, type PaymentEvent } from './notify/templates.ts';
 
 // Mirror of docs/07 §9 — keep in sync.
 const ERROR_CODES = [
@@ -45,6 +47,10 @@ export type Deps = {
   ping?: () => Promise<boolean>;
   /** Epoch milliseconds; injectable for tests. */
   now?: () => number;
+  /** Brevo settings; undefined when the secrets are missing (emails degrade, payments go on). */
+  notify?: BrevoConfig;
+  /** EdgeRuntime.waitUntil: send after responding (docs/16 §8). Absent -> the route awaits the send. */
+  waitUntil?: (task: Promise<unknown>) => void;
   /** Undefined when video secrets are unavailable; other routes remain usable. */
   video?: {
     secret: string;
@@ -78,6 +84,7 @@ export function createApp(deps: Deps) {
   app.use('/video-otp', videoCors);
   app.use('/v/*', videoCors);
   app.use('/teacher/*', videoCors);
+  app.use('/notify-payment', videoCors); // web checkout calls it from the browser
   app.use('/v/*', async (c, next) => {
     c.header('cache-control', 'no-store');
     await next();
@@ -217,6 +224,62 @@ export function createApp(deps: Deps) {
     const { data: result, error } = await caller.rpc('teacher_delete_video', { p_asset_id: id });
     return error ? rpcFailure(c, error) : c.json(result);
   }));
+
+  // PAY-12 (docs/07 §1.2): payment emails. The client only names the order and the event; the
+  // claim RPC checks the caller, makes the email once-only and returns recipients and facts.
+  const EVENTS = ['requested', 'approved', 'rejected'];
+  app.post('/notify-payment', async (c) => {
+    const caller = await deps.authenticate(c.req.raw);
+    if (!caller) return fail(c, 'not_authenticated', 'Sign in required.');
+    const body = await c.req.json().catch(() => null);
+    if (typeof body?.order_id !== 'string' || !UUID.test(body.order_id)
+      || typeof body.event !== 'string' || !EVENTS.includes(body.event)) {
+      return fail(c, 'invalid_input', 'order_id and event are required.');
+    }
+    const orderId = body.order_id.toLowerCase();
+    const event = body.event as PaymentEvent;
+    const notify = deps.notify;
+    if (!notify) {
+      await deps.reportError(new Error('Brevo is not configured.'), { route: 'notify-payment', userId: caller.userId });
+      return c.json({ ok: true, sent: false });
+    }
+    const { data, error } = await caller.rpc('claim_payment_email', { p_order_id: orderId, p_event: event });
+    if (error) return rpcFailure(c, error);
+    const claim = data as Record<string, unknown> | null;
+    if (!claim || claim.send !== true) return c.json({ ok: true, sent: false });
+
+    const release = () => caller.rpc('release_payment_email', { p_order_id: orderId, p_event: event });
+    const task = async (): Promise<boolean> => {
+      try {
+        const to = Array.isArray(claim.to) ? claim.to.filter((a): a is string => typeof a === 'string' && a.includes('@')) : [];
+        if (to.length === 0) {
+          await release();
+          return false;
+        }
+        const email = buildEmail(event, {
+          studentName: typeof claim.student_name === 'string' ? claim.student_name : null,
+          courseTitle: typeof claim.course_title === 'string' ? claim.course_title : 'your course',
+          amountMinor: typeof claim.amount_minor === 'number' ? claim.amount_minor : 0,
+          currency: typeof claim.currency === 'string' ? claim.currency : '',
+          method: typeof claim.method === 'string' ? claim.method : null,
+          rejectReason: typeof claim.reject_reason === 'string' ? claim.reject_reason : null,
+          decidedAt: typeof claim.decided_at === 'string' ? claim.decided_at : null,
+        });
+        await sendEmail(notify, { to, ...email });
+        return true;
+      } catch {
+        // Fixed text only: the Brevo key and email bodies must never reach logs or Sentry.
+        await deps.reportError(new Error('Payment email failed.'), { route: 'notify-payment', userId: caller.userId });
+        await release().catch(() => undefined);
+        return false;
+      }
+    };
+    if (deps.waitUntil) {
+      deps.waitUntil(task());
+      return c.json({ ok: true, sent: true });
+    }
+    return c.json({ ok: true, sent: await task() });
+  });
 
   // AUTH-04 (docs/07 §8): App Check, then the register_device RPC as the user.
   app.post('/register-device', async (c) => {

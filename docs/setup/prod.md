@@ -104,6 +104,8 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    - `APP_CHECK_MODE`
    - `SENTRY_DSN_EF`
    - `SENTRY_ENVIRONMENT`
+   - `BREVO_API_KEY`
+   - `BREVO_SENDER_EMAIL`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
 
@@ -116,7 +118,10 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    set `SENTRY_ENVIRONMENT` to `prod`. For App Check, use the production Firebase
    project number when configured and start `APP_CHECK_MODE` in `monitor`; plan
    enforcement after monitoring. An unset project number means App Check is not
-   configured. No Brevo/LLM/Desmos secret is read by the current functions.
+   configured. `BREVO_API_KEY` is a Brevo transactional-email API key and
+   `BREVO_SENDER_EMAIL` a sender address verified in Brevo (domain or single
+   sender); without both, payment emails are skipped and payments still work.
+   No LLM/Desmos secret is read by the current functions.
 
 ## 5. Configure GitHub environments, variables and secrets
 
