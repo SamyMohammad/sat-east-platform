@@ -57,6 +57,23 @@ function adminRpcFromEnv(): Deps['adminRpc'] {
   };
 }
 
+// PAY-02 proof purge: the cron secret (also in Vault as `cron_secret`) and a service-role Storage
+// client. Missing -> undefined: the route refuses and nothing is deleted.
+function proofPurgeFromEnv(): Deps['proofPurge'] {
+  const secret = Deno.env.get('CRON_SECRET')?.trim();
+  const url = Deno.env.get('SUPABASE_URL')?.trim();
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+  if (!secret || !url || !key) return undefined;
+  const admin = createAdminClient({ env: { url, secretKeys: { default: key } } });
+  return {
+    secret,
+    async remove(names) {
+      const { error } = await admin.storage.from('payment-proofs').remove(names);
+      if (error) throw new Error('Proof removal failed.');
+    },
+  };
+}
+
 // Anon read of one published course row through PostgREST: proves API + DB are up, needs no
 // migration, and returns no data to the caller.
 async function pingDb(): Promise<boolean> {
@@ -78,6 +95,7 @@ const app = createApp({
   video: videoFromEnv(),
   notify: notifyFromEnv(),
   adminRpc: adminRpcFromEnv(),
+  proofPurge: proofPurgeFromEnv(),
   // deno-lint-ignore no-explicit-any
   waitUntil: (task) => (globalThis as any).EdgeRuntime?.waitUntil(task),
   // Production fails closed; only injected test deps default to wildcard CORS.

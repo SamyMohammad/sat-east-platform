@@ -122,6 +122,7 @@ Sensitive routes (`video-otp`, `pdf-url`, `register-device`, `ai-tutor`) verify 
 | Name | Purpose |
 |------|---------|
 | `register-device` | Validate device fingerprint against limit; insert/revoke; returns `ok` or `limit_reached` + device list |
+| `cron/purge-proofs` | `POST /api/cron/purge-proofs`, called only by pg_cron (`private.request_proof_purge()` via pg_net) with header `x-cron-secret` = Edge secret `CRON_SECRET` (constant-time check; else `forbidden`). Lists due screenshots with `service_due_payment_proofs` (service role only, at most `proof_purge_batch`), deletes them through the Storage API, then `service_mark_purged_proofs`. Returns `{ok, deleted, marked}`; failures are reported with fixed text (object names carry user ids). Missing secret: `internal` and reported; nothing is deleted |
 | `notify-payment` | `POST /api/notify-payment` body `{order_id, event}`, `event` = `requested` / `approved` / `rejected`. Sends the payment emails through Brevo (secrets `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`). New request → teacher; approved → student (this email is the receipt, PAY-10); rejected → student with the reason. The client calls it best-effort after the action commits; it never grants access. Runs `claim_payment_email` as the caller (checks the caller and the order state, makes each email once per order, event and round via `private.order_emails`; a resubmitted proof or a new decision starts a new round, returns only `{send}`), then reads recipients and facts with the service role (`get_payment_email_facts`, only for a live claim) and sends after responding (`EdgeRuntime.waitUntil`). On a failure it calls `release_payment_email` (service role only) so a retry can send, at most 3 sends per order, event and round. Missing secrets: responds `{ok:true, sent:false}` and reports; the payment flow is unaffected |
 | ~~`create-checkout`~~, ~~`payment-webhook`~~ | Dropped (2026-12-07): they belonged to the Paymob design. Order creation and approval are RPCs (§1.1) |
 | `health` | GET /api/health, uptime-monitor target. No JWT, no App Check, no data: `{ok:true}` 200 when an anon PostgREST read (`courses?select=id&limit=1`) succeeds, else `{ok:false}` 503. `cache-control: no-store`; the ping result is cached 10 s per isolate |
@@ -134,7 +135,7 @@ Sensitive routes (`video-otp`, `pdf-url`, `register-device`, `ai-tutor`) verify 
 | `ai-tutor` | Grounded LLM answer (see §6) |
 | `import-questions` | Validate and upsert pipeline JSON (teacher) |
 | `send-email` | Templates via Resend |
-| `cron-*` | Every minute: `expire-attempts` → `private.expire_overdue_attempts()` (submit overdue quizzes at their deadline after `save_grace_s`). Daily at 02:00 UTC: `nightly-cleanup` → `private.nightly_cleanup()` (abandon practice inactive for `practice_stale_h`, default 24 hours; purge rate-limit windows older than one day; delete `cron.job_run_details` rows older than `cron_history_keep_days`, default 7). Planned: expire enrollments, inactivity nudges, mastery decay, live reminders |
+| `cron-*` | Every minute: `expire-attempts` → `private.expire_overdue_attempts()` (submit overdue quizzes at their deadline after `save_grace_s`). Daily at 02:00 UTC: `nightly-cleanup` → `private.nightly_cleanup()` (abandon practice inactive for `practice_stale_h`, default 24 hours; purge rate-limit windows older than one day; delete `cron.job_run_details` rows older than `cron_history_keep_days`, default 7). Daily at 03:30 UTC: `purge-payment-proofs` → `private.request_proof_purge()` (payment proof screenshots past `proof_retention_days`, see Payments). Planned: expire enrollments, inactivity nudges, mastery decay, live reminders |
 
 **Mock Session** (`start_mock`, `get_mock_session`, `start_mock_module2`; no answer keys, route or score ever):
 `{stage:'module', group_id, module_no, attempt_id, title, time_limit_s, deadline, server_now, warn_s (`settings.mock_warn_s`), questions:[{id,type,stem_md,choices}] (no difficulty: it would reveal the route), answers:[{question_id,answer,marked,eliminated}], client_seq}`
@@ -290,7 +291,14 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   recorded. The reviewer screen warns to check the transfer in the bank or wallet app first.
 - **Proof:** reference, sender and a receipt screenshot in the private proof bucket (path
   `{user_id}/{order_id}/...`, `settings.proof_max_mb`, jpeg/png/webp). Reviewers read it through a signed URL.
-  Planned (later story): pg_cron deletes screenshots `proof_retention_days` (90) after the decision.
+  `purge-payment-proofs` (pg_cron, daily 03:30 UTC, `private.request_proof_purge()`) deletes screenshots
+  `proof_retention_days` (90) after the decision: approved (`decided_at`), refunded (`refunded_at`), expired (the
+  rejection, else the payment deadline). Open and rejected orders keep them; replaced screenshots go with their
+  order; objects of a deleted order go `proof_retention_days` after upload. SQL cannot delete Storage files, so the
+  job posts to `POST /api/cron/purge-proofs` (pg_net, header `x-cron-secret`), which deletes through the Storage
+  API with the service role and sets `payment_proofs.screenshot_purged_at`. The reviewer then sees "Screenshot no
+  longer available". Needs Vault secrets `project_url` and `cron_secret` and the Edge secret `CRON_SECRET`
+  (docs/setup/prod.md §4); without them the job does nothing.
 - **Refund (PAY-11):** teacher only, within `refund_window_hours` of approval; later refunds are done by hand
   in SQL. The money goes back outside the platform. The coupon `used_count` is not restored.
 - **Coupons (PAY-05):** re-checked at order creation; `used_count` rises on approval; the locked amount is

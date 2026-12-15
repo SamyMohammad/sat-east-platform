@@ -51,6 +51,11 @@ export type Deps = {
   notify?: BrevoConfig;
   /** service_role RPC (no user): get_payment_email_facts and release_payment_email only. */
   adminRpc?: Caller['rpc'];
+  /**
+   * PAY-02 proof purge (pg_cron -> POST /cron/purge-proofs). Undefined when CRON_SECRET or the
+   * service key is missing: the route then refuses and the screenshots stay.
+   */
+  proofPurge?: { secret: string; remove: (names: string[]) => Promise<void> };
   /** EdgeRuntime.waitUntil: send after responding (docs/16 §8). Absent -> the route awaits the send. */
   waitUntil?: (task: Promise<unknown>) => void;
   /** Undefined when video secrets are unavailable; other routes remain usable. */
@@ -62,6 +67,19 @@ export type Deps = {
     now: () => number;
   };
 };
+
+// {user_id}/{order_id}/{file}, as private.proof_upload_allowed accepts it.
+const PROOF_OBJECT = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,100}$/;
+
+/** Constant-time comparison of two secrets (hashing first hides the length). */
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest('SHA-256', enc.encode(v))));
+  const xa = new Uint8Array(x), ya = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < xa.length; i++) diff |= xa[i] ^ ya[i];
+  return diff === 0;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HLS = { 'content-type': 'application/vnd.apple.mpegurl', 'cache-control': 'no-store' };
@@ -296,6 +314,39 @@ export function createApp(deps: Deps) {
       return c.json({ ok: true, sent: true });
     }
     return c.json({ ok: true, sent: await task() });
+  });
+
+  // PAY-02 (spec D5): pg_cron asks for the proof screenshots past proof_retention_days to be
+  // deleted. SQL cannot delete Storage files, so this route removes them through the Storage API
+  // with the service role, then marks the proof rows. The caller is the database, not a user.
+  app.post('/cron/purge-proofs', async (c) => {
+    const purge = deps.proofPurge;
+    const adminRpc = deps.adminRpc;
+    if (!purge || !adminRpc) {
+      await deps.reportError(new Error('Proof purge is not configured.'), { route: 'cron/purge-proofs' });
+      return fail(c, 'internal', 'Proof purge is not configured.');
+    }
+    if (!(await sameSecret(c.req.header('x-cron-secret') ?? '', purge.secret))) {
+      return fail(c, 'forbidden', 'Not allowed.');
+    }
+    try {
+      const due = await adminRpc('service_due_payment_proofs', {});
+      if (due.error || !Array.isArray(due.data)) throw new Error('Due proofs lookup failed.');
+      const names = due.data as unknown[];
+      // Defence in depth: only ever delete names shaped like proof objects.
+      if (names.some((name) => typeof name !== 'string' || !PROOF_OBJECT.test(name))) {
+        throw new Error('Invalid proof object name.');
+      }
+      if (names.length > 0) await purge.remove(names as string[]);
+      const marked = await adminRpc('service_mark_purged_proofs', {});
+      if (marked.error) throw new Error('Marking purged proofs failed.');
+      const count = (marked.data as { marked?: unknown } | null)?.marked;
+      return c.json({ ok: true, deleted: names.length, marked: typeof count === 'number' ? count : 0 });
+    } catch {
+      // Fixed text only: object names carry user ids.
+      await deps.reportError(new Error('Proof purge failed.'), { route: 'cron/purge-proofs' });
+      return fail(c, 'internal', 'Something went wrong.');
+    }
   });
 
   // AUTH-04 (docs/07 §8): App Check, then the register_device RPC as the user.
