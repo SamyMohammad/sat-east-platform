@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/assistant.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/course_price.dart';
@@ -10,9 +12,10 @@ import 'package:sat_east_client/features/teacher/sales/domain/entities/transfer_
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
 
 class SalesRepositoryImpl implements SalesRepository {
-  SalesRepositoryImpl(this._remote);
+  SalesRepositoryImpl(this._remote, this._notify);
 
   final SalesRemoteDataSource _remote;
+  final PaymentNotifyRemoteDataSource _notify;
 
   @override
   Future<Result<int>> pendingCount() => _remote.pendingCount();
@@ -29,6 +32,13 @@ class SalesRepositoryImpl implements SalesRepository {
   @override
   Future<Result<void>> reject(String orderId, String reason) =>
       _remote.reject(orderId, reason);
+
+  @override
+  Future<Result<void>> notifyPayment(String orderId, PaymentEmailEvent event) =>
+      _notify.notify(orderId, event);
+
+  @override
+  Future<Result<void>> refund(String orderId) => _remote.refund(orderId);
 
   @override
   Future<Result<Uint8List>> downloadProof(String path) =>

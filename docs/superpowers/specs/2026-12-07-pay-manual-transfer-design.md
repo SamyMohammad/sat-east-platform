@@ -90,6 +90,15 @@ approved --(teacher refunds within refund_window_hours)--> refunded (enrolment r
 
 Found while planning story 3: the screenshot purge after `proof_retention_days` (D5) has no cron job yet; it is a story 5 follow-up.
 
+## Story 5 — refund, emails, purge (decisions 2026-12-15)
+
+| # | Decision |
+|---|---|
+| S5-1 | Split into three PRs in this order: (a) refund UI, (b) Brevo emails, (c) proof screenshot purge cron. (a) first because A5 account deletion also touches `orders`. |
+| S5-2 | Refund: `teacher_refund_order` already exists (story 1). PR (a) is client only: a Refund button in the approved request detail, teacher only (hidden for the assistant), shown while inside `refund_window_hours`, behind a confirm dialog that states the money goes back outside the platform. Maps `refund_window_closed` to English copy. Refund policy wording on the checkout screen. |
+| S5-3 | Emails (D7): one Edge Function calls the Brevo API; the key is an Edge Function secret. Events: new request to teacher, approved to student (receipt), rejected to student with the reason. |
+| S5-4 | Purge: `pg_cron` job deletes screenshots in the proof bucket `proof_retention_days` after the decision (D5). |
+
 ## Story 4 — coupon admin and codes (decisions 2026-12-12)
 
 | # | Decision |

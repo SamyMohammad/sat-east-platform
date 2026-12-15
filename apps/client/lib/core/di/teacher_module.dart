@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:sat_east_client/core/files/file_picker_service.dart';
 import 'package:sat_east_client/core/supabase/edge_caller.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/course_builder/data/datasources/course_builder_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/course_builder/data/repositories/course_builder_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/course_builder/domain/repositories/course_builder_repository.dart';
@@ -58,6 +59,7 @@ import 'package:sat_east_client/features/teacher/sales/presentation/cubit/course
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/generate_codes_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/refund_window_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/transfer_details_cubit.dart';
@@ -110,7 +112,10 @@ void registerTeacher(GetIt getIt) {
       ),
     )
     ..registerLazySingleton<SalesRepository>(
-      () => SalesRepositoryImpl(getIt<SalesRemoteDataSource>()),
+      () => SalesRepositoryImpl(
+        getIt<SalesRemoteDataSource>(),
+        getIt<PaymentNotifyRemoteDataSource>(),
+      ),
     )
     ..registerFactory<SalesCountCubit>(
       () => SalesCountCubit(getIt<SalesRepository>()),
@@ -184,6 +189,9 @@ void registerTeacher(GetIt getIt) {
     )
     ..registerFactory<TeacherSettingsCubit>(
       () => TeacherSettingsCubit(getIt<TeacherSettingsRepository>()),
+    )
+    ..registerFactory<RefundWindowCubit>(
+      () => RefundWindowCubit(getIt<TeacherSettingsRepository>()),
     )
     ..registerFactory<DeleteStudentCubit>(
       () => DeleteStudentCubit(getIt<TeacherSettingsRepository>()),

@@ -72,8 +72,18 @@ abstract final class SalesCopy {
   static const approved = 'Request approved';
   static const rejected = 'Request rejected';
 
+  // Refunds (PAY-11).
+  static const refund = 'Refund';
+  static const refundTitle = 'Refund this order?';
+  static String refundBody(String student, String course) =>
+      'Send $student their money back yourself, outside the platform '
+      '(InstaPay or wallet). Their access to $course is removed as soon as '
+      'you confirm.';
+  static const refunded = 'Order refunded';
+
   static String decisionError(String code) => switch (code) {
     ErrorCodes.invalidState => 'This request was already decided',
+    ErrorCodes.refundWindowClosed => 'The refund window has closed',
     ErrorCodes.forbidden => "You can't decide your own order",
     ErrorCodes.alreadyEnrolled =>
       'This student already has active access to the course',

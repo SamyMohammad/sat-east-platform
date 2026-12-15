@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
@@ -116,6 +117,7 @@ void main() {
           if (downloadError != null) throw downloadError!;
           return tinyPng;
         }),
+        PaymentNotifyRemoteDataSource((_, _) async => null),
       );
     });
 
@@ -214,6 +216,44 @@ void main() {
       rpc.response = {'ok': false};
       expect(
         (await repo.approve('o1') as Failure<void>).error.code,
+        ErrorCodes.internal,
+      );
+    });
+
+    test(
+      'PAY-11: refund calls teacher_refund_order with the order id',
+      () async {
+        rpc.response = {'ok': true, 'order_id': 'o1'};
+        expect(await repo.refund('o1'), isA<Success<void>>());
+        expect(rpc.calls.single.$1, 'teacher_refund_order');
+        expect(rpc.calls.single.$2, {'p_order_id': 'o1'});
+      },
+    );
+
+    for (final code in [
+      ErrorCodes.refundWindowClosed,
+      ErrorCodes.invalidState,
+      ErrorCodes.forbidden,
+      ErrorCodes.orderNotFound,
+    ]) {
+      test('PAY-11: refund maps $code', () async {
+        rpc.error = PostgrestException(message: code);
+        expect((await repo.refund('o1') as Failure<void>).error.code, code);
+      });
+    }
+
+    test('PAY-11: refund maps a network error', () async {
+      rpc.error = const SocketException('offline');
+      expect(
+        (await repo.refund('o1') as Failure<void>).error.code,
+        ErrorCodes.network,
+      );
+    });
+
+    test('PAY-11: a refund without ok:true is internal', () async {
+      rpc.response = {'ok': false};
+      expect(
+        (await repo.refund('o1') as Failure<void>).error.code,
         ErrorCodes.internal,
       );
     });

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/sales/data/repositories/sales_repository_impl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,11 +15,28 @@ import '../../../../core/fakes/fake_rpc.dart';
 void main() {
   late FakeRpc rpc;
   late SalesRepositoryImpl repo;
+  late List<(String, Map<String, Object?>)> edgeCalls;
   setUp(() {
     rpc = FakeRpc();
+    edgeCalls = [];
     repo = SalesRepositoryImpl(
       SalesRemoteDataSource(rpc.call, (_) async => Uint8List(0)),
+      PaymentNotifyRemoteDataSource((path, body) async {
+        edgeCalls.add((path, body));
+        return null;
+      }),
     );
+  });
+
+  test('PAY-12: notifyPayment posts the order and event to the api', () async {
+    final result = await repo.notifyPayment(
+      'order-1',
+      PaymentEmailEvent.approved,
+    );
+
+    expect(result, isA<Success<void>>());
+    expect(edgeCalls.single.$1, 'notify-payment');
+    expect(edgeCalls.single.$2, {'order_id': 'order-1', 'event': 'approved'});
   });
 
   test('PAY-03: pendingCount asks for page 1 of under_review', () async {

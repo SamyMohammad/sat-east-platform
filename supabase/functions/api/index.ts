@@ -3,6 +3,7 @@ import { appCheckConfigFromEnv } from '../_shared/app_check.ts';
 import { captureError, initSentry } from '../_shared/sentry.ts';
 import { createApp, type Deps } from './app.ts';
 import { R2Storage } from './video/r2.ts';
+import type { BrevoConfig } from './notify/brevo.ts';
 
 initSentry('api');
 
@@ -36,6 +37,26 @@ function videoFromEnv(): Deps['video'] {
   };
 }
 
+// Brevo secrets (PAY-12). Missing -> undefined: the notify route degrades, payments are unaffected.
+function notifyFromEnv(): BrevoConfig | undefined {
+  const apiKey = Deno.env.get('BREVO_API_KEY')?.trim();
+  const senderEmail = Deno.env.get('BREVO_SENDER_EMAIL')?.trim();
+  return apiKey && senderEmail ? { apiKey, senderEmail } : undefined;
+}
+
+// service_role RPC for the payment email facts/release (never exposed to users). Undefined when
+// the Supabase URL or service key is unavailable: the notify route then degrades.
+function adminRpcFromEnv(): Deps['adminRpc'] {
+  const url = Deno.env.get('SUPABASE_URL')?.trim();
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim();
+  if (!url || !key) return undefined;
+  const admin = createAdminClient({ env: { url, secretKeys: { default: key } } });
+  return async (fn, args) => {
+    const { data, error } = await admin.rpc(fn, args);
+    return { data, error: error ? { message: error.message, code: error.code } : null };
+  };
+}
+
 // Anon read of one published course row through PostgREST: proves API + DB are up, needs no
 // migration, and returns no data to the caller.
 async function pingDb(): Promise<boolean> {
@@ -55,6 +76,10 @@ const app = createApp({
   appCheck: appCheckConfigFromEnv(),
   reportError: captureError,
   video: videoFromEnv(),
+  notify: notifyFromEnv(),
+  adminRpc: adminRpcFromEnv(),
+  // deno-lint-ignore no-explicit-any
+  waitUntil: (task) => (globalThis as any).EdgeRuntime?.waitUntil(task),
   // Production fails closed; only injected test deps default to wildcard CORS.
   videoAllowedOrigins: (Deno.env.get('VIDEO_ALLOWED_ORIGINS') ?? '').split(',').map((origin) => origin.trim()).filter(Boolean),
   async authenticate(req) {

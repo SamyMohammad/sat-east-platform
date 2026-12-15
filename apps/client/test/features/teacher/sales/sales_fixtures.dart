@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/receiver.dart';
 import 'package:sat_east_client/features/teacher/sales/data/models/payment_request_model.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/assistant.dart';
@@ -17,9 +18,13 @@ import 'package:sat_east_client/features/teacher/sales/presentation/cubit/assist
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/course_prices_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/refund_window_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/transfer_details_cubit.dart';
+import 'package:sat_east_client/features/teacher/settings/domain/entities/setting_spec.dart';
+
+import '../settings/settings_fixtures.dart';
 
 /// A valid 1x1 PNG.
 final Uint8List tinyPng = base64Decode(
@@ -154,6 +159,9 @@ class FakeSalesRepository implements SalesRepository {
   Result<void> decisionResult = const Success(null);
   final approved = <String>[];
   final rejected = <(String, String)>[];
+  final notified = <(String, PaymentEmailEvent)>[];
+  Result<void> notifyResult = const Success(null);
+  final refunded = <String>[];
 
   Result<Uint8List> proofResult = Success(Uint8List(0));
   final proofCalls = <String>[];
@@ -258,8 +266,23 @@ class FakeSalesRepository implements SalesRepository {
   }
 
   @override
+  Future<Result<void>> notifyPayment(
+    String orderId,
+    PaymentEmailEvent event,
+  ) async {
+    notified.add((orderId, event));
+    return notifyResult;
+  }
+
+  @override
   Future<Result<void>> reject(String orderId, String reason) async {
     rejected.add((orderId, reason));
+    return decisionResult;
+  }
+
+  @override
+  Future<Result<void>> refund(String orderId) async {
+    refunded.add(orderId);
     return decisionResult;
   }
 
@@ -270,9 +293,31 @@ class FakeSalesRepository implements SalesRepository {
   }
 }
 
-void registerSalesFakes({FakeSalesRepository? repository}) {
+/// The settings the refund window cubit reads: `refund_window_hours` = [hours].
+List<SettingSpec> refundWindowSpecs({int hours = 24}) => [
+  SettingSpec(
+    key: RefundWindowCubit.settingKey,
+    group: 'Payments',
+    label: 'Refund window',
+    unit: 'hours',
+    min: 0,
+    max: 168,
+    value: hours,
+  ),
+];
+
+/// [now] is the clock of the refund window cubit; [settings] feeds it.
+void registerSalesFakes({
+  FakeSalesRepository? repository,
+  FakeTeacherSettingsRepository? settings,
+  DateTime Function()? now,
+}) {
   final repo = repository ?? FakeSalesRepository();
+  final settingsRepo = settings ?? FakeTeacherSettingsRepository();
   getIt
+    ..registerFactory<RefundWindowCubit>(
+      () => RefundWindowCubit(settingsRepo, now: now),
+    )
     ..registerFactory<SalesCountCubit>(() => SalesCountCubit(repo))
     ..registerFactory<PaymentRequestsCubit>(() => PaymentRequestsCubit(repo))
     ..registerFactory<RequestDecisionCubit>(() => RequestDecisionCubit(repo))
@@ -283,6 +328,9 @@ void registerSalesFakes({FakeSalesRepository? repository}) {
 }
 
 Future<void> unregisterSalesFakes() async {
+  if (getIt.isRegistered<RefundWindowCubit>()) {
+    await getIt.unregister<RefundWindowCubit>();
+  }
   if (getIt.isRegistered<SalesCountCubit>()) {
     await getIt.unregister<SalesCountCubit>();
   }

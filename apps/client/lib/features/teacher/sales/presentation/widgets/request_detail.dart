@@ -11,6 +11,8 @@ import 'package:sat_east_client/features/payments/domain/entities/order_status.d
 import 'package:sat_east_client/features/payments/presentation/payments_copy.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_request.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/refund_window_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/refund_window_state.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_state.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/sales_copy.dart';
@@ -22,11 +24,19 @@ import 'package:sat_east_client/shared/widgets/app_dialog.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 /// Everything a reviewer needs to decide one request. Needs a
-/// [RequestDecisionCubit] above it.
+/// [RequestDecisionCubit] above it, and a [RefundWindowCubit] when
+/// [canRefund] is true.
 class RequestDetail extends StatelessWidget {
-  const RequestDetail({required this.request, super.key});
+  const RequestDetail({
+    required this.request,
+    this.canRefund = false,
+    super.key,
+  });
 
   final PaymentRequest request;
+
+  /// The teacher (not the assistant) may refund an approved order.
+  final bool canRefund;
 
   @override
   Widget build(BuildContext context) {
@@ -93,6 +103,10 @@ class RequestDetail extends StatelessWidget {
             ),
             _DecisionButtons(request: request),
           ],
+          if (canRefund &&
+              request.status == OrderStatus.approved &&
+              decided != null)
+            _RefundButton(request: request, decidedAt: decided),
         ],
       ),
     );
@@ -230,6 +244,69 @@ class _DecisionButtons extends StatelessWidget {
       );
     },
   );
+}
+
+/// The Refund button, only while the refund window is open. The server
+/// re-checks the window, so a stale button just shows the closed-window copy.
+class _RefundButton extends StatelessWidget {
+  const _RefundButton({required this.request, required this.decidedAt});
+
+  final PaymentRequest request;
+  final DateTime decidedAt;
+
+  Future<void> _refund(BuildContext context) async {
+    final cubit = context.read<RequestDecisionCubit>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AppDialog(
+        title: SalesCopy.refundTitle,
+        content: Text(
+          SalesCopy.refundBody(request.studentLabel, request.courseTitle),
+          textDirection: TextDirection.ltr,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(SalesCopy.cancel),
+          ),
+          LoadingButton(
+            label: SalesCopy.refund,
+            variant: AppButtonVariant.destructive,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed ?? false) unawaited(cubit.refund(request.orderId));
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<RefundWindowCubit, RefundWindowState>(
+        builder: (context, window) {
+          if (!context.read<RefundWindowCubit>().isOpen(decidedAt)) {
+            return const SizedBox.shrink();
+          }
+          return BlocBuilder<RequestDecisionCubit, RequestDecisionState>(
+            builder: (context, state) {
+              final submitting = state is RequestDecisionSubmitting;
+              final refunding =
+                  submitting && state.decision == RequestDecision.refund;
+              return Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: LoadingButton(
+                  label: SalesCopy.refund,
+                  variant: AppButtonVariant.destructive,
+                  isLoading: refunding,
+                  onPressed: submitting
+                      ? null
+                      : () => unawaited(_refund(context)),
+                ),
+              );
+            },
+          );
+        },
+      );
 }
 
 String _dateTime(BuildContext context, DateTime value) {
