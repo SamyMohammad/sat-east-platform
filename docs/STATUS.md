@@ -2,7 +2,7 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-12-10
+> Last updated: 2026-12-15
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
@@ -10,20 +10,20 @@ The first closed-beta slice (activation codes, no online payment) is done and st
 
 | Lane | Projects, in order | State |
 |------|--------------------|-------|
-| A | SAT mock exam ([spec](superpowers/specs/2026-11-12-mock-sat-design.md)): assembly server → teacher review → exam screen → report | parts 1–3 merged: assembly (#87), teacher screen (#88), engine (#89) + hardening (#91), student hub + pre-exam pages (#92), unlock after all topics (MCK-09, #93). **Gap (found 2026-12-04): the exam screen itself (`/mock-exams/run/:groupId`) was never built: no route, `MockExamCubit` unused, so Start leads to an error page.** In progress on `feat/MCK-01-mock-exam-screen` (2026-12-06, brainstorm done): exam screen as a deferred top-level route (ADR-011), eliminator wired through `QuestionView`, own reference sheet, basic finished screen in the same PR (range, route, per-module and per-domain scores; question review stays in part 4). Then part 4 report (decide Open: Mock bank in skill totals) | | parts 1–3 merged: assembly (#87), teacher screen (#88), engine (#89) + hardening (#91), student hub + pre-exam pages (#92), unlock after all topics (MCK-09, #93), **exam screen (MCK-01, #137)**: run route, module view on `QuestionView`, review page, reference sheet, gap view, basic finished view. Next: part 4 report (decide Open: Mock bank in skill totals); follow-up: `QuestionView` rebuilds every second with the clock (quiz too) |
+| A | SAT mock exam ([spec](superpowers/specs/2026-11-12-mock-sat-design.md)): assembly server → teacher review → exam screen → report | **done:** assembly (#87), teacher screen (#88), engine (#89) + hardening (#91), student hub + pre-exam pages (#92), unlock after all topics (MCK-09, #93), exam screen (MCK-01, #137), report + module 1 leak fix + mock questions out of skill totals (MCK-04, #149). Not browser-checked on staging yet. Follow-up: `QuestionView` rebuilds every second with the clock (quiz too) |
 | B | Ask AI (free: Cloudflare Workers AI, Groq fallback) → review-set screen (S-23) → regrade after a key fix (student's favour only) | brainstorm next (router, 2026-12-02) |
 | C | PostHog NFR-18 events → staff course preview → `register-device` Edge Function (intro video off YouTube done by VID-01, #96) | spec next |
 | D | ~~SEC-03+ capture protection~~ done (#111) | — |
 | E | ~~Wave-1 visual uplift ([ADR-010](adr/ADR-010-app-visual-uplift.md)): foundation, server fields, Home, Course map, Quiz result, Skills~~ done (#114, #115, #117, #118, #119, #120). Web `main.dart.js` 4.71 → 5.13 MB (+415 KB: fl_chart, lottie, new screens); feed into P5 deferred imports. Open: quiz-result heading keeps the topic number (needs an unprefixed `topic_title` from the quiz RPCs) | — |
-| F | Payments without a gateway ([spec](superpowers/specs/2026-12-07-pay-manual-transfer-design.md), [ADR-003](adr/ADR-003-payments.md)): (1) DB: order lifecycle, proofs, `assistant` role, RPCs, cron, tests → (2) student checkout UI (web) + coupon field, cancel, order history → (3) teacher Sales area: requests, prices and transfer details, assistants → (4) coupon admin (PAY-05) + codes tab → (5) Brevo emails/receipts + refund (PAY-11). Renewal, bundle and USD deferred | story 1 DB merged (#133); story 2 student checkout merged (#134); story 3 teacher Sales area in progress (PAY-03, ADM-05, ADM-08; decisions S3-1..S3-9 in the spec); follow-up for story 5: the proof screenshot purge cron (D5) is not built |
-| G | Android on Google Play ([spec](superpowers/specs/2026-12-10-android-play-store-design.md), ADR-006 accepted): A1 foundation (id, signing, CI AAB) → A2 access-app gating → A3 native video engine → A4 Turnstile WebView → A5 self-service account deletion → A6 store listing → A7 internal test → staged rollout | A1 built, PR open (id `com.elmenshawy.math`, signing, `android-release.yml`; [setup](setup/android.md)); next A2; A7 blocked on `sat-prod` |
+| F | Payments without a gateway ([spec](superpowers/specs/2026-12-07-pay-manual-transfer-design.md), [ADR-003](adr/ADR-003-payments.md)): (1) DB: order lifecycle, proofs, `assistant` role, RPCs, cron, tests → (2) student checkout UI (web) + coupon field, cancel, order history → (3) teacher Sales area: requests, prices and transfer details, assistants → (4) coupon admin (PAY-05) + codes tab → (5) Brevo emails/receipts + refund (PAY-11). Renewal, bundle and USD deferred | stories 1–4 merged: DB (#133), student checkout (#134), Sales requests (#135), prices + assistants (#147), coupons + codes tabs (PAY-05/06, #150). Fixes: EGP default currency so checkout has a price (PAY-04, #151); expired students get Browse courses (PAY-02, #152). Owner ran a full InstaPay order → proof → approve on staging (2026-12-13). Next: story 5 (emails, refund, proof screenshot purge cron D5), then A5 |
+| G | Android on Google Play ([spec](superpowers/specs/2026-12-10-android-play-store-design.md), ADR-006 accepted): A1 foundation (id, signing, CI AAB) → A2 access-app gating → A3 native video engine → A4 Turnstile WebView → A5 self-service account deletion → A6 store listing → A7 internal test → staged rollout | A1–A4 merged (#139, #141, #143, #142, #144, #148). A4 done once sign-in, sign-up and reset pass on a real phone with the staging APK (owner). Next A5 after payments story 5 (both touch `orders`); A6/A7 wait on `sat-prod` |
 | — | Desmos calculator on every question | on hold until Desmos answers on commercial use (owner writes to them) |
 
 Setup and content, in parallel:
 
 | Item | Owner | State |
 |------|-------|-------|
-| Prod Supabase project `sat-prod` (eu-central-1) exists and GitHub prod vars are set, but the project is **INACTIVE (paused)** and the `production` / `production-backup` environments still have no secrets (checked 2026-12-02; `Backup prod` fails nightly, `Deploy prod` never ran). Confirm it can still be restored, restore it (stays on **Free**: owner decided $0 on 2026-11-21), add secrets — [prod runbook](setup/prod.md) | user | to do |
+| Prod Supabase project `sat-prod` (eu-central-1) is **ACTIVE** again (checked 2026-12-13), but the `production` / `production-backup` environments still have no secrets: `Backup prod` fails nightly, `Ops weekly check` fails (prod size query, repo variable `SUPABASE_TOKEN_EXPIRES` unset), `Deploy prod` never ran. Add secrets — [prod runbook](setup/prod.md) (stays on **Free**: owner decided $0 on 2026-11-21) | user | to do |
 | First prod deploy (`Deploy prod` workflow) + restore drill | router + user | after the prod project exists |
 | Teacher taxonomy loaded into `skills`; first real topics (videos, notes, questions) | teacher | waiting |
 | Retire the demo seed before real SAT content (see Open: Demo course code) | router | when content arrives |
@@ -71,7 +71,6 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 | Backup prod workflow | The nightly `Backup prod` run fails (still failing 2026-12-01) until the prod project and its secrets exist ([prod runbook](setup/prod.md)) — expected, not a code bug |
 | Skill taxonomy | Import rejects unknown skill codes; the teacher's taxonomy (`docs/09` §4) must be loaded into `skills` before real imports |
 | Regrade after key fix | Fixing a key (editor / review queue) does not regrade past attempts; its own story |
-| Mock bank in skill totals | `private.course_questions` (`anl01_get_my_skills`) counts every published question of a published topic, any pool, so real `mock_reserve` questions will inflate the Skills page totals. The demo bank avoids it with an unpublished topic. Decide in mock part 4 (report): pool filter for totals only, keeping mock answers in mastery |
 | Mock blueprint copy | The template stores a copy of `mock_blueprint_sat` at first use; changing the setting later does not change an existing template — update both in the migration |
 | Staff course preview | Teachers/admins see `not_enrolled` on Courses (not auto-enrolled); staff preview belongs to the teacher area |
 | Local `supabase start` | Also exits 139 on fresh init (Realtime); pgTAP for part 3 ran in a scratch Postgres container — CI is the source of truth |
@@ -79,7 +78,7 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 | Login type size | Login screens use labelLarge 14/600 vs design 13/600 |
 | Login a11y | Verify AuthTextField semantics with a screen reader on staging |
 | Video CLI on Windows | Scoop's ffmpeg shim fails on the dev machine; prepend `%LOCALAPPDATA%\Microsoft\WinGet\Links` to PATH before `tools/video-pipeline` |
-| Teacher asks | `15` §0 list — InstaPay/wallet details for checkout, taxonomy, pilot topic block launch more than code |
+| Teacher asks | `15` §0 list — taxonomy and pilot topic block launch more than code. InstaPay/wallet details: test values are set on staging; real ones go in the Sales area on prod |
 
 ## Done
 
