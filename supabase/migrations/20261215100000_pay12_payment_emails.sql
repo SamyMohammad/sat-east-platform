@@ -9,12 +9,20 @@ create table private.order_emails (
   event      text not null check (event in ('requested', 'approved', 'rejected')),
   attempts   int not null default 1,
   released   boolean not null default false,
+  -- The round this claim belongs to: the latest proof's time for 'requested', decided_at for a
+  -- decision. A resubmitted proof or a new decision starts a new round, so it is emailed again.
+  round_at   timestamptz,
   created_at timestamptz not null default now(),
   primary key (order_id, event)
 );
 alter table private.order_emails enable row level security;
--- No policies and no grants: only the security definer functions below touch it.
+-- No grants and a deny-all policy: only the security definer functions below touch it.
 revoke all on private.order_emails from public, anon, authenticated;
+create policy "order_emails: no direct access"
+  on private.order_emails as restrictive for all
+  to public
+  using (false)
+  with check (false);
 
 -- 2. Shared check: caller may notify this event for this order ---------------------------------------
 create or replace function private.payment_email_allowed(p_order_id uuid, p_event text)
@@ -50,6 +58,7 @@ as $$
 declare
   v_uid     uuid := auth.uid();
   v_claimed int;
+  v_round   timestamptz;
 begin
   if v_uid is null then
     raise exception 'not_authenticated';
@@ -61,11 +70,21 @@ begin
     raise exception 'forbidden';
   end if;
 
-  -- A released claim (failed send) may be taken again, at most 3 sends per order and event.
-  insert into private.order_emails as e (order_id, event) values (p_order_id, p_event)
+  if p_event = 'requested' then
+    select max(pp.created_at) into v_round from public.payment_proofs pp where pp.order_id = p_order_id;
+  else
+    select o.decided_at into v_round from public.orders o where o.id = p_order_id;
+  end if;
+
+  -- A new round (resubmitted proof, new decision) starts a fresh claim. Within a round, a released
+  -- claim (failed send) may be taken again, at most 3 sends per order, event and round.
+  insert into private.order_emails as e (order_id, event, round_at) values (p_order_id, p_event, v_round)
   on conflict (order_id, event) do update
-    set released = false, attempts = e.attempts + 1
-    where e.released and e.attempts < 3;
+    set released = false,
+        attempts = case when e.round_at is distinct from excluded.round_at then 1 else e.attempts + 1 end,
+        round_at = excluded.round_at
+    where e.round_at is distinct from excluded.round_at
+       or (e.released and e.attempts < 3);
   get diagnostics v_claimed = row_count;
   return jsonb_build_object('send', v_claimed > 0);
 end;
