@@ -6,7 +6,7 @@ import 'package:sat_east_client/features/payments/domain/entities/payment_email_
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/sales_repository.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_state.dart';
 
-/// Approves or rejects one request. The screen listens for
+/// Approves, rejects or refunds one request. The screen listens for
 /// [RequestDecisionStateX.needsRefresh] and re-reads the list and the badge.
 class RequestDecisionCubit extends Cubit<RequestDecisionState> {
   RequestDecisionCubit(this._repository) : super(const RequestDecisionIdle());
@@ -17,6 +17,13 @@ class RequestDecisionCubit extends Cubit<RequestDecisionState> {
     RequestDecision.approve,
     orderId,
     () => _repository.approve(orderId),
+  );
+
+  /// Refunds an approved order; the server enforces the refund window.
+  Future<void> refund(String orderId) => _run(
+    RequestDecision.refund,
+    orderId,
+    () => _repository.refund(orderId),
   );
 
   /// [reason] is trimmed and must be 1-500 characters (the server re-checks).
@@ -42,13 +49,15 @@ class RequestDecisionCubit extends Cubit<RequestDecisionState> {
     switch (result) {
       case Success():
         // Fire and forget: a failed email never blocks or reverses the
-        // decision.
-        unawaited(
-          _repository.notifyPayment(orderId, switch (decision) {
-            RequestDecision.approve => PaymentEmailEvent.approved,
-            RequestDecision.reject => PaymentEmailEvent.rejected,
-          }),
-        );
+        // decision. A refund has no email (spec S5-3).
+        final event = switch (decision) {
+          RequestDecision.approve => PaymentEmailEvent.approved,
+          RequestDecision.reject => PaymentEmailEvent.rejected,
+          RequestDecision.refund => null,
+        };
+        if (event != null) {
+          unawaited(_repository.notifyPayment(orderId, event));
+        }
         emit(RequestDecisionSucceeded(decision));
       case Failure(:final error):
         emit(RequestDecisionFailed(decision, error));

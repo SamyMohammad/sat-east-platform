@@ -28,6 +28,10 @@ abstract interface class SalesRepository {
   /// Best-effort email after a decision succeeded; the result is informational.
   Future<Result<void>> notifyPayment(String orderId, PaymentEmailEvent event);
 
+  /// Refunds an approved order and removes the student's access. Fails with
+  /// `refund_window_closed`, `invalid_state` or `forbidden` (assistants).
+  Future<Result<void>> refund(String orderId);
+
   /// The proof screenshot's bytes. A missing object fails with
   /// `ErrorCodes.proofNotFound`.
   Future<Result<Uint8List>> downloadProof(String path);

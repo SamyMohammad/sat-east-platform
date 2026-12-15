@@ -95,6 +95,16 @@ void main() {
         );
       });
 
+      testWidgets('PAY-11: choose states the refund policy', (tester) async {
+        await pumpCheckout(tester, checkoutCubit(_choose()), width: width);
+        expect(
+          find.text(
+            'Refunds are handled by your teacher shortly after approval.',
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('choose asks for a test date before buying', (tester) async {
         final cubit = checkoutCubit(_choose());
         await pumpCheckout(tester, cubit, width: width);

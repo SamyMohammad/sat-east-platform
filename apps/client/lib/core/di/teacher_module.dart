@@ -59,6 +59,7 @@ import 'package:sat_east_client/features/teacher/sales/presentation/cubit/course
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/generate_codes_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/proof_image_cubit.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/refund_window_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/transfer_details_cubit.dart';
@@ -188,6 +189,9 @@ void registerTeacher(GetIt getIt) {
     )
     ..registerFactory<TeacherSettingsCubit>(
       () => TeacherSettingsCubit(getIt<TeacherSettingsRepository>()),
+    )
+    ..registerFactory<RefundWindowCubit>(
+      () => RefundWindowCubit(getIt<TeacherSettingsRepository>()),
     )
     ..registerFactory<DeleteStudentCubit>(
       () => DeleteStudentCubit(getIt<TeacherSettingsRepository>()),
