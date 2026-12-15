@@ -49,6 +49,8 @@ export type Deps = {
   now?: () => number;
   /** Brevo settings; undefined when the secrets are missing (emails degrade, payments go on). */
   notify?: BrevoConfig;
+  /** service_role RPC (no user): get_payment_email_facts and release_payment_email only. */
+  adminRpc?: Caller['rpc'];
   /** EdgeRuntime.waitUntil: send after responding (docs/16 §8). Absent -> the route awaits the send. */
   waitUntil?: (task: Promise<unknown>) => void;
   /** Undefined when video secrets are unavailable; other routes remain usable. */
@@ -72,6 +74,12 @@ async function assetId(c: Context): Promise<string | null> {
 function rpcFailure(c: Context, error: { message: string }) {
   return isErrorCode(error.message) ? fail(c, error.message, error.message)
     : fail(c, 'internal', 'Something went wrong.');
+}
+
+let notifyUnconfiguredReported = false;
+/** Test hook: lets the once-per-isolate "not configured" report fire again. */
+export function resetNotifyReportFlag() {
+  notifyUnconfiguredReported = false;
 }
 
 export function createApp(deps: Deps) {
@@ -239,18 +247,27 @@ export function createApp(deps: Deps) {
     const orderId = body.order_id.toLowerCase();
     const event = body.event as PaymentEvent;
     const notify = deps.notify;
-    if (!notify) {
-      await deps.reportError(new Error('Brevo is not configured.'), { route: 'notify-payment', userId: caller.userId });
+    const adminRpc = deps.adminRpc;
+    if (!notify || !adminRpc) {
+      // Once per isolate, no user id: a missing secret must not flood Sentry on every request.
+      if (!notifyUnconfiguredReported) {
+        notifyUnconfiguredReported = true;
+        await deps.reportError(new Error('Payment email is not configured.'), { route: 'notify-payment' });
+      }
       return c.json({ ok: true, sent: false });
     }
     const { data, error } = await caller.rpc('claim_payment_email', { p_order_id: orderId, p_event: event });
     if (error) return rpcFailure(c, error);
-    const claim = data as Record<string, unknown> | null;
-    if (!claim || claim.send !== true) return c.json({ ok: true, sent: false });
+    const claimed = data as Record<string, unknown> | null;
+    if (!claimed || claimed.send !== true) return c.json({ ok: true, sent: false });
 
-    const release = () => caller.rpc('release_payment_email', { p_order_id: orderId, p_event: event });
+    // Recipients and facts are read with the service role only after the user's claim succeeded.
+    const release = () => adminRpc('release_payment_email', { p_order_id: orderId, p_event: event });
     const task = async (): Promise<boolean> => {
       try {
+        const facts = await adminRpc('get_payment_email_facts', { p_order_id: orderId, p_event: event });
+        if (facts.error) throw new Error('Payment email facts failed.');
+        const claim = (facts.data ?? {}) as Record<string, unknown>;
         const to = Array.isArray(claim.to) ? claim.to.filter((a): a is string => typeof a === 'string' && a.includes('@')) : [];
         if (to.length === 0) {
           await release();

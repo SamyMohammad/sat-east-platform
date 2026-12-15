@@ -40,7 +40,7 @@ end;
 $$;
 revoke all on function private.payment_email_allowed(uuid, text) from public, anon, authenticated, service_role;
 
--- 3. Claim -----------------------------------------------------------------------------------------
+-- 3. Claim (any caller who may notify; returns only whether to send) --------------------------------
 create or replace function public.claim_payment_email(p_order_id uuid, p_event text)
 returns jsonb
 language plpgsql
@@ -49,11 +49,7 @@ set search_path = ''
 as $$
 declare
   v_uid     uuid := auth.uid();
-  v_order   public.orders%rowtype;
   v_claimed int;
-  v_to      jsonb;
-  v_name    text;
-  v_title   text;
 begin
   if v_uid is null then
     raise exception 'not_authenticated';
@@ -65,18 +61,45 @@ begin
     raise exception 'forbidden';
   end if;
 
-  -- A released claim may be taken again, at most 3 sends per order and event (a student could
-  -- otherwise loop release -> claim to spam the teacher and burn the Brevo quota).
+  -- A released claim (failed send) may be taken again, at most 3 sends per order and event.
   insert into private.order_emails as e (order_id, event) values (p_order_id, p_event)
   on conflict (order_id, event) do update
     set released = false, attempts = e.attempts + 1
     where e.released and e.attempts < 3;
   get diagnostics v_claimed = row_count;
-  if v_claimed = 0 then
-    return jsonb_build_object('send', false);
+  return jsonb_build_object('send', v_claimed > 0);
+end;
+$$;
+revoke execute on function public.claim_payment_email(uuid, text) from public, anon;
+grant execute on function public.claim_payment_email(uuid, text) to authenticated;
+
+-- 4. Facts (service_role only: recipient addresses never reach a client) ---------------------------
+create or replace function public.get_payment_email_facts(p_order_id uuid, p_event text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_order  public.orders%rowtype;
+  v_to     jsonb;
+  v_name   text;
+  v_title  text;
+begin
+  if p_order_id is null or p_event is null or p_event not in ('requested', 'approved', 'rejected') then
+    raise exception 'invalid_input';
+  end if;
+  -- Only for a live (claimed, not released) email whose order is still in the matching state.
+  if not exists (select 1 from private.order_emails e
+                 where e.order_id = p_order_id and e.event = p_event and not e.released) then
+    raise exception 'forbidden';
+  end if;
+  select * into v_order from public.orders where id = p_order_id;
+  if not found
+     or v_order.status::text <> (case p_event when 'requested' then 'under_review' else p_event end) then
+    raise exception 'forbidden';
   end if;
 
-  select * into v_order from public.orders where id = p_order_id;
   select p.full_name into v_name from public.profiles p where p.id = v_order.user_id;
   select c.title into v_title from public.courses c where c.id = v_order.course_id;
 
@@ -92,16 +115,16 @@ begin
   end if;
 
   return jsonb_build_object(
-    'send', true, 'to', v_to, 'student_name', v_name, 'course_title', v_title,
+    'to', v_to, 'student_name', v_name, 'course_title', v_title,
     'amount_minor', v_order.amount_minor, 'currency', v_order.currency,
     'method', v_order.payment_method, 'reject_reason', v_order.reject_reason,
     'decided_at', v_order.decided_at);
 end;
 $$;
-revoke execute on function public.claim_payment_email(uuid, text) from public, anon;
-grant execute on function public.claim_payment_email(uuid, text) to authenticated;
+revoke execute on function public.get_payment_email_facts(uuid, text) from public, anon, authenticated;
+grant execute on function public.get_payment_email_facts(uuid, text) to service_role;
 
--- 4. Release (a failed send can be retried; the row stays so attempts are counted) ----------------------------------------------------------
+-- 5. Release (service_role only; a failed send can be retried, the row stays to count attempts) -----
 create or replace function public.release_payment_email(p_order_id uuid, p_event text)
 returns void
 language plpgsql
@@ -109,18 +132,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if auth.uid() is null then
-    raise exception 'not_authenticated';
-  end if;
   if p_order_id is null or p_event is null or p_event not in ('requested', 'approved', 'rejected') then
     raise exception 'invalid_input';
-  end if;
-  if not private.payment_email_allowed(p_order_id, p_event) then
-    raise exception 'forbidden';
   end if;
   update private.order_emails set released = true
   where order_id = p_order_id and event = p_event and not released;
 end;
 $$;
-revoke execute on function public.release_payment_email(uuid, text) from public, anon;
-grant execute on function public.release_payment_email(uuid, text) to authenticated;
+revoke execute on function public.release_payment_email(uuid, text) from public, anon, authenticated;
+grant execute on function public.release_payment_email(uuid, text) to service_role;

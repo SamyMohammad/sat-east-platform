@@ -1,6 +1,6 @@
 // deno test -A supabase/functions/api/
 import { assert, assertEquals, assertStringIncludes } from 'jsr:@std/assert@1.0.19';
-import { type Caller, createApp } from './app.ts';
+import { type Caller, createApp, resetNotifyReportFlag } from './app.ts';
 import { BREVO_URL, sendEmail } from './notify/brevo.ts';
 import { buildEmail, type EmailFacts } from './notify/templates.ts';
 
@@ -11,20 +11,25 @@ const facts: EmailFacts = {
   studentName: 'Sara <b>Ali</b>', courseTitle: 'SAT "Math"', amountMinor: 150050, currency: 'EGP',
   method: 'instapay', rejectReason: 'Blurry <script>x</script>\nproof', decidedAt: '2026-12-15T10:00:00Z',
 };
-const claim = (over: Record<string, unknown> = {}): RpcResult => ({
-  data: { send: true, to: ['t@example.test'], student_name: 'Sara', course_title: 'SAT Math', amount_minor: 100000,
+const facts_ = (over: Record<string, unknown> = {}): RpcResult => ({
+  data: { to: ['t@example.test'], student_name: 'Sara', course_title: 'SAT Math', amount_minor: 100000,
     currency: 'EGP', method: 'wallet', reject_reason: null, decided_at: null, ...over }, error: null,
 });
 
-function setup(o: { signedIn?: boolean; claim?: RpcResult; notify?: boolean; brevoStatus?: number; waitUntil?: boolean } = {}) {
+function setup(o: {
+  signedIn?: boolean; claim?: RpcResult; facts?: RpcResult; notify?: boolean; admin?: boolean;
+  brevoStatus?: number; waitUntil?: boolean;
+} = {}) {
+  resetNotifyReportFlag();
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
-  const reported: string[] = [];
+  const adminCalls: { fn: string; args: Record<string, unknown> }[] = [];
+  const reported: { text: string; userId?: string }[] = [];
   const fetched: { url: string; init: RequestInit }[] = [];
   const pending: Promise<unknown>[] = [];
   const app = createApp({
     appCheck: { projectNumber: undefined, mode: 'monitor' },
     reportError: (e, ctx) => {
-      reported.push(`${ctx.route}:${(e as Error).message}`);
+      reported.push({ text: `${ctx.route}:${(e as Error).message}`, userId: ctx.userId });
       return Promise.resolve();
     },
     notify: o.notify === false ? undefined : {
@@ -34,13 +39,17 @@ function setup(o: { signedIn?: boolean; claim?: RpcResult; notify?: boolean; bre
         return Promise.resolve(new Response('{}', { status: o.brevoStatus ?? 201 }));
       }) as unknown as typeof fetch,
     },
+    adminRpc: o.admin === false ? undefined : (fn, args) => {
+      adminCalls.push({ fn, args });
+      return Promise.resolve(fn === 'get_payment_email_facts' ? (o.facts ?? facts_()) : { data: null, error: null });
+    },
     waitUntil: o.waitUntil ? (t) => void pending.push(t) : undefined,
     authenticate: () =>
       Promise.resolve(o.signedIn === false ? null : {
         userId: 'user-1',
         rpc: (fn, args) => {
           calls.push({ fn, args });
-          return Promise.resolve(fn === 'claim_payment_email' ? (o.claim ?? claim()) : { data: null, error: null });
+          return Promise.resolve(o.claim ?? { data: { send: true }, error: null });
         },
       }),
   });
@@ -48,7 +57,7 @@ function setup(o: { signedIn?: boolean; claim?: RpcResult; notify?: boolean; bre
     app.request('http://local/api/notify-payment', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     });
-  return { post, calls, reported, fetched, pending };
+  return { post, calls, adminCalls, reported, fetched, pending };
 }
 
 Deno.test('PAY-12 templates: values are escaped and event copy differs', () => {
@@ -109,7 +118,7 @@ Deno.test('PAY-12 brevo: a failure throws without the key or body', async () => 
 Deno.test('PAY-12 notify-payment: not signed in -> 401, no RPC', async () => {
   const s = setup({ signedIn: false });
   assertEquals((await s.post({ order_id: ORDER, event: 'requested' })).status, 401);
-  assertEquals(s.calls.length, 0);
+  assertEquals(s.calls.length + s.adminCalls.length, 0);
 });
 
 Deno.test('PAY-12 notify-payment: bad body -> 400', async () => {
@@ -122,19 +131,29 @@ Deno.test('PAY-12 notify-payment: bad body -> 400', async () => {
   assertEquals(s.calls.length, 0);
 });
 
-Deno.test('PAY-12 notify-payment: claim then send one email to the claimed recipients', async () => {
+Deno.test('PAY-12 notify-payment: user claims, admin reads facts, one email to the claimed recipients', async () => {
   const s = setup();
   const res = await s.post({ order_id: ORDER, event: 'requested' });
   assertEquals(await res.json(), { ok: true, sent: true });
   assertEquals(s.calls, [{ fn: 'claim_payment_email', args: { p_order_id: ORDER, p_event: 'requested' } }]);
+  assertEquals(s.adminCalls, [{ fn: 'get_payment_email_facts', args: { p_order_id: ORDER, p_event: 'requested' } }]);
   assertEquals(s.fetched.length, 1);
   assertEquals(JSON.parse(s.fetched[0].init.body as string).to, [{ email: 't@example.test' }]);
 });
 
-Deno.test('PAY-12 notify-payment: send:false skips Brevo', async () => {
+Deno.test('PAY-12 notify-payment: the user client never calls facts or release', async () => {
+  for (const o of [{}, { brevoStatus: 500 }, { facts: facts_({ to: [] }) }]) {
+    const s = setup(o);
+    await s.post({ order_id: ORDER, event: 'requested' });
+    assert(s.calls.every((c) => c.fn === 'claim_payment_email'));
+  }
+});
+
+Deno.test('PAY-12 notify-payment: send:false skips facts and Brevo', async () => {
   const s = setup({ claim: { data: { send: false }, error: null } });
   assertEquals(await (await s.post({ order_id: ORDER, event: 'approved' })).json(), { ok: true, sent: false });
   assertEquals(s.fetched.length, 0);
+  assertEquals(s.adminCalls.length, 0);
 });
 
 Deno.test('PAY-12 notify-payment: forbidden from the claim is passed through', async () => {
@@ -144,26 +163,41 @@ Deno.test('PAY-12 notify-payment: forbidden from the claim is passed through', a
   assertEquals(s.fetched.length, 0);
 });
 
-Deno.test('PAY-12 notify-payment: a Brevo failure releases the claim and reports a fixed message', async () => {
+Deno.test('PAY-12 notify-payment: a Brevo failure releases (admin) and reports a fixed message', async () => {
   const s = setup({ brevoStatus: 500 });
   const res = await s.post({ order_id: ORDER, event: 'requested' });
   assertEquals(await res.json(), { ok: true, sent: false });
-  assertEquals(s.calls.map((c) => c.fn), ['claim_payment_email', 'release_payment_email']);
-  assertEquals(s.reported, ['notify-payment:Payment email failed.']);
+  assertEquals(s.adminCalls.map((c) => c.fn), ['get_payment_email_facts', 'release_payment_email']);
+  assertEquals(s.reported.map((r) => r.text), ['notify-payment:Payment email failed.']);
 });
 
-Deno.test('PAY-12 notify-payment: no recipients releases the claim', async () => {
-  const s = setup({ claim: claim({ to: [] }) });
+Deno.test('PAY-12 notify-payment: a facts failure releases the claim', async () => {
+  const s = setup({ facts: { data: null, error: { message: 'forbidden' } } });
   assertEquals(await (await s.post({ order_id: ORDER, event: 'requested' })).json(), { ok: true, sent: false });
-  assertEquals(s.calls.map((c) => c.fn), ['claim_payment_email', 'release_payment_email']);
+  assertEquals(s.adminCalls.map((c) => c.fn), ['get_payment_email_facts', 'release_payment_email']);
   assertEquals(s.fetched.length, 0);
 });
 
-Deno.test('PAY-12 notify-payment: missing secrets degrade without claiming', async () => {
+Deno.test('PAY-12 notify-payment: no recipients releases the claim', async () => {
+  const s = setup({ facts: facts_({ to: [] }) });
+  assertEquals(await (await s.post({ order_id: ORDER, event: 'requested' })).json(), { ok: true, sent: false });
+  assertEquals(s.adminCalls.map((c) => c.fn), ['get_payment_email_facts', 'release_payment_email']);
+  assertEquals(s.fetched.length, 0);
+});
+
+Deno.test('PAY-12 notify-payment: missing Brevo secrets degrade without claiming, reported once without a user id', async () => {
   const s = setup({ notify: false });
+  for (let i = 0; i < 3; i++) {
+    assertEquals(await (await s.post({ order_id: ORDER, event: 'requested' })).json(), { ok: true, sent: false });
+  }
+  assertEquals(s.calls.length, 0);
+  assertEquals(s.reported, [{ text: 'notify-payment:Payment email is not configured.', userId: undefined }]);
+});
+
+Deno.test('PAY-12 notify-payment: a missing admin client degrades without claiming', async () => {
+  const s = setup({ admin: false });
   assertEquals(await (await s.post({ order_id: ORDER, event: 'requested' })).json(), { ok: true, sent: false });
   assertEquals(s.calls.length, 0);
-  assertEquals(s.reported, ['notify-payment:Brevo is not configured.']);
 });
 
 Deno.test('PAY-12 notify-payment: with waitUntil the response returns before the send finishes', async () => {
@@ -172,4 +206,12 @@ Deno.test('PAY-12 notify-payment: with waitUntil the response returns before the
   assertEquals(await res.json(), { ok: true, sent: true });
   await Promise.all(s.pending);
   assertEquals(s.fetched.length, 1);
+});
+
+Deno.test('PAY-12 templates: long names and titles are capped at 80 characters with an ellipsis', () => {
+  const long = 'x'.repeat(200);
+  const e = buildEmail('requested', { ...facts, studentName: long, courseTitle: long });
+  assertStringIncludes(e.text, `${'x'.repeat(79)}…`);
+  assert(!e.text.includes('x'.repeat(80)));
+  assertEquals(e.subject, `New payment request: ${'x'.repeat(79)}…`);
 });

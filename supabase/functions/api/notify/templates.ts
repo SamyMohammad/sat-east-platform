@@ -28,10 +28,16 @@ const METHODS: Record<string, string> = { instapay: 'InstaPay', wallet: 'Mobile 
 
 // Strip line breaks so a value can never inject extra header-like lines into a subject.
 const oneLine = (value: string) => value.replace(/[\r\n]+/g, ' ').trim();
+const MAX_NAME = 80;
+// Names and titles are user-controlled text: strip, then cap the length with an ellipsis.
+export function cap(value: string): string {
+  const text = oneLine(value);
+  return text.length > MAX_NAME ? `${text.slice(0, MAX_NAME - 1)}…` : text;
+}
 
 export function buildEmail(event: PaymentEvent, facts: EmailFacts): EmailContent {
-  const name = oneLine(facts.studentName ?? '') || 'A student';
-  const course = oneLine(facts.courseTitle);
+  const name = cap(facts.studentName ?? '') || 'A student';
+  const course = cap(facts.courseTitle);
   const amount = formatAmount(facts.amountMinor, oneLine(facts.currency));
   const method = facts.method ? (METHODS[facts.method] ?? oneLine(facts.method)) : null;
 
