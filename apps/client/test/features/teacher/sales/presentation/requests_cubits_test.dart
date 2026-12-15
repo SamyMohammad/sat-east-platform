@@ -39,10 +39,7 @@ void main() {
 
     test('PAY-03: load asks for under_review page 1 by default', () async {
       await cubit.load();
-      expect(repo.listCalls.single, (
-        status: OrderStatus.underReview,
-        page: 1,
-      ));
+      expect(repo.listCalls.single, (status: OrderStatus.underReview, page: 1));
       expect(cubit.state.phase, RequestsPhase.loaded);
       expect(cubit.state.data?.rows.map((r) => r.orderId), ['a', 'b']);
     });
@@ -235,6 +232,49 @@ void main() {
       });
     }
 
+    test('PAY-11: refund emits submitting then succeeded', () async {
+      final emitted = expectLater(
+        cubit.stream,
+        emitsInOrder([
+          const RequestDecisionSubmitting(RequestDecision.refund),
+          const RequestDecisionSucceeded(RequestDecision.refund),
+        ]),
+      );
+      await cubit.refund('o1');
+      await emitted;
+      expect(repo.refunded, ['o1']);
+      expect(cubit.state.needsRefresh, isTrue);
+    });
+
+    test('PAY-11: refund_window_closed fails without a refresh', () async {
+      repo.decisionResult = const Failure(
+        AppError(ErrorCodes.refundWindowClosed),
+      );
+      await cubit.refund('o1');
+      final state = cubit.state as RequestDecisionFailed;
+      expect(state.decision, RequestDecision.refund);
+      expect(state.error.code, ErrorCodes.refundWindowClosed);
+      expect(state.needsRefresh, isFalse);
+    });
+
+    test('PAY-11: invalid_state on refund asks for a refresh', () async {
+      repo.decisionResult = const Failure(AppError(ErrorCodes.invalidState));
+      await cubit.refund('o1');
+      expect(cubit.state.needsRefresh, isTrue);
+    });
+
+    test('PAY-11: a refund while another decision runs is ignored', () async {
+      final gate = Completer<Result<void>>();
+      final slow = _GatedRepo(gate);
+      final gated = RequestDecisionCubit(slow);
+      final first = gated.approve('o1');
+      await gated.refund('o1');
+      expect(slow.refunded, isEmpty);
+      gate.complete(const Success(null));
+      await first;
+      await gated.close();
+    });
+
     test('PAY-03: a second decision while submitting is ignored', () async {
       final gate = Completer<Result<void>>();
       final slow = _GatedRepo(gate);
@@ -283,10 +323,7 @@ void main() {
     test('PAY-03: other failures become an error, retry reloads', () async {
       repo.proofResult = const Failure(AppError(ErrorCodes.network));
       await cubit.load('p');
-      expect(
-        cubit.state,
-        const ProofImageError(AppError(ErrorCodes.network)),
-      );
+      expect(cubit.state, const ProofImageError(AppError(ErrorCodes.network)));
       repo.proofResult = Success(tinyPng);
       await cubit.retry();
       expect(cubit.state, ProofImageLoaded(tinyPng));

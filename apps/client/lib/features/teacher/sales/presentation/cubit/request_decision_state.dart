@@ -2,7 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 
-enum RequestDecision { approve, reject }
+enum RequestDecision { approve, reject, refund }
 
 sealed class RequestDecisionState extends Equatable {
   const RequestDecisionState();

@@ -10,6 +10,7 @@ import 'package:sat_east_client/features/payments/domain/entities/order_status.d
 import 'package:sat_east_client/features/payments/presentation/payments_copy.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_state.dart';
+import 'package:sat_east_client/features/teacher/sales/presentation/cubit/refund_window_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/request_decision_state.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/sales_count_cubit.dart';
@@ -31,12 +32,14 @@ class RequestsTab extends StatelessWidget {
     this.initialStatus = OrderStatus.underReview,
     this.initialPage = 1,
     this.orderId,
+    this.canRefund = false,
   });
 
   /// From route query parameters (`status`, `page`) and path (`orderId`).
   factory RequestsTab.fromRoute({
     required Map<String, String> query,
     String? orderId,
+    bool canRefund = false,
     Key? key,
   }) {
     final parsed = parseRequestsQuery(query);
@@ -45,6 +48,7 @@ class RequestsTab extends StatelessWidget {
       initialStatus: parsed.status,
       initialPage: parsed.page,
       orderId: orderId,
+      canRefund: canRefund,
     );
   }
 
@@ -54,6 +58,9 @@ class RequestsTab extends StatelessWidget {
 
   /// The order opened by the detail route.
   final String? orderId;
+
+  /// The teacher (not the assistant) may refund approved orders.
+  final bool canRefund;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -74,15 +81,24 @@ class RequestsTab extends StatelessWidget {
       BlocProvider<RequestDecisionCubit>(
         create: (_) => getIt<RequestDecisionCubit>(),
       ),
+      if (canRefund)
+        BlocProvider<RefundWindowCubit>(
+          create: (_) {
+            final cubit = getIt<RefundWindowCubit>();
+            unawaited(cubit.load());
+            return cubit;
+          },
+        ),
     ],
-    child: _RequestsView(detailRoute: orderId != null),
+    child: _RequestsView(detailRoute: orderId != null, canRefund: canRefund),
   );
 }
 
 class _RequestsView extends StatelessWidget {
-  const _RequestsView({required this.detailRoute});
+  const _RequestsView({required this.detailRoute, required this.canRefund});
 
   final bool detailRoute;
+  final bool canRefund;
 
   bool _wide(BuildContext context) =>
       AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
@@ -97,6 +113,8 @@ class _RequestsView extends StatelessWidget {
     final message = switch (state) {
       RequestDecisionSucceeded(decision: RequestDecision.approve) =>
         SalesCopy.approved,
+      RequestDecisionSucceeded(decision: RequestDecision.refund) =>
+        SalesCopy.refunded,
       RequestDecisionSucceeded() => SalesCopy.rejected,
       RequestDecisionFailed(:final error) => SalesCopy.decisionError(
         error.code,
@@ -126,7 +144,7 @@ class _RequestsView extends StatelessWidget {
   Widget _body(BuildContext context) {
     final requests = context.read<PaymentRequestsCubit>();
     if (!_wide(context)) {
-      if (detailRoute) return const _FullScreenDetail();
+      if (detailRoute) return _FullScreenDetail(canRefund: canRefund);
       return RequestList(
         onOpen: (request) => context.go(
           requestDetailLocation(
@@ -147,7 +165,7 @@ class _RequestsView extends StatelessWidget {
           ),
         ),
         const VerticalDivider(width: 1),
-        const Expanded(flex: 4, child: _DetailPane()),
+        Expanded(flex: 4, child: _DetailPane(canRefund: canRefund)),
       ],
     );
   }
@@ -155,7 +173,9 @@ class _RequestsView extends StatelessWidget {
 
 /// Wide layout: the selected request, or a prompt.
 class _DetailPane extends StatelessWidget {
-  const _DetailPane();
+  const _DetailPane({required this.canRefund});
+
+  final bool canRefund;
 
   @override
   Widget build(BuildContext context) =>
@@ -173,6 +193,7 @@ class _DetailPane extends StatelessWidget {
           return RequestDetail(
             key: ValueKey(selected.orderId),
             request: selected,
+            canRefund: canRefund,
           );
         },
       );
@@ -180,7 +201,9 @@ class _DetailPane extends StatelessWidget {
 
 /// Narrow layout on the detail route.
 class _FullScreenDetail extends StatelessWidget {
-  const _FullScreenDetail();
+  const _FullScreenDetail({required this.canRefund});
+
+  final bool canRefund;
 
   @override
   Widget build(BuildContext context) =>
@@ -218,6 +241,7 @@ class _FullScreenDetail extends StatelessWidget {
                   RequestsPhase.loaded when selected != null => RequestDetail(
                     key: ValueKey(selected.orderId),
                     request: selected,
+                    canRefund: canRefund,
                   ),
                   RequestsPhase.loaded => SingleChildScrollView(
                     child: EmptyState(
