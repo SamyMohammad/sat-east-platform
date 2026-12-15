@@ -37,6 +37,7 @@ class SalesRepositoryImpl implements SalesRepository {
   Future<Result<void>> notifyPayment(String orderId, PaymentEmailEvent event) =>
       _notify.notify(orderId, event);
 
+  @override
   Future<Result<void>> refund(String orderId) => _remote.refund(orderId);
 
   @override
