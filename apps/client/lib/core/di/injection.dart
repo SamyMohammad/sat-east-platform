@@ -71,6 +71,7 @@ import 'package:sat_east_client/features/notes/data/datasources/notes_remote_dat
 import 'package:sat_east_client/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:sat_east_client/features/notes/domain/repositories/notes_repository.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_cubit.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/data/datasources/payments_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/data/repositories/payments_repository_impl.dart';
 import 'package:sat_east_client/features/payments/domain/repositories/payments_repository.dart';
@@ -430,22 +431,30 @@ void configureDependencies({
       ),
     )
     ..registerLazySingleton<PaymentsRemoteDataSource>(
-      () => PaymentsRemoteDataSource(
-        getIt<RpcCaller>(),
-        (path, bytes, contentType) async {
-          await getIt<SupabaseClient>().storage
-              .from('payment-proofs')
-              .uploadBinary(
-                path,
-                bytes,
-                fileOptions: FileOptions(contentType: contentType),
-              );
-        },
-        () => getIt<SupabaseClient>().auth.currentUser?.id,
+      () => PaymentsRemoteDataSource(getIt<RpcCaller>(), (
+        path,
+        bytes,
+        contentType,
+      ) async {
+        await getIt<SupabaseClient>().storage
+            .from('payment-proofs')
+            .uploadBinary(
+              path,
+              bytes,
+              fileOptions: FileOptions(contentType: contentType),
+            );
+      }, () => getIt<SupabaseClient>().auth.currentUser?.id),
+    )
+    ..registerLazySingleton<PaymentNotifyRemoteDataSource>(
+      () => PaymentNotifyRemoteDataSource(
+        getIt<EdgeCaller>(instanceName: edgeCallerInstanceName),
       ),
     )
     ..registerLazySingleton<PaymentsRepository>(
-      () => PaymentsRepositoryImpl(getIt<PaymentsRemoteDataSource>()),
+      () => PaymentsRepositoryImpl(
+        getIt<PaymentsRemoteDataSource>(),
+        getIt<PaymentNotifyRemoteDataSource>(),
+      ),
     )
     ..registerLazySingleton(
       () => GetCoursePurchaseStatus(

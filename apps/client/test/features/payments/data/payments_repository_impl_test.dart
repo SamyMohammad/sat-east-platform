@@ -3,9 +3,11 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/data/datasources/payments_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/data/repositories/payments_repository_impl.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,11 +19,13 @@ void main() {
   late List<String> uploaded;
   Object? uploadError;
   late PaymentsRepositoryImpl repository;
+  late List<(String, Map<String, Object?>)> edgeCalls;
 
   setUp(() {
     rpc = FakeRpc();
     uploaded = [];
     uploadError = null;
+    edgeCalls = [];
     repository = PaymentsRepositoryImpl(
       PaymentsRemoteDataSource(
         rpc.call,
@@ -35,7 +39,22 @@ void main() {
         now: () => DateTime.fromMillisecondsSinceEpoch(1),
         random: Random(2),
       ),
+      PaymentNotifyRemoteDataSource((path, body) async {
+        edgeCalls.add((path, body));
+        return null;
+      }),
     );
+  });
+
+  test('PAY-12: notifyPayment posts the order and event to the api', () async {
+    final result = await repository.notifyPayment(
+      'order-1',
+      PaymentEmailEvent.requested,
+    );
+
+    expect(result, isA<Success<void>>());
+    expect(edgeCalls.single.$1, 'notify-payment');
+    expect(edgeCalls.single.$2, {'order_id': 'order-1', 'event': 'requested'});
   });
 
   test('PAY-02: createOrder delegates', () async {

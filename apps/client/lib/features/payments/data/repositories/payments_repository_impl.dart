@@ -1,14 +1,17 @@
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/files/file_picker_service.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/data/datasources/payments_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:sat_east_client/features/payments/domain/repositories/payments_repository.dart';
 
 class PaymentsRepositoryImpl implements PaymentsRepository {
-  PaymentsRepositoryImpl(this._remote);
+  PaymentsRepositoryImpl(this._remote, this._notify);
 
   final PaymentsRemoteDataSource _remote;
+  final PaymentNotifyRemoteDataSource _notify;
 
   @override
   Future<Result<Order>> createOrder({
@@ -45,6 +48,10 @@ class PaymentsRepositoryImpl implements PaymentsRepository {
       ),
     };
   }
+
+  @override
+  Future<Result<void>> notifyPayment(String orderId, PaymentEmailEvent event) =>
+      _notify.notify(orderId, event);
 
   @override
   Future<Result<List<Order>>> getMyOrders({String? courseId}) =>

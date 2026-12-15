@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -6,6 +8,7 @@ import 'package:sat_east_client/features/catalogue/domain/entities/course_page.d
 import 'package:sat_east_client/features/catalogue/domain/repositories/catalogue_repository.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:sat_east_client/features/payments/domain/entities/purchase_status.dart';
 import 'package:sat_east_client/features/payments/domain/payment_limits.dart';
@@ -195,6 +198,13 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (isClosed) return;
     switch (result) {
       case Success():
+        // Fire and forget: a failed email never blocks the checkout flow.
+        unawaited(
+          _payments.notifyPayment(
+            current.order.id,
+            PaymentEmailEvent.requested,
+          ),
+        );
         await _resolve(course, keep: current);
       case Failure(:final error):
         if (error.code == ErrorCodes.orderExpired ||

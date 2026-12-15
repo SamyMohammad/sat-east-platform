@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 import 'package:sat_east_client/features/teacher/sales/data/datasources/sales_remote_data_source.dart';
@@ -116,6 +117,7 @@ void main() {
           if (downloadError != null) throw downloadError!;
           return tinyPng;
         }),
+        PaymentNotifyRemoteDataSource((_, _) async => null),
       );
     });
 

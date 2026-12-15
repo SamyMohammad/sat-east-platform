@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/di/teacher_module.dart';
+import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/course_builder/presentation/cubit/course_builder_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/domain/usecases/review_actions.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_counts_cubit.dart';
@@ -23,7 +24,14 @@ import '../../features/teacher/review/review_fixtures.dart';
 void main() {
   group('registerTeacher', () {
     late GetIt locator;
-    setUp(() => locator = GetIt.asNewInstance());
+    setUp(() {
+      locator = GetIt.asNewInstance()
+        // Registered by configureDependencies in the app (the sales repository
+        // sends the decision emails through it).
+        ..registerLazySingleton<PaymentNotifyRemoteDataSource>(
+          () => PaymentNotifyRemoteDataSource((_, _) async => null),
+        );
+    });
     tearDown(() => locator.reset());
 
     test('P5: registers the teacher area', () {

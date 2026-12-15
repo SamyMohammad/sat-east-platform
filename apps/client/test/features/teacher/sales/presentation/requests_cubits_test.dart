@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order_status.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/entities/payment_requests_page.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/presentation/cubit/payment_requests_state.dart';
@@ -203,6 +204,32 @@ void main() {
       });
     }
 
+    test('PAY-12: approve notifies once with the approved event', () async {
+      await cubit.approve('o1');
+      expect(repo.notified, [('o1', PaymentEmailEvent.approved)]);
+    });
+
+    test('PAY-12: reject notifies once with the rejected event', () async {
+      await cubit.reject('o1', 'Wrong amount');
+      expect(repo.notified, [('o1', PaymentEmailEvent.rejected)]);
+    });
+
+    test('PAY-12: a failed decision sends no email', () async {
+      repo.decisionResult = const Failure(AppError(ErrorCodes.network));
+      await cubit.approve('o1');
+      await cubit.reject('o1', 'why');
+      expect(repo.notified, isEmpty);
+    });
+
+    test('PAY-12: a failed email does not change the outcome', () async {
+      repo.notifyResult = const Failure(AppError(ErrorCodes.internal));
+      await cubit.approve('o1');
+      expect(
+        cubit.state,
+        const RequestDecisionSucceeded(RequestDecision.approve),
+      );
+    });
+
     test('PAY-03: a 500-character reason is accepted', () async {
       await cubit.reject('o1', 'x' * 500);
       expect(repo.rejected, hasLength(1));
@@ -244,6 +271,12 @@ void main() {
       await emitted;
       expect(repo.refunded, ['o1']);
       expect(cubit.state.needsRefresh, isTrue);
+    });
+
+    test('PAY-12: a refund sends no email', () async {
+      await cubit.refund('o1');
+      expect(repo.refunded, ['o1']);
+      expect(repo.notified, isEmpty);
     });
 
     test('PAY-11: refund_window_closed fails without a refresh', () async {

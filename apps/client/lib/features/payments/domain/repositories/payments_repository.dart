@@ -1,6 +1,7 @@
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/files/file_picker_service.dart';
 import 'package:sat_east_client/features/payments/domain/entities/order.dart';
+import 'package:sat_east_client/features/payments/domain/entities/payment_email_event.dart';
 import 'package:sat_east_client/features/payments/domain/entities/payment_method.dart';
 
 abstract interface class PaymentsRepository {
@@ -21,6 +22,9 @@ abstract interface class PaymentsRepository {
     required String sender,
     required PickedImage proof,
   });
+
+  /// Best-effort email after an action succeeded; the result is informational.
+  Future<Result<void>> notifyPayment(String orderId, PaymentEmailEvent event);
 
   /// The caller's orders, newest first.
   Future<Result<List<Order>>> getMyOrders({String? courseId});
