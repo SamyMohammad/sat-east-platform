@@ -1,7 +1,7 @@
 -- PAY-12: once-only payment email claims. From templates/test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(37);
 
 select tests.create_supabase_user('pay72_s1', 'pay72_s1@example.test');
 select tests.create_supabase_user('pay72_s2', 'pay72_s2@example.test');
@@ -41,6 +41,8 @@ select is(has_function_privilege('anon', 'public.release_payment_email(uuid,text
   'PAY-12: anon cannot execute release_payment_email');
 select is(has_table_privilege('authenticated', 'private.order_emails', 'select'), false,
   'PAY-12: authenticated has no access to private.order_emails');
+select policies_are('private', 'order_emails', array['order_emails: no direct access'],
+  'PAY-12: private.order_emails has only the deny-all policy');
 
 -- requested: the owner claims; the claim result never carries addresses --------------------------------
 select tests.authenticate_as('pay72_s2');
@@ -108,6 +110,28 @@ select is(public.get_payment_email_facts('00000000-0000-0000-0000-0000000072b3',
   'Blurry proof', 'PAY-12: a rejected email carries the reason');
 select throws_ok($$ select public.get_payment_email_facts('00000000-0000-0000-0000-0000000072b3', 'approved') $$,
   'P0001', 'forbidden', 'PAY-12: facts need a matching claim and status');
+reset role;
+
+-- New rounds: a resubmitted proof and a new decision are emailed again ---------------------------------
+-- b1 hit the cap above; a resubmitted proof starts a new round (setup as the test owner).
+insert into public.payment_proofs (order_id, method, reference, sender, screenshot_path) values
+  ('00000000-0000-0000-0000-0000000072b1', 'instapay', 'PAY72-RESUBMIT', 'S1', 'pay72/b1.png');
+select tests.authenticate_as('pay72_s1');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'true',
+  'PAY-12: a resubmitted proof is emailed again after the earlier round hit the cap');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b1', 'requested') ->> 'send', 'false',
+  'PAY-12: the new round is still claimed only once');
+select tests.authenticate_as('pay72_t');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b3', 'rejected') ->> 'send', 'false',
+  'PAY-12: the same rejection is not emailed twice');
+select tests.clear_authentication();
+reset role;
+update public.orders set decided_at = now() + interval '1 minute'
+  where id = '00000000-0000-0000-0000-0000000072b3';
+select tests.authenticate_as('pay72_t');
+select is(public.claim_payment_email('00000000-0000-0000-0000-0000000072b3', 'rejected') ->> 'send', 'true',
+  'PAY-12: a later rejection of the same order is emailed again');
+select tests.clear_authentication();
 reset role;
 
 -- Anonymous -----------------------------------------------------------------------------------------
