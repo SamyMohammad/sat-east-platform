@@ -80,6 +80,7 @@ Widget salesRequests({
       key: ValueKey(orderId),
       query: query,
       orderId: orderId,
+      canRefund: !assistant,
     ),
   ),
 );

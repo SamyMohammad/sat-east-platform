@@ -220,6 +220,44 @@ void main() {
       );
     });
 
+    test(
+      'PAY-11: refund calls teacher_refund_order with the order id',
+      () async {
+        rpc.response = {'ok': true, 'order_id': 'o1'};
+        expect(await repo.refund('o1'), isA<Success<void>>());
+        expect(rpc.calls.single.$1, 'teacher_refund_order');
+        expect(rpc.calls.single.$2, {'p_order_id': 'o1'});
+      },
+    );
+
+    for (final code in [
+      ErrorCodes.refundWindowClosed,
+      ErrorCodes.invalidState,
+      ErrorCodes.forbidden,
+      ErrorCodes.orderNotFound,
+    ]) {
+      test('PAY-11: refund maps $code', () async {
+        rpc.error = PostgrestException(message: code);
+        expect((await repo.refund('o1') as Failure<void>).error.code, code);
+      });
+    }
+
+    test('PAY-11: refund maps a network error', () async {
+      rpc.error = const SocketException('offline');
+      expect(
+        (await repo.refund('o1') as Failure<void>).error.code,
+        ErrorCodes.network,
+      );
+    });
+
+    test('PAY-11: a refund without ok:true is internal', () async {
+      rpc.response = {'ok': false};
+      expect(
+        (await repo.refund('o1') as Failure<void>).error.code,
+        ErrorCodes.internal,
+      );
+    });
+
     test('PAY-03: downloadProof returns the bytes', () async {
       final result = await repo.downloadProof('u/o1/p.png');
       expect((result as Success<Uint8List>).value, tinyPng);
