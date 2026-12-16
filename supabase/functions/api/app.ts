@@ -112,6 +112,7 @@ export function createApp(deps: Deps) {
   app.use('/v/*', videoCors);
   app.use('/teacher/*', videoCors);
   app.use('/notify-payment', videoCors); // web checkout calls it from the browser
+  app.use('/register-device', videoCors); // web login calls it from the browser (AUTH-04)
   app.use('/v/*', async (c, next) => {
     c.header('cache-control', 'no-store');
     await next();
