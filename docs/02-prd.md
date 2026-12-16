@@ -154,6 +154,10 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | SEC-04 | Suspicious activity flags: many devices, abnormal concurrent sessions, many countries. | P1 |
 | SEC-05 | Web deterrents for signed-in students (browsers cannot block capture): content screens (video, notes, every `QuestionView`) blur on focus loss; print, copy and right-click disabled on content; PrintScreen detected (clipboard cleared, brief blur); faint tiled watermark (`name · short_id`) on every `QuestionView`. | P1 |
 | SEC-06 | Capture-event log: screenshot / recording / PrintScreen events reported by the client are stored server-side (`capture_events`, rate limited). No penalty in beta; teacher view is a later story. | P1 |
+| SEC-07 | Android capture detection: on Android 14+ screenshots and on Android 15+ screen recordings are reported to the SEC-06 log while `FLAG_SECURE` keeps the output blank ([hardening spec](superpowers/specs/2026-12-16-capture-protection-hardening-design.md) H2). | P1 |
+| SEC-08 | Device integrity on Android: Play Integrity through App Check; video and notes refuse rooted, emulated or re-signed builds once enforced (H5). | P2 |
+| SEC-09 | Teacher capture log (per-student counts by kind and platform) and a one-time student warning after a logged capture event; no automatic penalty in beta (H4). | P1 |
+| SEC-10 | Web video key fetches are capped per playback token (`settings.video_key_fetch_limit`); refusals are logged (H3). | P1 |
 
 ## Module NTF — Notifications
 

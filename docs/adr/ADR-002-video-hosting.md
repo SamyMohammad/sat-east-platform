@@ -61,7 +61,7 @@ Web is proven. Android, iOS and real R2 are still open. Changes to the design ab
 1. [~] Spike (1 day): encrypted HLS from R2 playing on web (hls.js), Android and iOS, with the
        watermark overlay and a signed key URL from a local Edge Function. **Web done. Devices and
        R2: run `spikes/video-hls/README.md` §2–3.**
-2. [ ] Teacher: accept the web-download risk in writing, or fund VdoCipher from launch.
+2. [x] Teacher: accept the web-download risk in writing, or fund VdoCipher from launch. **Accepted 2026-12-16** (owner, project thread): web video stays on AES-128 HLS with $0 hardening ([capture hardening spec](../superpowers/specs/2026-12-16-capture-protection-hardening-design.md)); DRM re-evaluated after the beta.
 3. [ ] Naming convention for uploads: `SAT_T05_Linear_03_Parallel-Perpendicular.mp4`.
 
 ## Update 2026-11-21 (VID-01: upload from the dashboard)
