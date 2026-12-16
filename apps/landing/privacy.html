@@ -29,7 +29,7 @@
 
   <main id="main" class="legal wrap">
     <h1 class="legal__title">Privacy Policy</h1>
-    <p class="legal__date">Last updated: 25 November 2026</p>
+    <p class="legal__date">Last updated: 16 December 2026</p>
 
     <h2>Who we are</h2>
     <p>This platform is run by Abdelrahman Elmenshawy, a mathematics teacher, to prepare students for the SAT and EST Math exams. In this policy, "we" means him. Most of our students are under 18. A parent or guardian is welcome to contact us about their child's account at any time.</p>
@@ -40,16 +40,23 @@
       <li><b>Learning activity:</b> the lessons you open, your answers, scores, quiz and mock results, progress and notifications.</li>
       <li><b>Device identifiers:</b> a random ID and basic browser or device details for each device you sign in on. We use them to enforce the limit on devices per account.</li>
       <li><b>AI tutor conversations:</b> if you use the AI tutor, we store your messages and its replies to review quality and fix mistakes. We do not use them to train third-party AI models.</li>
-      <li><b>Crash reports and usage statistics:</b> technical error reports and product analytics events, collected to fix problems and improve the platform.</li>
+      <li><b>Crash reports and usage statistics:</b> technical error reports and product analytics events, collected to fix problems and improve the platform. They carry your account ID, not your name or email.</li>
+      <li><b>Payment proofs (website only):</b> when you pay for a course by bank or wallet transfer, you upload a screenshot of the transfer and enter the sender name and transaction reference. We use them to check the payment. The screenshot is deleted 90 days after the payment is decided.</li>
     </ul>
-    <p>We do not ask for payment details on this platform during the closed beta.</p>
+    <p>We never ask for card numbers or bank passwords. Courses are bought on the website only; the Android app has no payments.</p>
+
+    <h2>The Android app</h2>
+    <p>The Elmenshawy Math app for Android uses the same account and the same data as the website, except payment proofs. It asks only for internet access. It does not use your location, contacts, camera, microphone or files. To protect lesson videos, the app blocks screenshots and screen recording on its screens and shows your name and a short account code as a faint watermark over videos.</p>
+
+    <h2>Security check</h2>
+    <p>When you sign in, create an account or reset your password, on the website or in the app, a Cloudflare Turnstile check makes sure you are not an automated program. Cloudflare reads technical signals from your browser or device to do this and does not use them for advertising.</p>
 
     <h2>Who handles data for us</h2>
     <p>We use these providers to run the service. They process data only on our behalf.</p>
     <ul>
       <li><b>Supabase:</b> database and sign-in.</li>
-      <li><b>Cloudflare:</b> website hosting, video storage and backup storage.</li>
-      <li><b>Brevo:</b> sending emails such as account confirmations and password resets.</li>
+      <li><b>Cloudflare:</b> website hosting, video storage, backup storage and the Turnstile security check.</li>
+      <li><b>Brevo:</b> sending emails such as account confirmations, password resets and payment updates.</li>
       <li><b>Sentry:</b> crash reports.</li>
       <li><b>PostHog:</b> product analytics.</li>
       <li><b>An AI model provider:</b> receives the text of a question and your message when you use the AI tutor.</li>

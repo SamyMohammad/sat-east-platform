@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Source of feature-graphic.png (1024x500, Play Console). Render with
+     scripts/render-store-graphics.mjs. Fonts and mark come from apps/landing. -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: Domine; font-weight: 700; src: url(../../../apps/landing/fonts/domine-latin-700-normal.woff2); }
+  @font-face { font-family: Lexend; font-weight: 500; src: url(../../../apps/landing/fonts/lexend-latin-500-normal.woff2); }
+  html, body { margin: 0; }
+  .fg {
+    width: 1024px; height: 500px; box-sizing: border-box; overflow: hidden; position: relative;
+    background: radial-gradient(circle at 82% 18%, #24415E 0, #102A43 46%, #0B1F33 100%);
+    display: flex; align-items: center; gap: 48px; padding: 0 96px;
+    color: #FFFFFF; font-family: Lexend, sans-serif;
+  }
+  .fg img { width: 220px; height: auto; flex: none; }
+  h1 { font-family: Domine, serif; font-weight: 700; font-size: 64px; line-height: 1.05; margin: 0 0 18px; }
+  p { margin: 0; font-size: 28px; line-height: 1.35; color: #B8E0F6; font-weight: 500; }
+  .rule { width: 72px; height: 4px; background: #B8E0F6; border-radius: 2px; margin-bottom: 22px; }
+</style>
+</head>
+<body>
+  <div class="fg">
+    <img src="../../../apps/landing/assets/logo-mark-reverse.svg" alt="">
+    <div>
+      <div class="rule"></div>
+      <h1>Elmenshawy Math</h1>
+      <p>SAT &amp; EST Math lessons, practice and full mock exams</p>
+    </div>
+  </div>
+</body>
+</html>
