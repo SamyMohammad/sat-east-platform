@@ -1,6 +1,6 @@
 # ADR-012: Build the web app to WebAssembly with a JS fallback
 
-**Status:** Proposed · **Date:** 2026-12-14 · **Deciders:** Developer
+**Status:** Accepted · **Date:** 2026-12-14 · **Deciders:** Developer
 
 ## Context
 The web app starts slowly on phones. `flutter build web --wasm` emits two builds: a WebAssembly one (dart2wasm + skwasm) and the existing JavaScript one (dart2js + CanvasKit). The Flutter loader picks one per browser.
