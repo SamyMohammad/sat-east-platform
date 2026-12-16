@@ -15,7 +15,8 @@ keys go only into Edge Function or CI secrets.
    means Sentry is off. Every web build sets `SENTRY_RELEASE` to the commit SHA automatically.
 4. For Edge Functions, copy the `edge-functions` DSN in as a secret:
    `supabase secrets set SENTRY_DSN_EF=<dsn> SENTRY_ENVIRONMENT=staging --project-ref <ref>`.
-5. Source maps (readable stack traces). Web deploys build with `--source-maps`. When both
+5. Source maps (readable stack traces, JS build only: Sentry can't symbolicate the wasm build that
+   Chromium browsers run, see ADR-012). Web deploys build with `--source-maps`. When both
    of these exist, CI uploads the maps to Sentry (`@sentry/cli`, pinned in the workflows,
    project `client`, release = commit SHA):
    - repo variable `SENTRY_ORG` (the org slug, e.g. `sat-east`);

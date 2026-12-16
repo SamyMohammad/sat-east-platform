@@ -33,7 +33,7 @@ question JSON → imported via the teacher area. See 09.
 
 | Concern | Choice | ADR |
 |---------|--------|-----|
-| Client | Flutter 3.x, single codebase: web (CanvasKit), Android, iOS | ADR-001 |
+| Client | Flutter 3.x, single codebase: web (WebAssembly, JS fallback), Android, iOS | ADR-001, ADR-012 |
 | State mgmt | Riverpod (or BLoC — developer's choice, be consistent) | — |
 | Architecture | Clean Architecture, feature-first folders | — |
 | Backend | Supabase: Postgres 15+, Auth, Storage, Edge Functions (Deno/TS), pg_cron, Realtime | ADR-001 |

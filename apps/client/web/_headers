@@ -28,7 +28,8 @@
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://www.gstatic.com https://eu-assets.i.posthog.com https://challenges.cloudflare.com; worker-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://eu.i.posthog.com https://eu-assets.i.posthog.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://www.gstatic.com https://fonts.gstatic.com https://challenges.cloudflare.com; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob:; font-src 'self' data: https://fonts.gstatic.com; style-src 'self' 'unsafe-inline'; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
 
-# Entry points and unhashed build outputs (main.dart.js and its deferred *.part.js are not content-hashed).
+# Entry points and unhashed build outputs (main.dart.js, its deferred *.part.js, main.dart.wasm and
+# main.dart.mjs are not content-hashed; the wasm and mjs files must come from the same build).
 /
   Cache-Control: no-cache
 /index.html
@@ -40,6 +41,10 @@
 /flutter_service_worker.js
   Cache-Control: no-cache
 /main.dart.js*
+  Cache-Control: no-cache
+/main.dart.wasm
+  Cache-Control: no-cache
+/main.dart.mjs
   Cache-Control: no-cache
 /version.json
   Cache-Control: no-cache
