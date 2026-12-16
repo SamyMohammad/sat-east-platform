@@ -33,9 +33,9 @@ PaymentRequest paymentRequestFromJson(Map<String, Object?> json) {
   return PaymentRequest(
     orderId: jsonString(json, 'order_id'),
     status: status,
-    studentId: jsonString(json, 'student_id'),
+    studentId: jsonOptString(json, 'student_id'),
     studentName: jsonOptString(json, 'student_name'),
-    studentEmail: jsonString(json, 'student_email'),
+    studentEmail: jsonOptString(json, 'student_email'),
     courseId: jsonString(json, 'course_id'),
     courseTitle: jsonString(json, 'course_title'),
     amountMinor: amount,

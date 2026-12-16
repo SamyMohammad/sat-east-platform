@@ -45,6 +45,9 @@ abstract final class ErrorCodes {
   static const couponNotFound = 'coupon_not_found';
   static const couponCodeTaken = 'coupon_code_taken';
   static const couponCoversPrice = 'coupon_covers_price';
+  static const wrongPassword = 'wrong_password';
+  static const accountHasOpenPayment = 'account_has_open_payment';
+  static const deletionScheduled = 'deletion_scheduled';
 
   // Client-only (GoTrue / transport).
   static const invalidCredentials = 'invalid_credentials';
@@ -136,6 +139,9 @@ abstract final class ErrorCodes {
     couponNotFound,
     couponCodeTaken,
     couponCoversPrice,
+    wrongPassword,
+    accountHasOpenPayment,
+    deletionScheduled,
   };
 
   /// Whether [code] is a `docs/07` §9 server code.

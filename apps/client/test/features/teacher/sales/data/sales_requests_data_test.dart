@@ -57,6 +57,20 @@ void main() {
       expect(row.studentLabel, 'sara@example.com');
     });
 
+    test("A5: a deleted student's order keeps its row", () {
+      final row = request(
+        extra: {
+          'student_id': null,
+          'student_name': null,
+          'student_email': null,
+        },
+      );
+      expect(row.isStudentDeleted, isTrue);
+      expect(row.studentEmail, isNull);
+      expect(row.studentLabel, 'Deleted account');
+      expect(row.amountMinor, 120000);
+    });
+
     for (final bad in <Map<String, Object?>>[
       {'status': 'nope'},
       {'amount_minor': 'x'},

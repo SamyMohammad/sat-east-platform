@@ -36,15 +36,19 @@ import 'package:sat_east_client/features/attempt_review/data/datasources/attempt
 import 'package:sat_east_client/features/attempt_review/data/repositories/attempt_review_repository_impl.dart';
 import 'package:sat_east_client/features/attempt_review/domain/repositories/attempt_review_repository.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/cubit/attempt_review_cubit.dart';
+import 'package:sat_east_client/features/auth/data/datasources/account_deletion_remote_data_source.dart';
 import 'package:sat_east_client/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_id_store.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_info.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_remote_data_source.dart';
+import 'package:sat_east_client/features/auth/data/repositories/account_deletion_repository_impl.dart';
 import 'package:sat_east_client/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:sat_east_client/features/auth/data/repositories/device_repository_impl.dart';
+import 'package:sat_east_client/features/auth/domain/repositories/account_deletion_repository.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/device_repository.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_cubit.dart';
+import 'package:sat_east_client/features/auth/presentation/cubit/account_deletion_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/catalogue/data/datasources/catalogue_remote_data_source.dart';
 import 'package:sat_east_client/features/catalogue/data/repositories/catalogue_repository_impl.dart';
@@ -206,6 +210,16 @@ void configureDependencies({
         remote: getIt<DeviceRemoteDataSource>(),
       ),
     )
+    ..registerLazySingleton<AccountDeletionRemoteDataSource>(
+      () => AccountDeletionRemoteDataSource(
+        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
+      ),
+    )
+    ..registerLazySingleton<AccountDeletionRepository>(
+      () => AccountDeletionRepositoryImpl(
+        getIt<AccountDeletionRemoteDataSource>(),
+      ),
+    )
     ..registerLazySingleton<CourseMapRemoteDataSource>(
       () => CourseMapRemoteDataSource(
         (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
@@ -350,6 +364,9 @@ void configureDependencies({
     )
     ..registerFactory<AccountCubit>(
       () => AccountCubit(getIt<AuthRepository>(), getIt<DeviceRepository>()),
+    )
+    ..registerFactory<AccountDeletionCubit>(
+      () => AccountDeletionCubit(getIt<AccountDeletionRepository>()),
     )
     ..registerLazySingleton<ActivationRemoteDataSource>(
       () => ActivationRemoteDataSource(

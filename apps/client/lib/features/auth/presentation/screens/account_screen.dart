@@ -10,12 +10,14 @@ import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
+import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_state.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/account_courses.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/account_deletion_section.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/account_devices.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/account_password_form.dart';
 import 'package:sat_east_client/features/payments/presentation/payments_copy.dart';
@@ -34,7 +36,7 @@ class AccountScreen extends StatelessWidget {
       unawaited(cubit.load());
       return cubit;
     },
-    child: const AccountView(),
+    child: const AccountView(deletion: AccountDeletionSection()),
   );
 }
 
@@ -44,7 +46,11 @@ class AccountView extends StatelessWidget {
     this.now,
     this.enablePurchase = Env.enablePurchase,
     this.accessApp,
+    this.deletion,
   });
+
+  /// The "Delete account" section, shown to students only (A5).
+  final Widget? deletion;
 
   final DateTime Function()? now;
 
@@ -150,6 +156,14 @@ class AccountView extends StatelessWidget {
               busy: state.busy,
               now: (now ?? DateTime.now)(),
             ),
+            if (deletion case final section?)
+              BlocSelector<AuthCubit, AuthState, bool>(
+                selector: (state) =>
+                    state is AuthSignedIn &&
+                    state.user.role == UserRole.student,
+                builder: (context, isStudent) =>
+                    isStudent ? section : const SizedBox.shrink(),
+              ),
           ],
         ),
       );

@@ -65,9 +65,26 @@ Plan: `docs/superpowers/plans/2026-12-12-android-turnstile.md`.
 | A4-7 | The page scales itself down when the slot is narrower than 300 px (296 px at a 360 dp phone), instead of using the compact size. |
 | A4-8 | Third-party cookies are turned on for this WebView on Android, as Cloudflare's mobile guide shows. This makes `webview_flutter_android` a direct dependency. |
 
+## A5 decisions
+
+Brainstorm 2026-12-16 (sent to the owner in the project thread; open to change before merge). Migration
+`20261217100000_a5_account_deletion.sql`, pgTAP `74_a5_account_deletion`.
+
+| # | Decision |
+|---|----------|
+| A5-1 | Students only. Teacher, assistant and parent accounts never see the section and get `forbidden`. |
+| A5-2 | Re-auth: the student types their password and `request_account_deletion` checks it against `auth.users` with `crypt`, so no second Turnstile check is needed on Account. Rate limited (`rate_account_deletion_per_hour`, 5); a wrong password is returned, not raised, so it still counts. |
+| A5-3 | Grace `account_deletion_grace_days` (7, `settings`, not teacher-editable because the public page states it). The account keeps working; Account shows the date and **Cancel deletion** (no password). |
+| A5-4 | Open orders: a request is refused while an order is `under_review` (`account_has_open_payment`); `awaiting_payment` and `rejected` orders are cancelled. While scheduled, a trigger on `orders` refuses a new order or a proof (`deletion_scheduled`). |
+| A5-5 | Anonymisation: `orders.user_id` becomes nullable `on delete set null`. Kept: course, amount, currency, coupon, dates, method, transaction reference (needed for duplicate checks). Removed: the link to the account, `payment_proofs.sender`, `orders.raw_payload`; the screenshot is due for `purge-payment-proofs` at once. One audit row with counts only. |
+| A5-6 | `admin_delete_student` uses the same step (`private.delete_student_account`), with no grace; it no longer refuses students with orders. |
+| A5-7 | Deletion by pg_cron `account-deletions` every hour (at :05), so it happens on the date shown to the student. SQL only (no Edge Function): the screenshots go at the next daily proof purge (03:30 UTC). |
+| A5-8 | Public page `apps/landing/delete-account.html` (`/delete-account`) for the Play Console URL; Privacy links to it. No confirmation email in this story. |
+
 ## Owner actions
 
 - Restore `sat-prod` and add its secrets (blocks A7).
+- Play Console account deletion URL: `<landing site>/delete-account` (A6).
 - Confirm Play Console identity verification is complete.
 - Pick 5–10 beta students with Android phones for Internal testing.
 - Create the upload keystore (or let the router script it) and store the backup.

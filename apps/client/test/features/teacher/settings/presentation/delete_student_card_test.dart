@@ -102,6 +102,9 @@ void main() {
     ErrorCodes.studentNotFound: 'No student has that email.',
     ErrorCodes.studentHasOrders:
         'This student has payment records and cannot be deleted here.',
+    ErrorCodes.accountHasOpenPayment:
+        'This student has a payment under review. Approve or reject it in '
+        'Sales first, then delete the student.',
     ErrorCodes.forbidden:
         'Only student accounts can be deleted, and only by a teacher.',
     ErrorCodes.rateLimited: 'Too many deletions. Try again later.',

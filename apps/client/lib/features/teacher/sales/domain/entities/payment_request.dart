@@ -27,14 +27,14 @@ final class PaymentRequest extends Equatable {
   const PaymentRequest({
     required this.orderId,
     required this.status,
-    required this.studentId,
-    required this.studentEmail,
     required this.courseId,
     required this.courseTitle,
     required this.amountMinor,
     required this.currency,
     required this.createdAt,
+    this.studentId,
     this.studentName,
+    this.studentEmail,
     this.method,
     this.targetTestDate,
     this.decidedAt,
@@ -44,9 +44,14 @@ final class PaymentRequest extends Equatable {
 
   final String orderId;
   final OrderStatus status;
-  final String studentId;
+
+  /// Student fields are null once the student deleted their account (A5):
+  /// the order stays for accounting without them.
+  final String? studentId;
   final String? studentName;
-  final String studentEmail;
+  final String? studentEmail;
+
+  bool get isStudentDeleted => studentId == null;
   final String courseId;
   final String courseTitle;
   final int amountMinor;
@@ -62,11 +67,15 @@ final class PaymentRequest extends Equatable {
   /// Null until the student submits a proof.
   final PaymentProof? proof;
 
-  /// What to call the student in a list: the name, else the email.
+  /// What to call the student in a list: the name, else the email, else
+  /// [deletedStudentLabel].
   String get studentLabel {
     final name = studentName;
-    return name == null || name.trim().isEmpty ? studentEmail : name;
+    if (name != null && name.trim().isNotEmpty) return name;
+    return studentEmail ?? deletedStudentLabel;
   }
+
+  static const deletedStudentLabel = 'Deleted account';
 
   @override
   List<Object?> get props => [
