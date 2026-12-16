@@ -16,8 +16,10 @@ void main() {
   TopicDetail topic({
     bool videos = true,
     bool done = false,
+    bool staffPreview = false,
     TopicHomework homework = const TopicHomework(state: HomeworkState.skipped),
   }) => TopicDetail(
+    staffPreview: staffPreview,
     id: 't',
     homework: homework,
     title: 'Topic',
@@ -63,6 +65,23 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('staff_preview: practice, homework and quiz are hidden', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      topic(
+        staffPreview: true,
+        homework: const TopicHomework(state: HomeworkState.available),
+      ),
+    );
+    expect(find.text(TopicCopy.staffOnlyStudents), findsOneWidget);
+    expect(find.text(TopicCopy.practice), findsNothing);
+    expect(find.text(TopicCopy.startQuiz), findsNothing);
+    expect(find.text('Lesson'), findsOneWidget);
+    expect(find.text('Handout'), findsOneWidget);
+  });
 
   testWidgets('LRN-02 PRC-02: all five topic steps retain distinct hues', (
     tester,

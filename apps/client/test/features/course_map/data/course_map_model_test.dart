@@ -46,6 +46,35 @@ Map<String, Object?> _json({Object? cont, List<Object?>? units}) => {
 };
 
 void main() {
+  test('staff_preview: parses access staff and is_draft', () {
+    final json = _json(
+      units: [
+        {
+          'title': 'U',
+          'topics': [
+            _topic('t1')..['is_draft'] = true,
+            _topic('t2'),
+          ],
+        },
+      ],
+    )..['access'] = 'staff';
+    final map = courseMapFromJson(json);
+    expect(map.access, CourseAccess.staff);
+    expect(map.units.single.topics.map((t) => t.isDraft), [true, false]);
+  });
+
+  test('staff_preview: a mistyped is_draft is malformed', () {
+    final json = _json(
+      units: [
+        {
+          'title': 'U',
+          'topics': [_topic('t1')..['is_draft'] = 'yes'],
+        },
+      ],
+    );
+    expect(() => courseMapFromJson(json), throwsFormatException);
+  });
+
   test('LRN-01: parses best_score_pct', () {
     final json = _json(
       units: [

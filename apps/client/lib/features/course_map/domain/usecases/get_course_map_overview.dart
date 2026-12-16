@@ -5,8 +5,9 @@ import 'package:sat_east_client/features/course_map/domain/repositories/course_m
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 
-/// Loads the course map and, for an enrolled student with a continue topic,
-/// the step they are on in it. A failed topic read degrades to no step.
+/// Loads the course map and, for an enrolled student (not a preview) with a
+/// continue topic, the step they are on in it. A failed topic read degrades
+/// to no step.
 class GetCourseMapOverview {
   GetCourseMapOverview(this._maps, this._topics);
 
@@ -23,7 +24,7 @@ class GetCourseMapOverview {
         return Failure(error);
     }
     final next = map.continueTopic;
-    if (map.access == CourseAccess.preview || next == null) {
+    if (map.access != CourseAccess.full || next == null) {
       return Success(CourseMapOverview(map: map));
     }
     final step = switch (await _topics.getTopic(next.topicId)) {

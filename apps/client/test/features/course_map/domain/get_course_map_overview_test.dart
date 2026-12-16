@@ -79,6 +79,16 @@ void main() {
     verifyNever(() => topics.getTopic(any()));
   });
 
+  test('staff_preview: a staff map never reads the topic', () async {
+    final map = _map(access: CourseAccess.staff);
+    when(() => maps.getCourseMap()).thenAnswer((_) async => Success(map));
+
+    final result = await getOverview();
+
+    expect(result, _success(CourseMapOverview(map: map)));
+    verifyNever(() => topics.getTopic(any()));
+  });
+
   test('LRN-01: a finished course never reads the topic', () async {
     final map = _map(continueTopic: null);
     when(() => maps.getCourseMap()).thenAnswer((_) async => Success(map));

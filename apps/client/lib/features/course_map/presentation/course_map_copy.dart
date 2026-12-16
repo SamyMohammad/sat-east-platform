@@ -11,6 +11,11 @@ abstract final class CourseMapCopy {
   static const previewBanner =
       "You're previewing this course. "
       'Enter an activation code to unlock every topic.';
+  static const staffBanner =
+      'Staff preview: you see this course as a student does. '
+      'Every topic is open and nothing you do is saved.';
+  static const backToTeacher = 'Back to teacher area';
+  static const draftChip = 'Draft';
   static const String notAvailable = LearningCopy.notAvailable;
   static const activationNeeded = 'Activation needed';
   static const enterActivationCode = 'Enter activation code';

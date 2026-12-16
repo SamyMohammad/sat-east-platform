@@ -86,79 +86,87 @@ class TopicContent extends StatelessWidget {
               ),
             ],
           ),
-        TopicStepRow(
-          icon: AppIcons.workedExample,
-          hue: SubjectHue.violet,
-          children: [
-            Text(
-              TopicCopy.practiceProgress(
-                topic.practiceCount,
-                topic.practiceMin,
-              ),
-            ),
-            if (topic.practiceLockedByVideo)
-              const Text(TopicCopy.watchVideoFirst)
-            else if (topic.practiceLockedByNotes)
-              const Text(TopicCopy.openNotesFirst),
-            LoadingButton(
-              label: TopicCopy.practice,
-              variant: topic.practiceComplete
-                  ? AppButtonVariant.secondary
-                  : AppButtonVariant.primary,
-              onPressed:
-                  topic.practiceLockedByVideo || topic.practiceLockedByNotes
-                  ? null
-                  : onPractice,
-            ),
-          ],
-        ),
-        if (topic.homework.state != HomeworkState.skipped)
+        if (topic.staffPreview)
+          const TopicStepRow(
+            icon: AppIcons.quiz,
+            hue: SubjectHue.rose,
+            children: [Text(TopicCopy.staffOnlyStudents)],
+          )
+        else ...[
           TopicStepRow(
-            icon: AppIcons.homework,
-            hue: SubjectHue.amber,
+            icon: AppIcons.workedExample,
+            hue: SubjectHue.violet,
             children: [
-              TopicHomeworkStep(
-                homework: topic.homework,
-                onStart: onHomework,
-                onReport: onReport,
+              Text(
+                TopicCopy.practiceProgress(
+                  topic.practiceCount,
+                  topic.practiceMin,
+                ),
+              ),
+              if (topic.practiceLockedByVideo)
+                const Text(TopicCopy.watchVideoFirst)
+              else if (topic.practiceLockedByNotes)
+                const Text(TopicCopy.openNotesFirst),
+              LoadingButton(
+                label: TopicCopy.practice,
+                variant: topic.practiceComplete
+                    ? AppButtonVariant.secondary
+                    : AppButtonVariant.primary,
+                onPressed:
+                    topic.practiceLockedByVideo || topic.practiceLockedByNotes
+                    ? null
+                    : onPractice,
               ),
             ],
           ),
-        TopicStepRow(
-          icon: AppIcons.quiz,
-          hue: SubjectHue.rose,
-          children: [
-            Text(TopicCopy.quiz, style: theme.textTheme.titleMedium),
-            if (quiz.bestScorePct case final score?)
-              Text(TopicCopy.bestScore(score)),
-            if (quiz.passed)
-              const AppChip(
-                label: TopicCopy.passed,
-                icon: AppIcons.correct,
-              ),
-            if (description != null)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpace.s2,
-                children: [
-                  const Icon(AppIcons.locked, size: AppSize.iconSmall),
-                  Expanded(child: Text(description)),
-                ],
-              ),
-            LoadingButton(
-              label: quiz is QuizInProgress
-                  ? TopicCopy.resumeQuiz
-                  : TopicCopy.startQuiz,
-              onPressed: switch (quiz) {
-                QuizAvailable() || QuizInProgress() => onQuiz,
-                QuizPracticeNeeded() ||
-                QuizHomeworkNeeded() ||
-                QuizReviewNeeded() ||
-                QuizCooldown() => null,
-              },
+          if (topic.homework.state != HomeworkState.skipped)
+            TopicStepRow(
+              icon: AppIcons.homework,
+              hue: SubjectHue.amber,
+              children: [
+                TopicHomeworkStep(
+                  homework: topic.homework,
+                  onStart: onHomework,
+                  onReport: onReport,
+                ),
+              ],
             ),
-          ],
-        ),
+          TopicStepRow(
+            icon: AppIcons.quiz,
+            hue: SubjectHue.rose,
+            children: [
+              Text(TopicCopy.quiz, style: theme.textTheme.titleMedium),
+              if (quiz.bestScorePct case final score?)
+                Text(TopicCopy.bestScore(score)),
+              if (quiz.passed)
+                const AppChip(
+                  label: TopicCopy.passed,
+                  icon: AppIcons.correct,
+                ),
+              if (description != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpace.s2,
+                  children: [
+                    const Icon(AppIcons.locked, size: AppSize.iconSmall),
+                    Expanded(child: Text(description)),
+                  ],
+                ),
+              LoadingButton(
+                label: quiz is QuizInProgress
+                    ? TopicCopy.resumeQuiz
+                    : TopicCopy.startQuiz,
+                onPressed: switch (quiz) {
+                  QuizAvailable() || QuizInProgress() => onQuiz,
+                  QuizPracticeNeeded() ||
+                  QuizHomeworkNeeded() ||
+                  QuizReviewNeeded() ||
+                  QuizCooldown() => null,
+                },
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

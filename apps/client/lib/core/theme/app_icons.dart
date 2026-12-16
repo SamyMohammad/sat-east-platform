@@ -12,6 +12,7 @@ abstract final class AppIcons {
   static const IconData unselected = LucideIcons.circle;
   static const IconData showPassword = LucideIcons.eye;
   static const IconData hidePassword = LucideIcons.eyeOff;
+  static const IconData preview = LucideIcons.eye;
   static const IconData back = LucideIcons.arrowLeftDir;
   static const IconData forward = LucideIcons.arrowRightDir;
   static const IconData next = LucideIcons.chevronRightDir;

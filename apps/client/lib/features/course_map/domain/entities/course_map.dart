@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 
-enum CourseAccess { full, preview }
+/// [preview]: a student without an enrolment (free topics only). [staff]: a
+/// teacher's read-only preview, every topic open and nothing recorded.
+enum CourseAccess { full, preview, staff }
 
 enum TopicStatus { completed, open, locked }
 
@@ -104,6 +106,7 @@ class MapTopic extends Equatable {
     required this.status,
     required this.lockReason,
     this.bestScorePct,
+    this.isDraft = false,
   });
 
   final String id;
@@ -117,6 +120,9 @@ class MapTopic extends Equatable {
   /// Best quiz score in percent; null when the topic has no score yet.
   final int? bestScorePct;
 
+  /// Not published yet; only in a staff preview.
+  final bool isDraft;
+
   @override
   List<Object?> get props => [
     id,
@@ -127,5 +133,6 @@ class MapTopic extends Equatable {
     status,
     lockReason,
     bestScorePct,
+    isDraft,
   ];
 }

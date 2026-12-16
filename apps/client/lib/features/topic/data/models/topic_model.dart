@@ -12,6 +12,8 @@ TopicDetail topicDetailFromJson(Map<String, Object?> json) {
   if (done is! bool) throw const FormatException('notes_done');
   final videoDone = json.containsKey('video_done') ? json['video_done'] : true;
   if (videoDone is! bool) throw const FormatException('video_done');
+  final preview = json.containsKey('preview') ? json['preview'] : false;
+  if (preview is! bool) throw const FormatException('preview');
   return TopicDetail(
     id: _string(json, 'id'),
     title: _string(json, 'title'),
@@ -31,6 +33,7 @@ TopicDetail topicDetailFromJson(Map<String, Object?> json) {
     notesDone: done,
     videos: json.containsKey('videos') ? _videos(json['videos']) : const [],
     videoDone: videoDone,
+    staffPreview: preview,
   );
 }
 
