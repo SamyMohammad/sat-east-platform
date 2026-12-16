@@ -113,6 +113,7 @@ Found while planning story 3: the screenshot purge after `proof_retention_days` 
 | S4-8 | Codes may be generated for a draft course; the form says students can redeem only after it is published. |
 | S4-9 | Activation codes never go into `audit_log`, app logs, analytics or error reports. Audit rows hold ids and counts. |
 | S4-10 | **Owner decision (2026-12-12): the Sales area stays off in the production web build during the beta** (S3-7 unchanged). The codes-only beta keeps generating codes in the SQL editor until the flag is turned on. |
+| S4-11 | **Owner decision (2026-12-14): turn purchase on in the production web build** (`ENABLE_PURCHASE: true` in `deploy-prod.yml`). Replaces S4-10. Android builds stay off (ADR-006). |
 
 ## Stories (to plan separately)
 
