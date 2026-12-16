@@ -78,7 +78,7 @@ Brainstorm 2026-12-16 (sent to the owner in the project thread; open to change b
 | A5-4 | Open orders: a request is refused while an order is `under_review` (`account_has_open_payment`); `awaiting_payment` and `rejected` orders are cancelled. While scheduled, a trigger on `orders` refuses a new order or a proof (`deletion_scheduled`). |
 | A5-5 | Anonymisation: `orders.user_id` becomes nullable `on delete set null`. Kept: course, amount, currency, coupon, dates, method, transaction reference (needed for duplicate checks). Removed: the link to the account, `payment_proofs.sender`, `orders.raw_payload`; the screenshot is due for `purge-payment-proofs` at once. One audit row with counts only. |
 | A5-6 | `admin_delete_student` uses the same step (`private.delete_student_account`), with no grace; it no longer refuses students with orders. |
-| A5-7 | Deletion by pg_cron `account-deletions` at 03:00 UTC, before the proof purge at 03:30. SQL only (no Edge Function): Storage files are handled by the existing purge. |
+| A5-7 | Deletion by pg_cron `account-deletions` every hour (at :05), so it happens on the date shown to the student. SQL only (no Edge Function): the screenshots go at the next daily proof purge (03:30 UTC). |
 | A5-8 | Public page `apps/landing/delete-account.html` (`/delete-account`) for the Play Console URL; Privacy links to it. No confirmation email in this story. |
 
 ## Owner actions

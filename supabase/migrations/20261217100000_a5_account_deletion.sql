@@ -3,7 +3,7 @@
 -- Built from supabase/templates/table.sql + rpc.sql + setting.sql.
 --
 -- A student asks to delete their own account (password checked here), the request waits
--- account_deletion_grace_days, and a daily cron then deletes it. Learning data, profile and devices
+-- account_deletion_grace_days, and an hourly cron then deletes it. Learning data, profile and devices
 -- go with auth.users (cascade). Orders stay for accounting with user_id null; the proof's sender is
 -- blanked and its screenshot becomes due for the proof purge job at once. admin_delete_student uses
 -- the same step, so a student with orders can now be deleted by the teacher too.
@@ -21,7 +21,7 @@ alter table public.orders add constraint orders_user_id_fkey
 insert into public.settings (key, value) values
   ('account_deletion_grace_days', '7'::jsonb),
   ('rate_account_deletion_per_hour', '5'::jsonb),
-  ('account_deletion_batch', '100'::jsonb)
+  ('account_deletion_batch', '50'::jsonb)
 on conflict (key) do nothing;
 
 -- 3. Pending requests ---------------------------------------------------------------------------------
@@ -276,7 +276,7 @@ $$;
 revoke execute on function public.admin_delete_student(text) from public, anon;
 grant execute on function public.admin_delete_student(text) to authenticated;
 
--- 8. Cron: delete accounts whose grace period is over -------------------------------------------------
+-- 8. Cron (hourly): delete accounts whose grace period is over -------------------------------------------------
 -- Each account runs in its own sub-transaction, so one failure (an order that went under review
 -- anyway) leaves that request for the next run and doesn't stop the rest. Returns the count deleted.
 create or replace function private.run_account_deletions()
@@ -307,8 +307,9 @@ end;
 $$;
 revoke all on function private.run_account_deletions() from public, anon, authenticated, service_role;
 
--- 03:00 UTC, before purge-payment-proofs (03:30), so the screenshots go the same night.
-select cron.schedule('account-deletions', '0 3 * * *', 'select private.run_account_deletions()');
+-- Hourly, so an account goes within the hour after scheduled_for, on the date the student was shown.
+-- Its screenshots go at the next purge-payment-proofs run (daily 03:30).
+select cron.schedule('account-deletions', '5 * * * *', 'select private.run_account_deletions()');
 
 -- 9. Proof purge: screenshots of an anonymised order are due at once ---------------------------------
 -- Same as 20261216100000_pay02_proof_purge.sql §4 plus the `o.user_id is null` branch.

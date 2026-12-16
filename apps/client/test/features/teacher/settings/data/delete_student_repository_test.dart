@@ -34,6 +34,7 @@ void main() {
     ErrorCodes.invalidInput,
     ErrorCodes.studentNotFound,
     ErrorCodes.studentHasOrders,
+    ErrorCodes.accountHasOpenPayment,
     ErrorCodes.rateLimited,
   ]) {
     test('P3: deleteStudent maps $code', () async {

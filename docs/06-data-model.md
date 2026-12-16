@@ -17,7 +17,7 @@ Rules the first migration applies where the sketches below leave them open (F-2,
   while an order is `under_review` (`account_has_open_payment`), cancels unpaid orders, blanks
   `payment_proofs.sender`, nulls `orders.raw_payload`, and the proof screenshots become due for the purge
   job at once. **Self-service (A5):** `request_account_deletion` adds a `private.account_deletions` row;
-  pg_cron `account-deletions` (daily 03:00 UTC) deletes accounts past `scheduled_for`.
+  pg_cron `account-deletions` (hourly) deletes accounts past `scheduled_for`.
   `attempt_answers (attempt_id, question_id)` references `attempt_questions`, so only questions
   in the frozen draw can be answered.
 - **Not null:** FKs, enums, `created_at` and every column the sketch marks `not null` or uses as a
@@ -378,7 +378,7 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `proof_purge_batch` | 200 | PAY-02 | screenshots deleted per daily purge run |
 | `account_deletion_grace_days` | 7 | A5 | days between `request_account_deletion` and the deletion; published on `/delete-account`, not teacher-editable |
 | `rate_account_deletion_per_hour` | 5 | A5 | `request_account_deletion` attempts per user per hour (wrong passwords count) |
-| `account_deletion_batch` | 100 | A5 | accounts deleted per daily run |
+| `account_deletion_batch` | 50 | A5 | accounts deleted per hourly run |
 | `refund_window_hours` | 24 | PAY-11 | `teacher_refund_order`; teacher-editable |
 | `rate_order_per_hour` | 10 | PAY-02 | `create_order` quota per user per hour |
 | `rate_proof_per_hour` | 10 | PAY-03 | `submit_payment_proof` quota per user per hour |
