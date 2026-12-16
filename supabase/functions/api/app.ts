@@ -9,6 +9,7 @@ import type { VideoStorage } from './video/r2.ts';
 import { signToken, verifyToken } from './video/token.ts';
 import { type BrevoConfig, sendEmail } from './notify/brevo.ts';
 import { buildEmail, type PaymentEvent } from './notify/templates.ts';
+import { parseOutbox, type PosthogConfig, sendBatch } from './analytics/posthog.ts';
 
 // Mirror of docs/07 §9 — keep in sync.
 const ERROR_CODES = [
@@ -56,6 +57,11 @@ export type Deps = {
    * with the service role. Undefined when the service key is missing: the route then refuses.
    */
   proofPurge?: { remove: (names: string[]) => Promise<void> };
+  /**
+   * NFR-18 analytics (pg_cron -> POST /cron/analytics): sends the outbox to PostHog. Undefined when
+   * the POSTHOG_* secrets are missing: rows wait in the outbox until analytics_keep_days drops them.
+   */
+  analytics?: PosthogConfig;
   /** EdgeRuntime.waitUntil: send after responding (docs/16 §8). Absent -> the route awaits the send. */
   waitUntil?: (task: Promise<unknown>) => void;
   /** Undefined when video secrets are unavailable; other routes remain usable. */
@@ -85,10 +91,15 @@ function rpcFailure(c: Context, error: { message: string }) {
 }
 
 let notifyUnconfiguredReported = false;
-/** Test hook: lets the once-per-isolate "not configured" report fire again. */
+let analyticsUnconfiguredReported = false;
+/** Test hook: lets the once-per-isolate "not configured" reports fire again. */
 export function resetNotifyReportFlag() {
   notifyUnconfiguredReported = false;
+  analyticsUnconfiguredReported = false;
 }
+
+/** Batches one cron call sends at most; the next run (10 min) takes the rest. */
+const ANALYTICS_MAX_BATCHES = 5;
 
 export function createApp(deps: Deps) {
   const app = new Hono().basePath('/api');
@@ -306,6 +317,19 @@ export function createApp(deps: Deps) {
     return c.json({ ok: true, sent: await task() });
   });
 
+  // pg_cron routes: the secret lives only in Vault; the database compares it
+  // (service_cron_secret_ok). Returns the refusal, or null when the caller is the cron job.
+  const cronRefused = async (c: Context, adminRpc: Caller['rpc'], route: string) => {
+    const secret = c.req.header('x-cron-secret') ?? '';
+    if (secret === '' || secret.length > 200) return fail(c, 'forbidden', 'Not allowed.');
+    const check = await adminRpc('service_cron_secret_ok', { p_secret: secret }).catch(() => null);
+    if (!check || check.error) {
+      await deps.reportError(new Error('Cron secret check failed.'), { route });
+      return fail(c, 'internal', 'Something went wrong.');
+    }
+    return check.data === true ? null : fail(c, 'forbidden', 'Not allowed.');
+  };
+
   // PAY-02 (spec D5): pg_cron asks for the proof screenshots past proof_retention_days to be
   // deleted. SQL cannot delete Storage files, so this route removes them through the Storage API
   // with the service role, then marks the proof rows. The caller is the database, not a user.
@@ -316,15 +340,8 @@ export function createApp(deps: Deps) {
       await deps.reportError(new Error('Proof purge is not configured.'), { route: 'cron/purge-proofs' });
       return fail(c, 'internal', 'Proof purge is not configured.');
     }
-    // The secret lives only in Vault; the database compares it (service_cron_secret_ok).
-    const secret = c.req.header('x-cron-secret') ?? '';
-    if (secret === '' || secret.length > 200) return fail(c, 'forbidden', 'Not allowed.');
-    const check = await adminRpc('service_cron_secret_ok', { p_secret: secret }).catch(() => null);
-    if (!check || check.error) {
-      await deps.reportError(new Error('Cron secret check failed.'), { route: 'cron/purge-proofs' });
-      return fail(c, 'internal', 'Something went wrong.');
-    }
-    if (check.data !== true) return fail(c, 'forbidden', 'Not allowed.');
+    const refused = await cronRefused(c, adminRpc, 'cron/purge-proofs');
+    if (refused) return refused;
     try {
       const due = await adminRpc('service_due_payment_proofs', {});
       if (due.error || !Array.isArray(due.data)) throw new Error('Due proofs lookup failed.');
@@ -341,6 +358,43 @@ export function createApp(deps: Deps) {
     } catch {
       // Fixed text only: object names carry user ids.
       await deps.reportError(new Error('Proof purge failed.'), { route: 'cron/purge-proofs' });
+      return fail(c, 'internal', 'Something went wrong.');
+    }
+  });
+
+  // NFR-18: pg_cron asks for the analytics outbox to be sent to PostHog. Rows are marked sent only
+  // after PostHog accepted the batch; a resend after a lost response is deduplicated by uuid.
+  app.post('/cron/analytics', async (c) => {
+    const posthog = deps.analytics;
+    const adminRpc = deps.adminRpc;
+    if (!posthog || !adminRpc) {
+      // Once per isolate: the cron calls every 10 minutes while rows wait.
+      if (!analyticsUnconfiguredReported) {
+        analyticsUnconfiguredReported = true;
+        await deps.reportError(new Error('Analytics is not configured.'), { route: 'cron/analytics' });
+      }
+      return c.json({ ok: true, sent: 0 });
+    }
+    const refused = await cronRefused(c, adminRpc, 'cron/analytics');
+    if (refused) return refused;
+    let sent = 0;
+    try {
+      for (let i = 0; i < ANALYTICS_MAX_BATCHES; i++) {
+        const due = await adminRpc('service_due_analytics_events', {});
+        if (due.error) throw new Error('Analytics lookup failed.');
+        const events = parseOutbox(due.data);
+        if (events.length === 0) break;
+        await sendBatch(posthog, events);
+        const marked = await adminRpc('service_mark_analytics_sent', { p_ids: events.map((e) => e.id) });
+        if (marked.error) throw new Error('Marking analytics events failed.');
+        sent += events.length;
+      }
+      return c.json({ ok: true, sent });
+    } catch (e) {
+      // Fixed text only (status code at most): events carry user ids.
+      const message = e instanceof Error && /^PostHog batch failed: \d+$/.test(e.message)
+        ? e.message : 'Analytics send failed.';
+      await deps.reportError(new Error(message), { route: 'cron/analytics' });
       return fail(c, 'internal', 'Something went wrong.');
     }
   });
