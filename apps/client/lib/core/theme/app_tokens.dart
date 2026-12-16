@@ -128,6 +128,10 @@ abstract final class AppSize {
   /// Height of a segment in the current topic's mini step bar.
   static const double miniStep = 4;
 
+  /// Topic step tile: the done / locked badge on its corner and its glyph.
+  static const double stepBadge = 18;
+  static const double stepBadgeIcon = 11;
+
   /// Unlock celebration artboard (matches the Lottie composition).
   static const double unlockWidth = 184;
   static const double unlockHeight = 150;

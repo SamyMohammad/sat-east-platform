@@ -129,19 +129,20 @@ void main() {
       );
       expect(note.onTap, isNull);
       expect(note.enabled, isFalse);
+      await tester.ensureVisible(find.text('Handout'));
       await tester.tap(find.text('Handout'));
       expect(opened, isFalse);
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Practice'),
-      );
-      expect(button.onPressed, isNull);
+      // Locked practice shows the lock line instead of a button.
+      expect(find.widgetWithText(FilledButton, 'Practice'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Practice'), findsNothing);
     },
   );
   testWidgets('LRN-02: completed video shows check and restores notes gate', (
     tester,
   ) async {
     await pump(tester, topic(done: true));
-    expect(find.byIcon(AppIcons.correct), findsOneWidget);
+    expect(find.byIcon(AppIcons.stepDone), findsOneWidget);
+    expect(find.text(TopicCopy.stepDone), findsOneWidget);
     expect(find.text(TopicCopy.openNotesFirst), findsOneWidget);
   });
   testWidgets('LRN-02: topic without videos has no Video step', (tester) async {
