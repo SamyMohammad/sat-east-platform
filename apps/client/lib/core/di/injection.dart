@@ -191,6 +191,7 @@ void configureDependencies({
     ..registerLazySingleton<DeviceRemoteDataSource>(
       () => DeviceRemoteDataSource(
         (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
+        edge: getIt<EdgeCaller>(instanceName: edgeCallerInstanceName),
       ),
     )
     ..registerLazySingleton<AuthRepository>(

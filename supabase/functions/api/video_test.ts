@@ -53,6 +53,7 @@ function setup(options: {
     },
     log: (line) => logs.push(line),
     reportError: (error) => { reports.push(error); return Promise.resolve(); },
+    adminRpc: () => Promise.resolve({ data: { status: 'ok', device_id: 'd1' }, error: null }),
     video: options.missingVideo ? undefined : {
       secret: SECRET, supabaseUrl: 'https://project.supabase.co', now: () => clock.now,
       serviceKey: (id) => {

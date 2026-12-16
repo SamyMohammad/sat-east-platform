@@ -399,10 +399,11 @@ export function createApp(deps: Deps) {
     }
   });
 
-  // AUTH-04 (docs/07 §8): App Check, then the register_device RPC as the user.
+  // AUTH-04 (docs/07 §8): App Check, then service_register_device with the verified user id.
+  // Users cannot call the RPC themselves, so this route (and App Check) cannot be skipped.
   app.post('/register-device', async (c) => {
     const caller = await deps.authenticate(c.req.raw);
-    if (!caller) return fail(c, 'not_authenticated', 'Sign in required.');
+    if (!caller?.userId) return fail(c, 'not_authenticated', 'Sign in required.');
 
     const gate = await appCheckGate(c.req.raw, 'register-device', deps.appCheck, deps.log);
     if (!gate.allow) return fail(c, 'forbidden', 'App verification failed.');
@@ -413,8 +414,15 @@ export function createApp(deps: Deps) {
     const platform = typeof body.platform === 'string' ? body.platform : null;
     const label = typeof body.label === 'string' ? body.label : null;
 
-    const { data, error } = await caller.rpc('register_device', {
-      p_fingerprint: body.fingerprint, p_platform: platform, p_label: label,
+    const adminRpc = deps.adminRpc;
+    if (!adminRpc) {
+      await deps.reportError(new Error('register-device has no service client.'), {
+        route: 'register-device', userId: caller.userId,
+      });
+      return fail(c, 'internal', 'Something went wrong.');
+    }
+    const { data, error } = await adminRpc('service_register_device', {
+      p_user_id: caller.userId, p_fingerprint: body.fingerprint, p_platform: platform, p_label: label,
     });
     if (error) {
       if (isErrorCode(error.message)) return fail(c, error.message, error.message);
