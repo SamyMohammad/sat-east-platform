@@ -35,18 +35,25 @@ Per topic, computed server-side, counts only (no keys, no question content):
 Thresholds are read from `settings` (rule 5) and returned with the counts so the client shows
 `4 / 10` without hard-coding. A topic is **complete** when all five are ready.
 
-**Three levels per step (added after the design review, 2026-12-16):** the student RPCs draw *up to*
-the target, so a short pool does not stop a student. It gives them a shorter set (`start_quiz`
-only raises `pool_exhausted` when it draws 0 rows). The UI therefore shows three levels:
+**Three levels per step (settled 2026-12-16 from the code):** the quiz gate is
+`private.quiz_state`: the quiz returns `practice_needed` while `topic_progress.practice_count <
+practice_min`. `practice_count` counts the distinct published practice questions a student has
+answered (`check_practice_answer`), so it is capped at the size of the practice pool. If published
+practice is below `practice_min`, homework (`start_homework` uses the same check) and the quiz are
+blocked for good. Video and notes gates are exempt when no ready asset exists, so a missing video or
+notes never blocks. Only Practice carries the gate:
 
-- **Ready**: at or above the target.
-- **Below target** (amber outline): 1 or more but under the target. The student gets a shorter set.
-- **Blocks students** (solid amber): 0 published, so that RPC raises `pool_exhausted`.
+| Step | Ready | Below target | Blocks students |
+|---|---|---|---|
+| Video / Notes | at least 1 ready asset | 0 (shown "None", amber outline) | never |
+| Practice (P) | P >= practice_min | n/a | P < practice_min |
+| Homework (draws from P) | P >= homework_size | P < homework_size (P = 0: server `skipped`) | never on its own |
+| Quiz (Q) | Q >= quiz_size | 1 <= Q < quiz_size | Q = 0 |
 
-Video/notes have no "below target": the topic either has a ready asset or it doesn't. Open question
-for the plan: if practice has fewer than `practice_min` questions, does the quiz gate
-(`practice_count >= practice_min`) still block? Read `get_topic` / `start_quiz` and, if so, count
-that case as **Blocks students** too.
+Homework and Quiz show the level of their own pool; the gate shows on Practice, the first blocking
+step, so the summary reads "Students would stop at Practice". With `practice_min = 0`, Practice is
+always Ready. Visible change from the canvas: topic 1.4's Practice "4/10" is solid amber (Blocks
+students) because the gate is unreachable.
 
 **Final direction (canvas "Final"):** tree + detail panel (A), with C's step columns on every topic
 row, an attention banner only for *published* topics that are short or blocked, filters
