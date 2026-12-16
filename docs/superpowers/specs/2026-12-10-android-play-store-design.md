@@ -81,6 +81,18 @@ Brainstorm 2026-12-16 (sent to the owner in the project thread; open to change b
 | A5-7 | Deletion by pg_cron `account-deletions` every hour (at :05), so it happens on the date shown to the student. SQL only (no Edge Function): the screenshots go at the next daily proof purge (03:30 UTC). |
 | A5-8 | Public page `apps/landing/delete-account.html` (`/delete-account`) for the Play Console URL; Privacy links to it. No confirmation email in this story. |
 
+## A6 decisions
+
+Brainstorm 2026-12-16 (sent to the owner in the project thread; open to change before merge). Paste-ready values: `docs/setup/play-store-listing.md`.
+
+| # | Decision |
+|---|----------|
+| A6-1 | `privacy.html` adds the Turnstile check, payment proofs (website only, screenshot deleted 90 days after the decision), payment emails through Brevo, and an Android app section (internet only, capture blocked, name watermark). The old "no payment details" line is removed. |
+| A6-2 | Data safety covers what the Android app collects: name, email, user IDs, app interactions, answers and results, crash logs, diagnostics, device IDs. No financial info (no purchase in the app). Nothing is shared; providers are service providers. |
+| A6-3 | Target audience 13+ (13–15, 16–17, 18+); content rating Education, nothing objectionable; no ads. |
+| A6-4 | Icon 512 is the launcher icon; the feature graphic is HTML rendered by Playwright (`scripts/render-store-graphics.cjs`). Screenshots come from the staging web app at 360 × 640 × 3, because `FLAG_SECURE` blocks them in the app. |
+| A6-5 | App access needs a reviewer student account on `sat-prod`; it is created in A7. |
+
 ## Owner actions
 
 - Restore `sat-prod` and add its secrets (blocks A7).
