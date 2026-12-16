@@ -211,9 +211,10 @@ class _RequestRow extends StatelessWidget {
                         request.studentLabel,
                         style: theme.textTheme.titleMedium,
                       ),
-                      if (request.studentLabel != request.studentEmail)
+                      if (request.studentEmail case final email?
+                          when email != request.studentLabel)
                         Text(
-                          request.studentEmail,
+                          email,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: colors.inkSecondary,
                           ),

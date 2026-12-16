@@ -108,6 +108,9 @@ abstract final class PaymentsCopy {
     ErrorCodes.orderNotFound ||
     ErrorCodes.orderNotOpen => 'This request can no longer be changed.',
     ErrorCodes.orderExpired => 'This request expired. Start a new one.',
+    ErrorCodes.deletionScheduled =>
+      'Your account is set to be deleted. Cancel the deletion in My account '
+          'to continue.',
     ErrorCodes.proofMissing => 'Add a screenshot of your receipt first.',
     ErrorCodes.proofTooLarge =>
       'That image is too large. Choose a smaller screenshot.',

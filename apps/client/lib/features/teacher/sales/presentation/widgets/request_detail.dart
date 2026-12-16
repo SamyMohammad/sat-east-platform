@@ -56,9 +56,12 @@ class RequestDetail extends StatelessWidget {
           AppChip(label: PaymentsCopy.orderStatusLabel(request.status)),
           _Field(
             label: SalesCopy.fieldStudent,
-            value: request.studentName == null
-                ? request.studentEmail
-                : '${request.studentName}\n${request.studentEmail}',
+            value: [
+              request.studentLabel,
+              if (request.studentEmail case final email?
+                  when email != request.studentLabel)
+                email,
+            ].join('\n'),
           ),
           _Field(label: SalesCopy.fieldCourse, value: request.courseTitle),
           _Field(

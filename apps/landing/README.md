@@ -19,6 +19,7 @@ npx wrangler@4 deploy
 
 ## Before launch
 
+- `delete-account.html` (A5, 2026-12-17) is the public account deletion page Google Play links to (`/delete-account`).
 - `privacy.html` and `terms.html` are published (2026-11-29, owner-approved for the closed beta; teacher review pending). Contact: `CONTACT_EMAIL` in `main.js`. A lawyer review is recommended before opening to minors at scale.
 
 - The app links point at the **staging** app (`https://sat-staging.pages.dev`), so sign-ups land in the staging database. When the prod app is deployed (domain Q-01), update `APP_ORIGIN` in `main.js` and the `href`s in `index.html`, then redeploy.

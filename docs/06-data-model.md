@@ -9,11 +9,15 @@ Rules the first migration applies where the sketches below leave them open (F-2,
   content or catalogue rows (`courses`, `topics`, `questions` …) is `on delete restrict`,
   because content is retired via `status`, not deleted. Authorship references (`owner_id`,
   `created_by`, `redeemed_by`, `unlocked_by`, `actor`) are `on delete set null`. `orders.user_id`
-  is `restrict`: an account with payment records is never hard-deleted.
+  is nullable and `on delete set null` (A5): payment records outlive the account, anonymised.
   **Student deletion (P3.7, NFR-12):** `admin_delete_student` (teacher only) deletes the `auth.users` row; the
   cascade removes the profile and every own-data table, `activation_codes.redeemed_by` becomes null (the
   code stays used), and one `audit_log` row (`student_deleted`, counts only, no name/email/phone) remains.
-  It refuses students with orders (`student_has_orders`).
+  Since A5 both this and the self-service path go through `private.delete_student_account`: it refuses
+  while an order is `under_review` (`account_has_open_payment`), cancels unpaid orders, blanks
+  `payment_proofs.sender`, nulls `orders.raw_payload`, and the proof screenshots become due for the purge
+  job at once. **Self-service (A5):** `request_account_deletion` adds a `private.account_deletions` row;
+  pg_cron `account-deletions` (daily 03:00 UTC) deletes accounts past `scheduled_for`.
   `attempt_answers (attempt_id, question_id)` references `attempt_questions`, so only questions
   in the frozen draw can be answered.
 - **Not null:** FKs, enums, `created_at` and every column the sketch marks `not null` or uses as a
@@ -96,7 +100,7 @@ coupons(id uuid pk, code text unique, course_id uuid null, percent_off int null,
   amount_off_minor int null, currency char(3) null, max_uses int, used_count int,
   expires_at timestamptz, active bool)
 
-orders(id uuid pk, user_id fk, course_id fk, price_id fk, coupon_id fk null,
+orders(id uuid pk, user_id fk null, course_id fk, price_id fk, coupon_id fk null,
   amount_minor int, currency char(3), status order_status,
   gateway text, gateway_order_id text, gateway_txn_id text unique,
   raw_payload jsonb, created_at, paid_at)
@@ -268,6 +272,8 @@ push_tokens(user_id fk, token text, platform text, primary key(user_id, token))
 settings(key text pk, value jsonb, updated_at)   -- pass_mark, cooldown_h, device_limit, rate limits, ...
 private.rate_limits(key text, window_start timestamptz, count int,
   primary key(key, window_start))                -- anti-scraping / AI cost caps (16 §5)
+private.account_deletions(user_id uuid pk fk profiles cascade, requested_at, scheduled_for)
+                                                 -- A5 pending self-service deletions; RPC access only
 audit_log(id bigserial, actor uuid, action text, entity text, entity_id uuid,
   diff jsonb, created_at)
 capture_events(id uuid pk, user_id fk, kind text check in (screenshot, recording, printscreen),
@@ -370,6 +376,9 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `order_expiry_hours` | 48 | PAY-02 | `awaiting_payment` → `expired` (a student can also cancel it), and `rejected` → `expired` that long after the rejection (pg_cron `expire-orders`); teacher-editable |
 | `proof_retention_days` | 90 | PAY-02 | proof screenshots deleted that long after the decision (pg_cron `purge-payment-proofs`); teacher-editable |
 | `proof_purge_batch` | 200 | PAY-02 | screenshots deleted per daily purge run |
+| `account_deletion_grace_days` | 7 | A5 | days between `request_account_deletion` and the deletion; published on `/delete-account`, not teacher-editable |
+| `rate_account_deletion_per_hour` | 5 | A5 | `request_account_deletion` attempts per user per hour (wrong passwords count) |
+| `account_deletion_batch` | 100 | A5 | accounts deleted per daily run |
 | `refund_window_hours` | 24 | PAY-11 | `teacher_refund_order`; teacher-editable |
 | `rate_order_per_hour` | 10 | PAY-02 | `create_order` quota per user per hour |
 | `rate_proof_per_hour` | 10 | PAY-03 | `submit_payment_proof` quota per user per hour |

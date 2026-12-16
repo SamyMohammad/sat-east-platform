@@ -1,4 +1,4 @@
--- P3.7 / NFR-12 / AUTH-03: teacher hard-deletes a student. From supabase/templates/test.sql.
+-- P3.7 / NFR-12 / AUTH-03 / A5: teacher hard-deletes a student; orders are anonymised, not a block. From supabase/templates/test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(21);
@@ -63,8 +63,8 @@ select throws_ok($$ select public.admin_delete_student('del.teacher2@example.com
   'P0001', 'forbidden', 'P3: another teacher cannot be deleted');
 select throws_ok($$ select public.admin_delete_student('del.teacher@example.com') $$,
   'P0001', 'forbidden', 'P3: the caller cannot delete themselves');
-select throws_ok($$ select public.admin_delete_student('del.buyer@example.com') $$,
-  'P0001', 'student_has_orders', 'P3: a student with orders is student_has_orders');
+select is(public.admin_delete_student('del.buyer@example.com') -> 'ok', 'true'::jsonb,
+  'A5: a student with orders is deleted (orders are anonymised)');
 
 -- Mixed case + spaces
 select set_config('test.deleted', public.admin_delete_student('  DEL.student@EXAMPLE.com  ')::text, true);
@@ -79,8 +79,9 @@ select ok((current_setting('test.deleted')::jsonb -> 'counts' ->> 'notifications
 select tests.clear_authentication();
 reset role;
 reset role;
-select is((select count(*)::int from auth.users where email = 'del.buyer@example.com'), 1,
-  'P3: the student with orders is still there');
+select is((select count(*)::int from public.orders
+  where user_id is null and course_id = '00000000-0000-0000-0000-0000000056c1'), 1,
+  'A5: the deleted buyer''s order stays with no user');
 select is_empty($$ select 1 from auth.users where lower(email) = 'del.student@example.com' $$,
   'P3: auth user is gone');
 select is_empty($$ select 1 from public.profiles where full_name = 'Delete Me' $$,
@@ -95,12 +96,14 @@ select is((select redeemed_by from public.activation_codes where id = '00000000-
   null, 'P3: activation code redeemed_by is nulled');
 select isnt((select redeemed_at from public.activation_codes where id = '00000000-0000-0000-0000-0000000056a1'),
   null, 'P3: activation code stays used');
-select is((select count(*)::int from public.audit_log where action = 'student_deleted'), 1,
-  'P3: exactly one audit row');
+select is((select count(*)::int from public.audit_log where action = 'student_deleted'
+    and entity_id = current_setting('test.del_student')::uuid), 1,
+  'P3: exactly one audit row for the student');
 select ok((select actor = tests.get_supabase_uid('del_teacher') and entity = 'profiles'
     and entity_id = current_setting('test.del_student')::uuid
     and diff::text !~* '(del\.student|example\.com|Delete Me|0100000000)'
-  from public.audit_log where action = 'student_deleted'),
+  from public.audit_log where action = 'student_deleted'
+    and entity_id = current_setting('test.del_student')::uuid),
   'P3: audit row names teacher and id, holds no email, name or phone');
 
 select * from finish();
