@@ -150,6 +150,14 @@ class _Loaded extends StatelessWidget {
                       onAction: () => context.go(AppRoutes.activate),
                     ),
                   ],
+                  if (map.access == CourseAccess.staff) ...[
+                    const SizedBox(height: AppSpace.s4),
+                    AppBanner(
+                      message: CourseMapCopy.staffBanner,
+                      actionLabel: CourseMapCopy.backToTeacher,
+                      onAction: () => context.go(AppRoutes.teacher),
+                    ),
+                  ],
                   for (final unit in map.units)
                     AppMotion.reveal(
                       context,

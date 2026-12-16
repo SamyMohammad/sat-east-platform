@@ -15,6 +15,9 @@ abstract final class TopicCopy {
         '${durationS ~/ 60}:${(durationS % 60).toString().padLeft(2, '0')}',
         '$pct%',
       ].join(' \u00b7 ');
+  static const staffOnlyStudents =
+      'Practice, homework and the quiz are for students. '
+      'Check their questions in the Question bank.';
   static const practice = 'Practice';
   static const quiz = 'Quiz';
   static const homeworkNeeded = 'Submit the homework first.';

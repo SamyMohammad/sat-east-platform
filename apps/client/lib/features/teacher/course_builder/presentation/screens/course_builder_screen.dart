@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/teacher/course_builder/presentation/course_builder_copy.dart';
@@ -123,6 +124,21 @@ class _BuilderBody extends StatelessWidget {
                         }
                       },
               ),
+              if (_slugOf(loaded, courseId ?? loaded.tree!.courseId)
+                  case final slug?)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.go(
+                      Uri(
+                        path: AppRoutes.courses,
+                        queryParameters: {'course': slug},
+                      ).toString(),
+                    ),
+                    icon: const Icon(AppIcons.preview),
+                    label: const Text('Preview as a student'),
+                  ),
+                ),
               const Text(
                 'Drag a row by its handle to reorder. '
                 'Students follow this order on their path.',
@@ -143,4 +159,12 @@ class _BuilderBody extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The selected course's slug, for the staff preview link.
+String? _slugOf(CourseBuilderLoaded loaded, String id) {
+  for (final course in loaded.courses) {
+    if (course.id == id) return course.slug;
+  }
+  return null;
 }

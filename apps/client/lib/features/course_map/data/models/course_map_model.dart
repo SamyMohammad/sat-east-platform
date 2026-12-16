@@ -9,6 +9,7 @@ CourseMap courseMapFromJson(Map<String, Object?> json) {
     access: switch (json.containsKey('access') ? json['access'] : 'full') {
       'full' => CourseAccess.full,
       'preview' => CourseAccess.preview,
+      'staff' => CourseAccess.staff,
       final other => throw FormatException('unknown access: $other'),
     },
     courseId: _str(course, 'id'),
@@ -57,6 +58,7 @@ MapTopic _topic(Map<String, Object?> json) {
     status: status,
     lockReason: reason,
     bestScorePct: _optInt(json, 'best_score_pct'),
+    isDraft: json.containsKey('is_draft') && _bool(json, 'is_draft'),
   );
 }
 

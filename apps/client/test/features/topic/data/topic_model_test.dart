@@ -6,6 +6,17 @@ import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart
 import '../topic_fixture.dart';
 
 void main() {
+  test('staff_preview: parses the preview flag, absent is false', () {
+    expect(
+      topicDetailFromJson(topicPayload()..['preview'] = true).staffPreview,
+      isTrue,
+    );
+    expect(topicDetailFromJson(topicPayload()).staffPreview, isFalse);
+    expect(
+      () => topicDetailFromJson(topicPayload()..['preview'] = 'yes'),
+      throwsFormatException,
+    );
+  });
   test('LRN-02: parses videos and server completion flag', () {
     final topic = topicDetailFromJson(
       topicPayload()..addAll({

@@ -19,6 +19,7 @@ class TopicDetail extends Equatable {
     this.notesDone = true,
     this.videos = const [],
     this.videoDone = true,
+    this.staffPreview = false,
   });
 
   final String id;
@@ -33,6 +34,10 @@ class TopicDetail extends Equatable {
   final bool notesDone;
   final List<TopicVideo> videos;
   final bool videoDone;
+
+  /// A teacher's read-only preview: nothing is gated or recorded, and
+  /// practice, homework and the quiz stay student-only.
+  final bool staffPreview;
 
   bool get notesLockedByVideo => videos.isNotEmpty && !videoDone;
   bool get practiceLockedByVideo => notesLockedByVideo;
@@ -55,6 +60,7 @@ class TopicDetail extends Equatable {
     notesDone,
     videos,
     videoDone,
+    staffPreview,
   ];
 }
 

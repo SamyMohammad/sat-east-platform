@@ -40,6 +40,10 @@ Future<void> _pump(
         builder: (context, _) => const Scaffold(body: Text('catalogue page')),
       ),
       GoRoute(
+        path: '/teacher',
+        builder: (context, _) => const Scaffold(body: Text('teacher area')),
+      ),
+      GoRoute(
         path: '/activate',
         builder: (context, _) => const Scaffold(body: Text('activation form')),
       ),
@@ -104,6 +108,42 @@ const _twoUnits = [
 ];
 
 void main() {
+  testWidgets('staff_preview: banner leads back to the teacher area', (
+    tester,
+  ) async {
+    const draft = MapTopic(
+      id: 'd1',
+      slug: 'draft',
+      title: 'Draft topic',
+      sortLabel: '1.2',
+      isFreePreview: false,
+      status: TopicStatus.open,
+      lockReason: null,
+      isDraft: true,
+    );
+    await _pump(
+      tester,
+      const CourseMapLoaded(
+        CourseMap(
+          courseId: 'c1',
+          slug: 'sat',
+          title: 'SAT Math',
+          continueTopic: null,
+          access: CourseAccess.staff,
+          units: [
+            MapUnit(title: 'Algebra', topics: [openMapTopic, draft]),
+          ],
+        ),
+      ),
+    );
+    expect(find.text(CourseMapCopy.staffBanner), findsOneWidget);
+    expect(find.text(CourseMapCopy.previewBanner), findsNothing);
+    expect(find.text(CourseMapCopy.draftChip), findsOneWidget);
+    await tester.tap(find.text(CourseMapCopy.backToTeacher));
+    await tester.pumpAndSettle();
+    expect(find.text('teacher area'), findsOneWidget);
+  });
+
   testWidgets('CRS-06: preview banner shows copy', (tester) async {
     await _pump(tester, CourseMapLoaded(previewMapFixture()));
     expect(

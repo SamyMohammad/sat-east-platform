@@ -105,6 +105,7 @@ class TopicRow extends StatelessWidget {
               ),
             if (topic.isFreePreview)
               const AppChip(label: CourseMapCopy.freeChip),
+            if (topic.isDraft) const AppChip(label: CourseMapCopy.draftChip),
           ],
         ),
       ],

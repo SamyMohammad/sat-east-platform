@@ -370,6 +370,38 @@ void main() {
     );
     expect(find.text('No courses yet.'), findsOneWidget);
   });
+  testWidgets('staff_preview: Preview opens the course map by slug', (
+    tester,
+  ) async {
+    final repo = FakeBuilderRepository();
+    getIt.registerFactory<CourseBuilderCubit>(() => CourseBuilderCubit(repo));
+    addTearDown(getIt.unregister<CourseBuilderCubit>);
+    final router = GoRouter(
+      initialLocation: '/teacher/courses/c1',
+      routes: [
+        GoRoute(
+          path: '/teacher/courses/:courseId',
+          builder: (_, s) => TeacherShell(
+            child: CourseBuilderScreen(courseId: s.pathParameters['courseId']),
+          ),
+        ),
+        GoRoute(
+          path: '/courses',
+          builder: (_, s) =>
+              Scaffold(body: Text('map:${s.uri.queryParameters['course']}')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview as a student'));
+    await tester.pumpAndSettle();
+    expect(find.text('map:sat'), findsOneWidget);
+  });
+
   testWidgets('C-1: entry replaces URL and dropdown switches courses', (
     tester,
   ) async {
