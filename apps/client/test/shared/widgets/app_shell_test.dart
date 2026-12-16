@@ -153,7 +153,9 @@ void main() {
       await _pumpShell(tester, onSelected: selections.add);
 
       for (final destination in AppShellDestination.values) {
-        final label = _navigationLabel(destination.label);
+        final label = _navigationLabel(
+          width <= 600 ? destination.compactLabel : destination.label,
+        );
         await tester.ensureVisible(label);
         await tester.tap(label);
         await tester.pumpAndSettle();
