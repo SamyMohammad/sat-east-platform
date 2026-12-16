@@ -76,8 +76,7 @@ void main() {
     expect(drawer.backgroundColor, context.appColors.surface);
     expect(drawer.indicatorColor, context.appColors.raised);
     final shape = drawer.indicatorShape! as RoundedRectangleBorder;
-    expect(shape.side.color, context.appColors.line);
-    expect(shape.side.width, 1);
+    expect(shape.side, BorderSide.none);
   });
 
   testWidgets('desktop sidebar is a straight panel with one right border', (
