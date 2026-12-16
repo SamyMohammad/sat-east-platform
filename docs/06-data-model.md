@@ -109,10 +109,11 @@ orders(id uuid pk, user_id fk, course_id fk, price_id fk, coupon_id fk null,
   --   One open order (awaiting_payment / under_review / rejected) per user per course (partial unique index). Students read every column except `raw_payload`, `reviewed_by`, `refunded_by`.
 
 payment_proofs(id uuid pk, order_id fk orders, method text, reference text not null,
-  sender text not null, screenshot_path text not null, created_at,
+  sender text not null, screenshot_path text not null, screenshot_purged_at timestamptz null, created_at,
   unique(method, lower(reference)))              -- a resubmit after a reject adds a row (same reference on the same order updates it)
   -- screenshot_path points into the private `payment-proofs` bucket, path {user_id}/{order_id}/...;
-  -- `settings.proof_max_mb`, jpeg/png/webp. Planned (later story): deleted `proof_retention_days` after the decision (pg_cron).
+  -- `settings.proof_max_mb`, jpeg/png/webp. Deleted `proof_retention_days` after the decision (pg_cron
+  -- `purge-payment-proofs`, docs/07 §4); the path stays as history and screenshot_purged_at is set.
 
 activation_codes(id uuid pk, code text unique, course_id fk, created_by fk,
   redeemed_by uuid null, redeemed_at timestamptz null, note text, created_at timestamptz,
@@ -367,7 +368,8 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `device_header_required` | false | 07 §8 | `has_access`: missing `x-device-id` denied when true (flip after A-1) |
 | `payment_methods` | `{"instapay":{"ipa":"","receiver_name":""},"wallet":{"number":"","provider":"","receiver_name":""}}` | PAY-02 | receiver details on the checkout screen; teacher edits in the Sales area |
 | `order_expiry_hours` | 48 | PAY-02 | `awaiting_payment` → `expired` (a student can also cancel it), and `rejected` → `expired` that long after the rejection (pg_cron `expire-orders`); teacher-editable |
-| `proof_retention_days` | 90 | PAY-02 | planned (later story): proof screenshots deleted after the decision (pg_cron); teacher-editable |
+| `proof_retention_days` | 90 | PAY-02 | proof screenshots deleted that long after the decision (pg_cron `purge-payment-proofs`); teacher-editable |
+| `proof_purge_batch` | 200 | PAY-02 | screenshots deleted per daily purge run |
 | `refund_window_hours` | 24 | PAY-11 | `teacher_refund_order`; teacher-editable |
 | `rate_order_per_hour` | 10 | PAY-02 | `create_order` quota per user per hour |
 | `rate_proof_per_hour` | 10 | PAY-03 | `submit_payment_proof` quota per user per hour |
