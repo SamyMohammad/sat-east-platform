@@ -158,6 +158,7 @@ class TopicRow extends StatelessWidget {
       statusWord,
       ?lockLine,
       if (topic.isFreePreview) CourseMapCopy.freeChip,
+      if (topic.isDraft) CourseMapCopy.draftChip,
     ].join(', ');
 
     return TopicUnlock(

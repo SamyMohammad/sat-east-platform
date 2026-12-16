@@ -111,6 +111,7 @@ void main() {
   testWidgets('staff_preview: banner leads back to the teacher area', (
     tester,
   ) async {
+    final handle = tester.ensureSemantics();
     const draft = MapTopic(
       id: 'd1',
       slug: 'draft',
@@ -139,6 +140,9 @@ void main() {
     expect(find.text(CourseMapCopy.staffBanner), findsOneWidget);
     expect(find.text(CourseMapCopy.previewBanner), findsNothing);
     expect(find.text(CourseMapCopy.draftChip), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('1.2 Draft topic, Open, Draft'), findsOne);
+    handle.dispose();
     await tester.tap(find.text(CourseMapCopy.backToTeacher));
     await tester.pumpAndSettle();
     expect(find.text('teacher area'), findsOneWidget);
