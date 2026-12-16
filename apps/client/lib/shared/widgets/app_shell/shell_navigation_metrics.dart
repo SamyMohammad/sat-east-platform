@@ -8,13 +8,14 @@ double maxShellLabelHeight(
   BuildContext context,
   TextStyle style,
   double width,
-  TextScaler scaler,
-) {
+  TextScaler scaler, {
+  bool compact = false,
+}) {
   var height = 0.0;
   for (final destination in AppShellDestination.values) {
     final painter = TextPainter(
       text: TextSpan(
-        text: destination.label,
+        text: compact ? destination.compactLabel : destination.label,
         style: style.copyWith(fontWeight: FontWeight.w700),
       ),
       textDirection: Directionality.of(context),
