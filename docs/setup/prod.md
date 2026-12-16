@@ -106,6 +106,8 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    - `SENTRY_ENVIRONMENT`
    - `BREVO_API_KEY`
    - `BREVO_SENDER_EMAIL`
+   - `POSTHOG_KEY`
+   - `POSTHOG_HOST`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
 
@@ -121,6 +123,9 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    configured. `BREVO_API_KEY` is a Brevo transactional-email API key and
    `BREVO_SENDER_EMAIL` a sender address verified in Brevo (domain or single
    sender); without both, payment emails are skipped and payments still work.
+   `POSTHOG_KEY` (the prod project token, `phc_…`) and `POSTHOG_HOST`
+   (`https://eu.i.posthog.com`) send the NFR-18 product events; without both the events
+   wait in the outbox and are dropped after `analytics_keep_days` (14).
    No LLM/Desmos secret is read by the current functions.
 5. Proof screenshot purge (PAY-02, `purge-payment-proofs`): no Edge secret is needed. In
    **SQL Editor**, store the project URL and a random cron secret in Vault once (replace
@@ -131,7 +136,8 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    select vault.create_secret(encode(extensions.gen_random_bytes(32), 'base64'), 'cron_secret');
    ```
 
-   Without both Vault secrets the daily job logs a warning and deletes nothing.
+   Without both Vault secrets the daily job logs a warning and deletes nothing. The NFR-18
+   analytics job (`send-analytics-events`, every 10 minutes) uses the same two Vault secrets.
 
 ## 5. Configure GitHub environments, variables and secrets
 

@@ -35,5 +35,11 @@ Design: `docs/superpowers/specs/2026-10-08-f5-observability-design.md`. Setup: `
 - Edge Functions: `supabase/functions/_shared/sentry.ts` (secret `SENTRY_DSN_EF`) and
   `_shared/app_check.ts` (`FIREBASE_PROJECT_NUMBER`, `APP_CHECK_MODE`). The EF template uses
   both. CI job `functions` runs their Deno tests.
+- **NFR-18 events moved to the server (owner, 2026-12-16):** triggers write them to
+  `private.analytics_events`, and the `send-analytics-events` cron posts them to PostHog's batch API
+  through `POST /api/cron/analytics` (secrets `POSTHOG_KEY`, `POSTHOG_HOST`). The server sees each
+  event once, including approvals made in the teacher's app, and ad blockers cannot drop them. The
+  client `AnalyticsService` stays for future app-only events. Design:
+  `docs/superpowers/specs/2026-12-16-nfr18-server-analytics-design.md`.
 - Still open: the client Firebase setup (`firebase_core`, App Check, FCM). It needs the Firebase
   project and `flutterfire configure`; the steps are in the setup doc.

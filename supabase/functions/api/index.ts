@@ -4,6 +4,7 @@ import { captureError, initSentry } from '../_shared/sentry.ts';
 import { createApp, type Deps } from './app.ts';
 import { R2Storage } from './video/r2.ts';
 import type { BrevoConfig } from './notify/brevo.ts';
+import type { PosthogConfig } from './analytics/posthog.ts';
 
 initSentry('api');
 
@@ -42,6 +43,13 @@ function notifyFromEnv(): BrevoConfig | undefined {
   const apiKey = Deno.env.get('BREVO_API_KEY')?.trim();
   const senderEmail = Deno.env.get('BREVO_SENDER_EMAIL')?.trim();
   return apiKey && senderEmail ? { apiKey, senderEmail } : undefined;
+}
+
+// PostHog secrets (NFR-18). Missing -> undefined: the analytics route sends nothing.
+function analyticsFromEnv(): PosthogConfig | undefined {
+  const apiKey = Deno.env.get('POSTHOG_KEY')?.trim();
+  const host = Deno.env.get('POSTHOG_HOST')?.trim();
+  return apiKey && host?.startsWith('https://') ? { apiKey, host } : undefined;
 }
 
 // service_role RPC for the payment email facts/release (never exposed to users). Undefined when
@@ -94,6 +102,7 @@ const app = createApp({
   notify: notifyFromEnv(),
   adminRpc: adminRpcFromEnv(),
   proofPurge: proofPurgeFromEnv(),
+  analytics: analyticsFromEnv(),
   // deno-lint-ignore no-explicit-any
   waitUntil: (task) => (globalThis as any).EdgeRuntime?.waitUntil(task),
   // Production fails closed; only injected test deps default to wildcard CORS.

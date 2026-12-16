@@ -51,8 +51,13 @@ keep-alive workflow (P2.1). Keep the staging keep-alive until a staging monitor 
    `"POSTHOG_HOST": "https://eu.i.posthog.com"`.
 3. Project settings: leave autocapture, session replay and surveys **off**. The app also turns
    them off in code.
-4. Check it: run the app. A feature calling `getIt<AnalyticsService>().track(...)` should show
-   up in PostHog → Activity within about 30 s (events are batched).
+4. The NFR-18 events (signup, purchase, step_complete, quiz_pass / quiz_fail, mock_complete) are
+   sent by the **server**, not the app (owner decision 2026-12-16). Set the same token as Edge
+   Function secrets: `supabase secrets set POSTHOG_KEY=phc_… POSTHOG_HOST=https://eu.i.posthog.com`.
+   The `send-analytics-events` cron needs the Vault secrets `project_url` and `cron_secret`
+   (`docs/setup/prod.md` §4).
+5. Check it: sign up a test student and open a topic's notes. Within 10 minutes `signup` and
+   `step_complete` show up in PostHog → Activity, with the account id as the person.
 
 ## 3. Firebase (FCM push + App Check only)
 1. In console.firebase.google.com, create project `sat-east`. Analytics: **off**.

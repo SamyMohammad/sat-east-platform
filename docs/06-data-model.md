@@ -274,6 +274,9 @@ private.rate_limits(key text, window_start timestamptz, count int,
   primary key(key, window_start))                -- anti-scraping / AI cost caps (16 §5)
 private.account_deletions(user_id uuid pk fk profiles cascade, requested_at, scheduled_for)
                                                  -- A5 pending self-service deletions; RPC access only
+private.analytics_events(id bigint identity pk, event_uuid uuid unique, user_id fk profiles cascade,
+  event text check in (signup, purchase, step_complete, quiz_pass, quiz_fail, mock_complete),
+  properties jsonb, occurred_at, sent_at)        -- NFR-18 outbox, filled by triggers, students only
 audit_log(id bigserial, actor uuid, action text, entity text, entity_id uuid,
   diff jsonb, created_at)
 capture_events(id uuid pk, user_id fk, kind text check in (screenshot, recording, printscreen),
