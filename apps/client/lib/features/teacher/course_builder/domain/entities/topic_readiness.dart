@@ -57,6 +57,25 @@ class TopicReadiness extends Equatable {
   /// Steps at [StepLevel.belowTarget] (not blocking), in path order.
   List<TopicStep> get shortSteps => _stepsAt(StepLevel.belowTarget);
 
+  /// Published questions or ready assets behind [step]. Homework draws from
+  /// the practice pool, so it reports the practice count.
+  int count(TopicStep step) => switch (step) {
+    TopicStep.video => videos,
+    TopicStep.notes => notes,
+    TopicStep.practice => practice,
+    TopicStep.homework => practice,
+    TopicStep.quiz => quiz,
+  };
+
+  /// What [count] must reach for [step] to be ready.
+  int target(TopicStep step) => switch (step) {
+    TopicStep.video => 1,
+    TopicStep.notes => 1,
+    TopicStep.practice => practiceMin,
+    TopicStep.homework => homeworkSize,
+    TopicStep.quiz => quizSize,
+  };
+
   /// Items still needed to reach ready; never negative. Homework draws from
   /// the practice pool, so its gap is `homeworkSize - practice`.
   int gap(TopicStep step) {

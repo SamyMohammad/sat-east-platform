@@ -27,6 +27,15 @@ class BuilderTopic extends Equatable {
 
   /// Null when the server response carries no `readiness` key.
   final TopicReadiness? readiness;
+
+  /// True when the server reported readiness and a step is short. A topic
+  /// without readiness data is never flagged.
+  bool get needsContent => readiness != null && !readiness!.isComplete;
+
+  /// Published to students while a step is short: the builder's attention
+  /// banner lists these.
+  bool get needsAttention => isPublished && needsContent;
+
   BuilderTopic copyWith({int? sort, List<BuilderSubtopic>? subtopics}) =>
       BuilderTopic(
         id: id,

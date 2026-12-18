@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:sat_east_client/features/teacher/course_builder/presentation/screens/course_builder_screen.dart';
+import 'package:sat_east_client/features/teacher/course_builder/presentation/screens/topic_detail_screen.dart';
 import 'package:sat_east_client/features/teacher/mock/presentation/screens/mock_form_screen.dart';
 import 'package:sat_east_client/features/teacher/mock/presentation/screens/mock_overview_screen.dart';
 import 'package:sat_east_client/features/teacher/notes/presentation/screens/teacher_notes_screen.dart';
@@ -29,6 +30,11 @@ typedef ConfirmLeaveSink = void Function(Future<bool> Function() confirmLeave);
 
 Widget courseBuilder({String? courseId}) =>
     TeacherShell(child: CourseBuilderScreen(courseId: courseId));
+
+Widget teacherTopic({required String courseId, required String topicId}) =>
+    TeacherShell(
+      child: TopicDetailScreen(courseId: courseId, topicId: topicId),
+    );
 
 Widget reviewQueue() => const TeacherShell(child: ReviewQueueScreen());
 

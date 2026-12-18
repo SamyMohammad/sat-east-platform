@@ -106,6 +106,18 @@ if it needs server support — decide in the plan).
 
 **Copy fixes:** `1 subtopic` / `n subtopics` plural; English only, LTR.
 
+## As built (story b)
+
+Where this differs from the UI section above, this list is right:
+
+- The publish warning is an inline box in the detail panel, not a dialog. A complete topic still gets the confirm dialog.
+- Topic rows show five step columns. Trees narrower than 640 px show the text "3 of 5 steps ready" instead.
+- The panel is 300 to 400 px wide, depending on the space beside the tree. Below 840 px of content width, a topic opens at `/teacher/courses/:courseId/topics/:topicId`.
+- Reorder has Undo. Delete has no Undo, because that needs server support; it keeps its confirm dialog.
+- Topics can be reordered only with the All topics filter on, because a filtered list doesn't hold the full order.
+- The drag handle shows on row hover or keyboard focus, and always when no mouse is connected.
+- Practice and quiz actions open the question bank without a topic filter; the bank has no topic parameter yet.
+
 ## Out of scope
 
 Bulk publish, duplicate topic, per-student progress in the builder, any change to grading or

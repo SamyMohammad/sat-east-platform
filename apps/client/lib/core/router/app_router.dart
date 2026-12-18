@@ -84,6 +84,8 @@ abstract final class AppRoutes {
   static const teacher = '/teacher';
   static const teacherQuestions = '/teacher/questions';
   static const teacherQuestionImport = '/teacher/questions/import';
+  static String teacherTopic(String courseId, String topicId) =>
+      '/teacher/courses/$courseId/topics/$topicId';
   static String teacherVideos(String courseId, String topicId) =>
       '/teacher/courses/$courseId/topics/$topicId/videos';
   static String teacherNotes(String courseId, String topicId) =>
@@ -313,6 +315,19 @@ GoRouter createRouter({
             ),
           ),
           onExit: (context, state) => confirmEditorExit(confirmEditorLeave),
+        ),
+        GoRoute(
+          path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId',
+          pageBuilder: (context, state) => sharedAxisPage(
+            context,
+            key: state.pageKey,
+            child: teacherRoute(
+              () => teacher_routes.teacherTopic(
+                courseId: state.pathParameters['courseId']!,
+                topicId: state.pathParameters['topicId']!,
+              ),
+            ),
+          ),
         ),
         GoRoute(
           path: '${AppRoutes.teacher}/courses/:courseId/topics/:topicId/notes',

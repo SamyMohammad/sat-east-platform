@@ -32,7 +32,7 @@ void main() {
               busy: false,
               children: rows,
               idOf: (row) => row,
-              row: (row, index, handle, up, down) => Row(
+              row: (row, index, handle) => Row(
                 children: [
                   handle,
                   TextButton(onPressed: () => taps++, child: Text(row)),

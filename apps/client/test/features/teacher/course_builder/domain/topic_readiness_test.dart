@@ -141,4 +141,12 @@ void main() {
     expect(r(), r());
     expect(r(), isNot(r(practice: 9)));
   });
+
+  group('CRS-02: count and target per step', () {
+    test('homework reports the practice pool against its own size', () {
+      final readiness = r(videos: 2, notes: 3, practice: 7, quiz: 5);
+      expect(TopicStep.values.map(readiness.count), [2, 3, 7, 7, 5]);
+      expect(TopicStep.values.map(readiness.target), [1, 1, 10, 20, 12]);
+    });
+  });
 }

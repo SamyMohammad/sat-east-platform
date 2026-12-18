@@ -3,14 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:sat_east_client/shared/widgets/app_dialog.dart';
 
 class BuilderTitleDialog extends StatefulWidget {
-  const BuilderTitleDialog({required this.label, super.key});
+  const BuilderTitleDialog({required this.label, this.initial, super.key});
   final String label;
+
+  /// Title the field starts with (rename).
+  final String? initial;
   @override
   State<BuilderTitleDialog> createState() => _BuilderTitleDialogState();
 }
 
 class _BuilderTitleDialogState extends State<BuilderTitleDialog> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initial);
   final _form = GlobalKey<FormState>();
   @override
   void dispose() {
