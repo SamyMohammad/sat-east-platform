@@ -238,6 +238,7 @@ class TopicContent extends StatelessWidget {
         body: TopicCopy.videoBody(
           topic.videos.length,
           topic.videos.fold(0, (sum, v) => sum + v.durationS),
+          notesNext: topic.practiceLockedByNotes,
         ),
         actionLabel: video.pct > 0
             ? TopicCopy.resumeVideo

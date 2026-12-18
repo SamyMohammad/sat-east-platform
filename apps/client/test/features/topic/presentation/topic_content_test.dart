@@ -17,6 +17,8 @@ void main() {
     bool videos = true,
     bool done = false,
     bool staffPreview = false,
+    bool notes = true,
+    int videoCount = 1,
     TopicHomework homework = const TopicHomework(state: HomeworkState.skipped),
   }) => TopicDetail(
     staffPreview: staffPreview,
@@ -28,18 +30,19 @@ void main() {
     practiceCount: 0,
     practiceMin: 10,
     quiz: const QuizAvailable(),
-    notes: const [TopicNote(assetId: 'n', title: 'Handout')],
+    notes: notes ? const [TopicNote(assetId: 'n', title: 'Handout')] : const [],
     notesDone: false,
     videos: videos
-        ? const [
-            TopicVideo(
-              assetId: 'v',
-              title: 'Lesson',
-              durationS: 600,
-              provider: VideoProvider.r2Hls,
-              pct: 40,
-              lastPositionS: 120,
-            ),
+        ? [
+            for (var i = 0; i < videoCount; i++)
+              TopicVideo(
+                assetId: i == 0 ? 'v' : 'v$i',
+                title: i == 0 ? 'Lesson' : 'Lesson $i',
+                durationS: 600,
+                provider: VideoProvider.r2Hls,
+                pct: 40,
+                lastPositionS: 120,
+              ),
           ]
         : const [],
     videoDone: done,
@@ -65,6 +68,52 @@ void main() {
       ),
     ),
   );
+
+  testWidgets('LRN-02: video card says practice opens after the video when '
+      'there are no notes', (tester) async {
+    await pump(tester, topic(notes: false));
+    expect(
+      find.text(
+        '1 video \u00b7 about 10 min. '
+        'Practice opens once you have watched it.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('LRN-02: video card says the notes open next when notes are '
+      'unopened', (tester) async {
+    await pump(tester, topic());
+    expect(
+      find.text(
+        '1 video \u00b7 about 10 min. '
+        'The notes open once you have watched it.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('LRN-02: video card uses "them" for several videos', (
+    tester,
+  ) async {
+    await pump(tester, topic(notes: false, videoCount: 2));
+    expect(
+      find.text(
+        '2 videos \u00b7 about 20 min. '
+        'Practice opens once you have watched them.',
+      ),
+      findsOneWidget,
+    );
+    await pump(tester, topic(videoCount: 2));
+    await tester.pump();
+    expect(
+      find.text(
+        '2 videos \u00b7 about 20 min. '
+        'The notes open once you have watched them.',
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('staff_preview: practice, homework and quiz are hidden', (
     tester,

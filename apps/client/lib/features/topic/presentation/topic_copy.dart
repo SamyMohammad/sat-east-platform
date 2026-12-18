@@ -54,11 +54,17 @@ abstract final class TopicCopy {
       ? 'Answer 1 more practice question'
       : 'Answer $remaining more practice questions';
   static const videoTitle = 'Watch the lesson';
-  static String videoBody(int count, int totalS) {
+  static String videoBody(
+    int count,
+    int totalS, {
+    bool notesNext = false,
+  }) {
     final minutes = (totalS / 60).ceil();
     final lessons = count == 1 ? '1 video' : '$count videos';
+    final opens = notesNext ? 'The notes open' : 'Practice opens';
+    final them = count == 1 ? 'it' : 'them';
     return '$lessons \u00b7 about $minutes min. '
-        'Practice opens once you have watched it.';
+        '$opens once you have watched $them.';
   }
 
   static const notesTitle = 'Read the notes';
