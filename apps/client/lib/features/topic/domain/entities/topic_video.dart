@@ -11,6 +11,7 @@ class TopicVideo extends Equatable {
     required this.pct,
     required this.lastPositionS,
     this.subtopicTitle,
+    this.done = false,
   });
 
   final String assetId;
@@ -21,6 +22,9 @@ class TopicVideo extends Equatable {
   final int pct;
   final int lastPositionS;
 
+  /// Watched far enough to count, decided by the server threshold.
+  final bool done;
+
   @override
   List<Object?> get props => [
     assetId,
@@ -30,5 +34,6 @@ class TopicVideo extends Equatable {
     provider,
     pct,
     lastPositionS,
+    done,
   ];
 }

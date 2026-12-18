@@ -18,6 +18,8 @@ import 'package:sat_east_client/features/home/presentation/screens/home_screen.d
 import 'package:sat_east_client/features/home/presentation/widgets/home_hero.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart'
+    as topic_detail;
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
@@ -113,6 +115,7 @@ Future<({GoRouter router, _HomeCubit cubit})> _pump(
         '/courses/topics/topic-id',
         '/courses/topics/systems-id',
         '/courses/topics/topic-id/video/video-id',
+        '/courses/topics/topic-id/video/video-2',
         '/courses/topics/topic-id/notes/note-id',
         '/courses/topics/topic-id/practice',
         '/courses/topics/topic-id/homework',
@@ -417,6 +420,48 @@ void main() {
       'quiz',
     ),
   ];
+  testWidgets('LRN-02: Continue opens the first video not yet done', (
+    tester,
+  ) async {
+    const watched = TopicVideo(
+      assetId: 'video-id',
+      title: 'Watched',
+      durationS: 100,
+      provider: VideoProvider.r2Hls,
+      pct: 92,
+      lastPositionS: 92,
+      done: true,
+    );
+    const unwatched = TopicVideo(
+      assetId: 'video-2',
+      title: 'Unwatched',
+      durationS: 100,
+      provider: VideoProvider.r2Hls,
+      pct: 0,
+      lastPositionS: 0,
+    );
+    final step = currentStepOf(
+      const topic_detail.TopicDetail(
+        id: 'topic-id',
+        title: 'Linear equations',
+        sortLabel: '1.2',
+        status: topic_detail.TopicStatus.open,
+        practiceCount: 0,
+        practiceMin: 5,
+        quiz: QuizAvailable(),
+        videos: [watched, unwatched],
+        videoDone: false,
+      ),
+    );
+    expect(step, const VideoStep(unwatched));
+    await _pump(tester, HomeLoaded(_ready(step: step)));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('route:/courses/topics/topic-id/video/video-2'),
+      findsOneWidget,
+    );
+  });
   for (final (name, step, line, suffix) in steps) {
     testWidgets('LRN-07: $name copy and route', (tester) async {
       await _pump(tester, HomeLoaded(_ready(step: step)));

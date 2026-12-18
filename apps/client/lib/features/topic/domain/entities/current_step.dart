@@ -65,7 +65,7 @@ CurrentStep currentStepOf(TopicDetail topic) {
   if (!topic.videoDone && topic.videos.isNotEmpty) {
     return VideoStep(
       topic.videos.firstWhere(
-        (video) => video.pct < 100,
+        (video) => !video.done && video.pct < 100,
         orElse: () => topic.videos.first,
       ),
     );
