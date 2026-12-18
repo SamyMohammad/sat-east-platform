@@ -46,6 +46,7 @@ import 'package:sat_east_client/features/teacher/settings/presentation/cubit/del
 import 'package:sat_east_client/features/teacher/settings/presentation/cubit/teacher_settings_cubit.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/app_shell_destination.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_view.dart';
 
 import '../../features/auth/presentation/screens/auth_screen_harness.dart'
@@ -244,6 +245,7 @@ void main() {
   for (final path in [
     '/teacher',
     '/teacher/courses/c1',
+    '/teacher/courses/c1/topics/t1',
     '/teacher/courses/c1/topics/t1/notes',
     '/teacher/settings',
     '/teacher/review',
@@ -296,7 +298,8 @@ void main() {
                         path.startsWith('/teacher/mock-exams') ||
                         path == '/teacher/settings' ||
                         path.startsWith('/teacher/questions') ||
-                        path.endsWith('/notes'))
+                        path.endsWith('/notes') ||
+                        path.endsWith('/topics/t1'))
                     ? path
                     : '/teacher/courses/c1'
               : role == 'student'
@@ -951,9 +954,13 @@ void main() {
         await _pumpRouter(tester, router);
         for (var index = 0; index < destinations.length; index++) {
           final (path, label) = destinations[index];
+          // The bottom bar (width < 600) shows the short label.
+          final shown = width < 600
+              ? AppShellDestination.values[index].compactLabel
+              : label;
           final target = find.descendant(
             of: _navigationFinder(),
-            matching: find.text(label),
+            matching: find.text(shown),
           );
           await tester.ensureVisible(target);
           await tester.tap(target);

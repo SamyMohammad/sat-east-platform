@@ -231,4 +231,373 @@ void main() {
     pending.complete(Success(builderTree));
     await expectLater(future, completes);
   });
+
+  group('CRS-02: view state', () {
+    CourseBuilderLoaded loaded() => cubit.state as CourseBuilderLoaded;
+
+    test(
+      'selectTopic selects, ignores unknown ids and clears on null',
+      () async {
+        await cubit.load('c1');
+        cubit.selectTopic('t2');
+        expect(loaded().selectedTopicId, 't2');
+        cubit.selectTopic('nope');
+        expect(loaded().selectedTopicId, 't2');
+        cubit.selectTopic(null);
+        expect(loaded().selectedTopicId, isNull);
+      },
+    );
+    test('selectTopic works while a write is busy', () async {
+      await cubit.load('c1');
+      final pending = Completer<Result<void>>();
+      repo.pending = pending.future;
+      final future = cubit.reorder(NodeKind.topic, 'u1', ['t2', 't1']);
+      cubit.selectTopic('t2');
+      expect(loaded().selectedTopicId, 't2');
+      expect(loaded().busyId, 'u1');
+      pending.complete(const Success(null));
+      await future;
+      expect(loaded().selectedTopicId, 't2');
+      expect(loaded().busyId, isNull);
+    });
+    test('selecting another topic drops the publish warning', () async {
+      repo.tree = Success(builderTreeVariant());
+      await cubit.load('c1');
+      cubit.selectTopic('t1');
+      await cubit.publish('t1');
+      expect(loaded().publishWarningTopicId, 't1');
+      cubit.selectTopic('t1');
+      expect(loaded().publishWarningTopicId, 't1');
+      cubit.selectTopic('t2');
+      expect(loaded().publishWarningTopicId, isNull);
+    });
+    test(
+      'selecting a topic reveals it: expands its unit, resets a filter',
+      () async {
+        await cubit.load('c1');
+        cubit
+          ..setFilter(BuilderFilter.drafts)
+          ..toggleUnit('u1')
+          ..selectTopic('t2');
+        expect(loaded().filter, BuilderFilter.all);
+        expect(loaded().collapsedUnitIds, isEmpty);
+        cubit
+          ..setFilter(BuilderFilter.drafts)
+          ..selectTopic('t1');
+        expect(loaded().filter, BuilderFilter.drafts);
+      },
+    );
+    test('setFilter, toggleUnit, collapseAll and expandAll', () async {
+      await cubit.load('c1');
+      cubit.setFilter(BuilderFilter.needsContent);
+      expect(loaded().filter, BuilderFilter.needsContent);
+      cubit.toggleUnit('u1');
+      expect(loaded().collapsedUnitIds, {'u1'});
+      cubit.toggleUnit('u1');
+      expect(loaded().collapsedUnitIds, isEmpty);
+      cubit.collapseAll();
+      expect(loaded().collapsedUnitIds, {'u1', 'u2'});
+      cubit.expandAll();
+      expect(loaded().collapsedUnitIds, isEmpty);
+    });
+    test('view methods do nothing before a tree is loaded', () {
+      cubit
+        ..selectTopic('t1')
+        ..setFilter(BuilderFilter.drafts)
+        ..toggleUnit('u1')
+        ..collapseAll()
+        ..expandAll()
+        ..dismissPublishWarning();
+      expect(cubit.state, isA<CourseBuilderLoading>());
+    });
+    test('view changes clear a stale error so it is not shown twice', () async {
+      await cubit.load('c1');
+      repo.mutation = const Failure(AppError(ErrorCodes.network));
+      await cubit.reorder(NodeKind.topic, 'u1', ['t2', 't1']);
+      expect(loaded().lastError, isNotNull);
+      cubit.setFilter(BuilderFilter.drafts);
+      expect(loaded().lastError, isNull);
+    });
+    test('selection, filter and collapse survive a reload', () async {
+      await cubit.load('c1');
+      cubit
+        ..selectTopic('t1')
+        ..setFilter(BuilderFilter.drafts)
+        ..toggleUnit('u2');
+      await cubit.load('c1');
+      expect(loaded().selectedTopicId, 't1');
+      expect(loaded().filter, BuilderFilter.drafts);
+      expect(loaded().collapsedUnitIds, {'u2'});
+    });
+    test('selection, filter and collapse survive a write', () async {
+      await cubit.load('c1');
+      cubit
+        ..selectTopic('t1')
+        ..setFilter(BuilderFilter.needsContent)
+        ..toggleUnit('u2');
+      await cubit.rename(NodeKind.topic, 't2', 'New');
+      expect(loaded().selectedTopicId, 't1');
+      expect(loaded().filter, BuilderFilter.needsContent);
+      expect(loaded().collapsedUnitIds, {'u2'});
+    });
+    test('selection is dropped when the topic is gone after a write', () async {
+      await cubit.load('c1');
+      cubit.selectTopic('t2');
+      repo.tree = Success(builderTreeVariant(dropT2: true));
+      await cubit.delete(NodeKind.topic, 't2');
+      expect(loaded().selectedTopicId, isNull);
+    });
+    test('a failed reload then a retry restores the view settings', () async {
+      await cubit.load('c1');
+      cubit
+        ..selectTopic('t1')
+        ..setFilter(BuilderFilter.drafts)
+        ..toggleUnit('u2');
+      repo.tree = const Failure(AppError(ErrorCodes.network));
+      await cubit.load('c1');
+      expect(cubit.state, isA<CourseBuilderFailed>());
+      repo.tree = Success(builderTree);
+      await cubit.load('c1');
+      expect(loaded().selectedTopicId, 't1');
+      expect(loaded().filter, BuilderFilter.drafts);
+      expect(loaded().collapsedUnitIds, {'u2'});
+    });
+    test('an overtaken load does not lose the view settings', () async {
+      await cubit.load('c1');
+      cubit
+        ..setFilter(BuilderFilter.needsContent)
+        ..toggleUnit('u1');
+      final pending = Completer<Result<CourseTree>>();
+      repo.pendingTree = pending.future;
+      final started = Completer<void>();
+      repo.onTree = started.complete;
+      final first = cubit.load('c1');
+      await started.future;
+      repo
+        ..onTree = null
+        ..pendingTree = null;
+      await cubit.load('c1');
+      pending.complete(Success(builderTree));
+      await first;
+      expect(loaded().filter, BuilderFilter.needsContent);
+      expect(loaded().collapsedUnitIds, {'u1'});
+    });
+    test('switching course resets the view but keeps the filter', () async {
+      await cubit.load('c1');
+      cubit
+        ..selectTopic('t1')
+        ..setFilter(BuilderFilter.drafts)
+        ..toggleUnit('u1');
+      repo.tree = Success(builderTreeVariant(courseId: 'c2'));
+      await cubit.load('c2');
+      expect(loaded().selectedTopicId, isNull);
+      expect(loaded().collapsedUnitIds, isEmpty);
+      expect(loaded().publishWarningTopicId, isNull);
+      expect(loaded().filter, BuilderFilter.drafts);
+    });
+  });
+
+  group('CRS-03: move up and down', () {
+    CourseBuilderLoaded loaded() => cubit.state as CourseBuilderLoaded;
+    List<(String, Map<String, Object?>)> reorders() =>
+        repo.calls.where((c) => c.$1 == 'reorder').toList();
+
+    test('moveDown and moveUp submit the full sibling list', () async {
+      await cubit.load('c1');
+      await cubit.moveDown(NodeKind.topic, 't1');
+      expect(reorders().single.$2, {
+        'kind': 'topic',
+        'parent': 'u1',
+        'ids': ['t2', 't1'],
+      });
+      repo.calls.clear();
+      await cubit.moveUp(NodeKind.topic, 't2');
+      expect(reorders().single.$2['ids'], ['t2', 't1']);
+    });
+    test('moves work for units and subtopics', () async {
+      await cubit.load('c1');
+      await cubit.moveDown(NodeKind.unit, 'u1');
+      await cubit.moveDown(NodeKind.subtopic, 's1');
+      expect(reorders().map((c) => c.$2), [
+        {
+          'kind': 'unit',
+          'parent': 'c1',
+          'ids': ['u2', 'u1'],
+        },
+        {
+          'kind': 'subtopic',
+          'parent': 't1',
+          'ids': ['s2', 's1'],
+        },
+      ]);
+    });
+    test(
+      'moveUp at the first index and moveDown at the last do nothing',
+      () async {
+        await cubit.load('c1');
+        repo.calls.clear();
+        await cubit.moveUp(NodeKind.topic, 't1');
+        await cubit.moveDown(NodeKind.topic, 't2');
+        await cubit.moveUp(NodeKind.unit, 'u1');
+        expect(repo.calls, isEmpty);
+        expect(loaded().lastError, isNull);
+      },
+    );
+    test('topics do not move under a filter or in a collapsed unit', () async {
+      await cubit.load('c1');
+      repo.calls.clear();
+      cubit.setFilter(BuilderFilter.drafts);
+      await cubit.moveDown(NodeKind.topic, 't1');
+      cubit
+        ..setFilter(BuilderFilter.all)
+        ..toggleUnit('u1');
+      await cubit.moveDown(NodeKind.topic, 't1');
+      expect(repo.calls, isEmpty);
+      expect(loaded().canReorderTopics('u1'), isFalse);
+    });
+    test('an unknown node is an input failure', () async {
+      await cubit.load('c1');
+      await cubit.moveUp(NodeKind.topic, 'nope');
+      expect(loaded().lastError?.code, ErrorCodes.invalidInput);
+    });
+    test('a move is ignored while another write is busy', () async {
+      await cubit.load('c1');
+      final pending = Completer<Result<void>>();
+      repo.pending = pending.future;
+      final first = cubit.reorder(NodeKind.unit, 'c1', ['u2', 'u1']);
+      await cubit.moveDown(NodeKind.topic, 't1');
+      expect(reorders().length, 1);
+      pending.complete(const Success(null));
+      await first;
+    });
+    test('a failed move keeps the tree and reports the error', () async {
+      await cubit.load('c1');
+      repo.mutation = const Failure(AppError(ErrorCodes.forbidden));
+      await cubit.moveDown(NodeKind.topic, 't1');
+      expect(loaded().tree, builderTree);
+      expect(loaded().lastError?.code, ErrorCodes.forbidden);
+      expect(loaded().pendingUndo, isNull);
+    });
+  });
+
+  group('CRS-03: undo reorder', () {
+    CourseBuilderLoaded loaded() => cubit.state as CourseBuilderLoaded;
+
+    test('a reorder offers undo, and undo restores the old order', () async {
+      await cubit.load('c1');
+      await cubit.moveDown(NodeKind.topic, 't1');
+      expect(loaded().pendingUndo, isNotNull);
+      repo.calls.clear();
+      await cubit.undoReorder();
+      expect(repo.calls.first.$1, 'reorder');
+      expect(repo.calls.first.$2, {
+        'kind': 'topic',
+        'parent': 'u1',
+        'ids': ['t1', 't2'],
+      });
+      expect(loaded().pendingUndo, isNull);
+    });
+    test('undo does nothing when there is nothing to undo', () async {
+      await cubit.load('c1');
+      repo.calls.clear();
+      await cubit.undoReorder();
+      expect(repo.calls, isEmpty);
+    });
+    test('another write clears the undo offer', () async {
+      await cubit.load('c1');
+      await cubit.moveDown(NodeKind.topic, 't1');
+      await cubit.rename(NodeKind.topic, 't1', 'Renamed');
+      expect(loaded().pendingUndo, isNull);
+    });
+    test('a failed undo reports the error', () async {
+      await cubit.load('c1');
+      await cubit.moveDown(NodeKind.topic, 't1');
+      repo.mutation = const Failure(AppError(ErrorCodes.network));
+      await cubit.undoReorder();
+      expect(loaded().lastError?.code, ErrorCodes.network);
+    });
+  });
+
+  group('CRS-02: publish', () {
+    CourseBuilderLoaded loaded() => cubit.state as CourseBuilderLoaded;
+    List<Map<String, Object?>> flags() =>
+        repo.calls.where((c) => c.$1 == 'flags').map((c) => c.$2).toList();
+
+    test('a complete draft asks for confirmation, then publishes', () async {
+      repo.tree = Success(builderTreeVariant(t1Readiness: completeReadiness));
+      await cubit.load('c1');
+      var asked = 0;
+      await cubit.publish(
+        't1',
+        confirm: () async {
+          asked++;
+          return true;
+        },
+      );
+      expect(asked, 1);
+      expect(flags().single, {'id': 't1', 'published': true, 'preview': null});
+      expect(loaded().publishWarningTopicId, isNull);
+    });
+    test('declining the confirmation publishes nothing', () async {
+      repo.tree = Success(builderTreeVariant(t1Readiness: completeReadiness));
+      await cubit.load('c1');
+      await cubit.publish('t1', confirm: () async => false);
+      expect(flags(), isEmpty);
+    });
+    test('an incomplete draft sets the warning and does not publish', () async {
+      await cubit.load('c1');
+      var asked = 0;
+      await cubit.publish(
+        't1',
+        confirm: () async {
+          asked++;
+          return true;
+        },
+      );
+      expect(asked, 0);
+      expect(flags(), isEmpty);
+      expect(loaded().publishWarningTopicId, 't1');
+    });
+    test('a published topic is unpublished without a question', () async {
+      await cubit.load('c1');
+      var asked = 0;
+      await cubit.publish(
+        't2',
+        confirm: () async {
+          asked++;
+          return true;
+        },
+      );
+      expect(asked, 0);
+      expect(flags().single, {'id': 't2', 'published': false, 'preview': null});
+    });
+    test('publishAnyway clears the warning and publishes', () async {
+      await cubit.load('c1');
+      await cubit.publish('t1');
+      await cubit.publishAnyway('t1');
+      expect(flags().single, {'id': 't1', 'published': true, 'preview': null});
+      expect(loaded().publishWarningTopicId, isNull);
+    });
+    test('dismissPublishWarning keeps the topic a draft', () async {
+      await cubit.load('c1');
+      await cubit.publish('t1');
+      cubit.dismissPublishWarning();
+      expect(loaded().publishWarningTopicId, isNull);
+      expect(flags(), isEmpty);
+    });
+    test('a failed publish keeps the warning cleared and reports it', () async {
+      await cubit.load('c1');
+      await cubit.publish('t1');
+      repo.flags = const Failure(AppError(ErrorCodes.forbidden));
+      await cubit.publishAnyway('t1');
+      expect(loaded().lastError?.code, ErrorCodes.forbidden);
+      expect(loaded().tree, builderTree);
+    });
+    test('an unknown topic is ignored', () async {
+      await cubit.load('c1');
+      await cubit.publish('nope');
+      await cubit.publishAnyway('nope');
+      expect(flags(), isEmpty);
+    });
+  });
 }

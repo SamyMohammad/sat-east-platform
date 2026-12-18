@@ -129,7 +129,7 @@ void main() {
       repository = DeviceRepositoryImpl(
         idStore: FakeDeviceIdStore('stored-fingerprint'),
         info: FakeDeviceInfo(),
-        remote: DeviceRemoteDataSource(rpc.call),
+        remote: DeviceRemoteDataSource(rpc.call, edge: rpc.call),
       );
     });
 
@@ -183,7 +183,7 @@ void main() {
         repository = DeviceRepositoryImpl(
           idStore: FakeDeviceIdStore('unused', error: failure.$1),
           info: FakeDeviceInfo(),
-          remote: DeviceRemoteDataSource(rpc.call),
+          remote: DeviceRemoteDataSource(rpc.call, edge: rpc.call),
         );
         expect(
           (await repository.listMine() as Failure<MyDevices>).error.code,

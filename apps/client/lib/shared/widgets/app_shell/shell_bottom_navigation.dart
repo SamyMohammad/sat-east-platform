@@ -47,6 +47,7 @@ class ShellBottomNavigation extends StatelessWidget {
             scaledLabel,
             labelWidth,
             TextScaler.noScaling,
+            compact: true,
           );
           // NavigationDestination clamps scaling internally. Pre-scale only its
           // labels to preserve the user's full, potentially nonlinear scale.
@@ -90,7 +91,7 @@ class ShellBottomNavigation extends StatelessWidget {
                       destination.selectedIcon,
                       color: theme.colorScheme.primary,
                     ),
-                    label: destination.label,
+                    label: destination.compactLabel,
                   ),
               ],
             ),

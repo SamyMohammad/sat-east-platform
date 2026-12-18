@@ -87,7 +87,7 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | # | Screen | Notes |
 |---|--------|-------|
 | T-01 | Dashboard | KPIs, alerts, sales |
-| T-02 | Course builder | Tree editor for units/topics/subtopics, drag reorder |
+| T-02 | Course builder | Tree + detail panel for units/topics/subtopics; per-topic readiness (video, notes, practice, homework, quiz); drag or menu reorder; publish warns when incomplete (spec `superpowers/specs/2026-12-16-course-builder-redesign-design.md`) |
 | T-03 | Topic editor | Attach videos, notes, pool settings, publish |
 | T-04 | Video upload | Direct upload to video host, processing status |
 | T-05 | Question bank browser | Filters: topic, subtopic, skill, difficulty, status, pool |

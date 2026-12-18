@@ -8,8 +8,10 @@ function setup(o: {
   signedIn?: boolean;
   rpcResult?: RpcResult;
   appCheck?: Deps['appCheck'];
+  noAdmin?: boolean;
 } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
+  const userCalls: string[] = [];
   const reported: string[] = [];
   const logs: string[] = [];
   const app = createApp({
@@ -22,11 +24,15 @@ function setup(o: {
     authenticate: () =>
       Promise.resolve(o.signedIn === false ? null : {
         userId: 'user-1',
-        rpc: (fn, args) => {
-          calls.push({ fn, args });
-          return Promise.resolve(o.rpcResult ?? { data: { status: 'ok', device_id: 'd1' }, error: null });
+        rpc: (fn) => {
+          userCalls.push(fn);
+          return Promise.resolve({ data: null, error: null });
         },
       }),
+    adminRpc: o.noAdmin ? undefined : (fn, args) => {
+      calls.push({ fn, args });
+      return Promise.resolve(o.rpcResult ?? { data: { status: 'ok', device_id: 'd1' }, error: null });
+    },
   });
   const post = (body: unknown, headers: Record<string, string> = {}) =>
     app.request('http://local/api/register-device', {
@@ -34,19 +40,29 @@ function setup(o: {
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body),
     });
-  return { post, calls, reported, logs };
+  return { post, calls, userCalls, reported, logs };
 }
 
 const FP = 'device-aaaa-1111-phone';
 
-Deno.test('AUTH-04 register-device: signed-in call reaches register_device with the fields', async () => {
+Deno.test('AUTH-04 register-device: service RPC gets the verified user id and the fields', async () => {
   const s = setup();
-  const res = await s.post({ fingerprint: FP, platform: 'android', label: 'Phone' });
+  const res = await s.post({ fingerprint: FP, platform: 'android', label: 'Phone', user_id: 'someone-else' });
   assertEquals(res.status, 200);
   assertEquals(await res.json(), { status: 'ok', device_id: 'd1' });
   assertEquals(s.calls, [{
-    fn: 'register_device', args: { p_fingerprint: FP, p_platform: 'android', p_label: 'Phone' },
+    fn: 'service_register_device',
+    args: { p_user_id: 'user-1', p_fingerprint: FP, p_platform: 'android', p_label: 'Phone' },
   }]);
+  assertEquals(s.userCalls, []);
+});
+
+Deno.test('AUTH-04 register-device: no service client → internal + report, no RPC', async () => {
+  const s = setup({ noAdmin: true });
+  const res = await s.post({ fingerprint: FP });
+  assertEquals([res.status, (await res.json()).error.code], [500, 'internal']);
+  assertEquals(s.reported, ['register-device:undefined']);
+  assertEquals([s.calls.length, s.userCalls.length], [0, 0]);
 });
 
 Deno.test('AUTH-04 register-device: limit_reached is passed through for S-11', async () => {

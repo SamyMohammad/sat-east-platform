@@ -1,6 +1,7 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
+import 'package:sat_east_client/core/supabase/edge_caller.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/features/auth/data/models/device_model.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device_registration.dart';
@@ -10,11 +11,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _malformed = AppError(ErrorCodes.internal, 'malformed rpc payload');
 
-/// Device RPCs (`register_device`, `device_status`, `remove_device`).
+/// Device calls: registration through the `register-device` Edge Function
+/// (App Check, then the service RPC; users cannot call it directly), and the
+/// `list_my_devices`, `device_status` and `remove_device` RPCs.
 class DeviceRemoteDataSource {
-  DeviceRemoteDataSource(this._rpc);
+  DeviceRemoteDataSource(this._rpc, {required EdgeCaller edge})
+    // Private field, named parameter: an initializing formal cannot do this.
+    // ignore: prefer_initializing_formals
+    : _edge = edge;
 
   final RpcCaller _rpc;
+  final EdgeCaller _edge;
 
   Future<Result<MyDevices>> listMine({required String fingerprint}) => _call(
     'list_my_devices',
@@ -27,9 +34,10 @@ class DeviceRemoteDataSource {
     required String platform,
     required String label,
   }) => _call(
-    'register_device',
-    {'p_fingerprint': fingerprint, 'p_platform': platform, 'p_label': label},
+    'register-device',
+    {'fingerprint': fingerprint, 'platform': platform, 'label': label},
     _parseRegistration,
+    caller: _edge,
   );
 
   Future<Result<DeviceStatus>> status({required String fingerprint}) => _call(
@@ -51,17 +59,21 @@ class DeviceRemoteDataSource {
         : null,
   );
 
-  /// Runs the RPC; [parse] returns null (or throws) on an unexpected shape.
+  /// Runs the RPC (or the Edge Function path with [caller]); [parse] returns
+  /// null (or throws) on an unexpected shape.
   Future<Result<T>> _call<T>(
     String fn,
     Map<String, Object?> params,
-    T? Function(Object? raw) parse,
-  ) async {
+    T? Function(Object? raw) parse, {
+    EdgeCaller? caller,
+  }) async {
     try {
-      final parsed = parse(await _rpc(fn, params));
+      final parsed = parse(await (caller ?? _rpc)(fn, params));
       return parsed == null ? const Failure(_malformed) : Success(parsed);
     } on PostgrestException catch (e) {
       return Failure(mapPostgrestException(e));
+    } on FunctionException catch (e) {
+      return Failure(mapFunctionException(e));
     } on FormatException {
       return const Failure(_malformed);
     } on Object catch (e) {

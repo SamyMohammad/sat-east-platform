@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device.dart';
 
-/// Result of `register_device`.
+/// Result of `register-device`.
 sealed class DeviceRegistration extends Equatable {
   const DeviceRegistration();
 }

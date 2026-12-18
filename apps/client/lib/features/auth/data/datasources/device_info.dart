@@ -4,7 +4,7 @@ import 'package:sat_east_client/features/auth/data/datasources/user_agent_stub.d
 
 const _maxLabelLength = 80;
 
-/// Platform and human label sent to `register_device`.
+/// Platform and human label sent to `register-device`.
 class DeviceInfo {
   const DeviceInfo();
 

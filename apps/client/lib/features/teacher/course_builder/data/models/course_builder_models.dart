@@ -1,4 +1,5 @@
 import 'package:sat_east_client/features/teacher/course_builder/domain/entities/course_tree.dart';
+import 'package:sat_east_client/features/teacher/course_builder/domain/entities/topic_readiness.dart';
 
 TeacherCourse teacherCourseFromJson(Map<String, Object?> json) => TeacherCourse(
   id: _string(json, 'id'),
@@ -47,7 +48,21 @@ BuilderTopic _topic(Map<String, Object?> t) => BuilderTopic(
         ),
       )
       .toList(),
+  readiness: t.containsKey('readiness') ? _readiness(t['readiness']) : null,
 );
+
+TopicReadiness _readiness(Object? value) {
+  final r = builderJsonObject(value);
+  return TopicReadiness(
+    videos: _count(r, 'videos'),
+    notes: _count(r, 'notes'),
+    practice: _count(r, 'practice'),
+    quiz: _count(r, 'quiz'),
+    practiceMin: _count(r, 'practice_min'),
+    homeworkSize: _count(r, 'homework_size'),
+    quizSize: _count(r, 'quiz_size'),
+  );
+}
 
 TopicFlags topicFlagsFromJson(Map<String, Object?> json) => (
   isPublished: _bool(json, 'is_published'),
@@ -86,6 +101,14 @@ String _string(Map<String, Object?> json, String key) {
 bool _bool(Map<String, Object?> json, String key) {
   final value = json[key];
   if (value is! bool) {
+    throw FormatException(key);
+  }
+  return value;
+}
+
+int _count(Map<String, Object?> json, String key) {
+  final value = _int(json, key);
+  if (value < 0) {
     throw FormatException(key);
   }
   return value;
