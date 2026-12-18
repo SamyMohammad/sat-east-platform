@@ -104,7 +104,7 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | GRD-01 | MCQ: exact choice match. | P0 |
 | GRD-02 | SPR: numeric equivalence — accept equivalent fractions/decimals (`1/2`, `.5`, `0.5`), multiple accepted answers, tolerance where the teacher specifies; reject mixed numbers. Rules in 08 §6. | P0 |
 | GRD-03 | Grading runs **server-side**; correct answers are never sent to the client before submission (homework/quiz/mock). | P0 |
-| GRD-04 | Teacher can correct an answer key; affected attempts are re-graded and analytics recomputed. | P1 |
+| GRD-04 | Teacher can correct an answer key; affected attempts are re-graded (on the teacher's confirmation, marks only go up) and analytics recomputed. Note: skill accuracy is corrected, the mastery level is not replayed (a replay uses today's skills and settings and could lower a student); it recovers with new answers. | P1 |
 
 ## Module ANL — Analytics
 
