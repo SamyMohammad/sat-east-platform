@@ -2,7 +2,7 @@
 
 > One place for "where are we". Update it in the same PR that changes a row.
 > Start every new session here, then open the linked plan.
-> Last updated: 2026-12-16
+> Last updated: 2026-12-18
 
 ## Now — pre-beta build (owner, 2026-11-12)
 
@@ -70,6 +70,7 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 | Password reset redirect | Staging done (2026-10-24). Prod: add `<site>/?flow=recovery` (`docs/setup/auth.md` §0) — user |
 | Backup prod workflow | The nightly `Backup prod` run fails (still failing 2026-12-01) until the prod project and its secrets exist ([prod runbook](setup/prod.md)) — expected, not a code bug |
 | Skill taxonomy | Import rejects unknown skill codes; the teacher's taxonomy (`docs/09` §4) must be loaded into `skills` before real imports |
+| Course builder follow-ups | "Add N more" opens the question bank without a topic filter (the bank route has no topic parameter); delete has no Undo (needs server support) |
 | Regrade after key fix | Fixing a key (editor / review queue) does not regrade past attempts; its own story |
 | Mock blueprint copy | The template stores a copy of `mock_blueprint_sat` at first use; changing the setting later does not change an existing template — update both in the migration |
 | Local `supabase start` | Also exits 139 on fresh init (Realtime); pgTAP for part 3 ran in a scratch Postgres container — CI is the source of truth |
@@ -83,6 +84,7 @@ Shared hotspots: `lib/core/di/injection.dart`, `lib/core/router/`, `pubspec.yaml
 
 | Phase 0 row | Story / Req | PR |
 |-------------|-------------|----|
+| T-02 | Course builder redesign (CRS-02/03/06, [spec](superpowers/specs/2026-12-16-course-builder-redesign-design.md)): readiness counts in `teacher_get_course_tree`; tree + detail panel, banner, filters, publish warning, reorder undo. Browser check on a real course still open | #172, #173 |
 | ANL-01b | Skills page charts (ANL-01b): domain radar hero, per-skill sparklines + accuracy/speed, trend target line; additive `get_my_skills` fields | #94 |
 | SEC-03/05/06 | Capture protection for students: mobile whole-app block (`FLAG_SECURE`, iOS secure layer), web deterrents + `QuestionView` watermark, `capture_events` log | #111 |
 | P3 | Landing Privacy/Terms with the real contact address | #110 |
