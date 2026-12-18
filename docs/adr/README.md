@@ -13,6 +13,6 @@
 | [ADR-009](ADR-009-web-hosting-cloudflare-pages.md) | Web hosting on Cloudflare Pages | Proposed |
 | [ADR-010](ADR-010-app-visual-uplift.md) | App visual uplift: landing vocabulary in the app | Proposed |
 | [ADR-011](ADR-011-deferred-di-modules.md) | Deferred DI modules for the teacher area and the mock hub | Accepted |
-| [ADR-012](ADR-012-web-wasm-build.md) | Build the web app to WebAssembly with a JS fallback | Proposed |
+| [ADR-012](ADR-012-web-wasm-build.md) | Build the web app to WebAssembly with a JS fallback | Accepted |
 
 New decisions: copy the format of ADR-001, next number, status `Proposed` until the teacher/dev sign off.

@@ -129,9 +129,9 @@ class ShellNavigation extends StatelessWidget {
             backgroundColor: context.appColors.surface,
             elevation: 0,
             indicatorColor: context.appColors.raised,
-            indicatorShape: _indicator.copyWith(
-              side: BorderSide(color: context.appColors.line),
-            ),
+            // No border: the M3 indicator scales in from the centre, and a
+            // border makes that frame read as a stray box.
+            indicatorShape: _indicator,
             children: [
               const ShellWordmark(),
               const Divider(),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/teacher/course_builder/data/models/course_builder_models.dart';
 import 'package:sat_east_client/features/teacher/course_builder/domain/entities/course_tree.dart';
@@ -38,14 +40,18 @@ const treeJson = <String, Object?>{
           'is_free_preview': false,
           'subtopic_count': 2,
           'in_use': true,
+          'readiness': {
+            'videos': 1,
+            'notes': 0,
+            'practice': 4,
+            'quiz': 0,
+            'practice_min': 10,
+            'homework_size': 20,
+            'quiz_size': 12,
+          },
           'subtopics': [
             {'id': 's1', 'title': 'Basics', 'sort': 1, 'in_use': false},
-            {
-              'id': 's2',
-              'title': 'Algebra',
-              'sort': 2,
-              'in_use': false,
-            },
+            {'id': 's2', 'title': 'Algebra', 'sort': 2, 'in_use': false},
           ],
         },
         {
@@ -57,6 +63,15 @@ const treeJson = <String, Object?>{
           'is_free_preview': true,
           'subtopic_count': 0,
           'in_use': false,
+          'readiness': {
+            'videos': 2,
+            'notes': 1,
+            'practice': 20,
+            'quiz': 12,
+            'practice_min': 10,
+            'homework_size': 20,
+            'quiz_size': 12,
+          },
           'subtopics': <Map<String, Object?>>[],
         },
       ],
@@ -71,6 +86,37 @@ const treeJson = <String, Object?>{
   ],
 };
 final CourseTree builderTree = courseTreeFromJson(treeJson);
+
+/// A copy of [treeJson] with the given changes: another course id, t1
+/// published, t2 left out, or t1's readiness replaced.
+CourseTree builderTreeVariant({
+  String courseId = 'c1',
+  bool t1Published = false,
+  bool dropT2 = false,
+  Map<String, Object?>? t1Readiness,
+}) {
+  final json = jsonDecode(jsonEncode(treeJson)) as Map<String, Object?>;
+  (json['course']! as Map<String, Object?>)['id'] = courseId;
+  final units = json['units']! as List<Object?>;
+  final topics =
+      (units.first! as Map<String, Object?>)['topics']! as List<Object?>;
+  final t1 = topics.first! as Map<String, Object?>;
+  t1['is_published'] = t1Published;
+  if (t1Readiness != null) t1['readiness'] = t1Readiness;
+  if (dropT2) topics.removeLast();
+  return courseTreeFromJson(json);
+}
+
+/// t1's readiness with every step ready.
+const completeReadiness = <String, Object?>{
+  'videos': 1,
+  'notes': 1,
+  'practice': 20,
+  'quiz': 12,
+  'practice_min': 10,
+  'homework_size': 20,
+  'quiz_size': 12,
+};
 final List<TeacherCourse> builderCourses = coursesJson
     .map(teacherCourseFromJson)
     .toList();

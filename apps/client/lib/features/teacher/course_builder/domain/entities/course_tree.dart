@@ -1,7 +1,10 @@
 import 'package:equatable/equatable.dart';
+import 'package:sat_east_client/features/teacher/course_builder/domain/entities/builder_filter.dart';
+import 'package:sat_east_client/features/teacher/course_builder/domain/entities/builder_topic.dart';
 import 'package:sat_east_client/features/teacher/course_builder/domain/entities/builder_unit.dart';
 import 'package:sat_east_client/features/teacher/course_builder/domain/entities/node_kind.dart';
 
+export 'builder_filter.dart';
 export 'builder_subtopic.dart';
 export 'builder_topic.dart';
 export 'builder_unit.dart';
@@ -18,6 +21,69 @@ class CourseTree extends Equatable {
   final String title;
   final String code;
   final List<BuilderUnit> units;
+
+  /// Every topic in course order.
+  List<BuilderTopic> get topics => [for (final u in units) ...u.topics];
+
+  int get topicCount => units.fold(0, (sum, u) => sum + u.topics.length);
+
+  /// Topics whose five steps are all ready.
+  int get readyCount =>
+      topics.where((t) => t.readiness?.isComplete ?? false).length;
+
+  /// Published topics with a short step, in course order.
+  List<BuilderTopic> get attentionTopics =>
+      topics.where((t) => t.needsAttention).toList();
+
+  Map<BuilderFilter, int> get filterCounts => {
+    for (final f in BuilderFilter.values) f: topics.where(f.matches).length,
+  };
+
+  BuilderTopic? topicById(String id) {
+    for (final topic in topics) {
+      if (topic.id == id) return topic;
+    }
+    return null;
+  }
+
+  /// Topics of [unitId] that pass [filter], in order.
+  List<BuilderTopic> visibleTopics(String unitId, BuilderFilter filter) {
+    for (final unit in units) {
+      if (unit.id == unitId) {
+        return unit.topics.where(filter.matches).toList();
+      }
+    }
+    return const [];
+  }
+
+  /// The "1.2" style number of a unit, topic or subtopic, from its place in
+  /// the full (unfiltered) tree.
+  String? codeOf(NodeKind kind, String id) {
+    for (var u = 0; u < units.length; u++) {
+      if (kind == NodeKind.unit && units[u].id == id) return '${u + 1}';
+      final topics = units[u].topics;
+      for (var t = 0; t < topics.length; t++) {
+        if (kind == NodeKind.topic && topics[t].id == id) {
+          return '${u + 1}.${t + 1}';
+        }
+        final subs = topics[t].subtopics;
+        for (var s = 0; s < subs.length; s++) {
+          if (kind == NodeKind.subtopic && subs[s].id == id) {
+            return '${u + 1}.${t + 1}.${s + 1}';
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Place of a node among its siblings, or null for an unknown node.
+  ({int index, int count})? position(NodeKind kind, String id) {
+    final parent = parentOf(kind, id);
+    final ids = parent == null ? null : childIds(kind, parent);
+    final index = ids?.indexOf(id) ?? -1;
+    return index < 0 ? null : (index: index, count: ids!.length);
+  }
 
   String? parentOf(NodeKind kind, String id) {
     for (final unit in units) {
