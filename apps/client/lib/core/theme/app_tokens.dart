@@ -134,12 +134,33 @@ abstract final class AppSize {
 
   /// Unlock celebration width on the quiz-pass band at 1024px and wider.
   static const double unlockWidthWide = 240;
+
+  /// Course builder: the detail panel's width range beside the tree (it
+  /// takes what the tree leaves above [builderTreeWide], within the range),
+  /// one step cell, the status column, the tree width below which the five
+  /// step cells collapse into a text meter, and the window height below which
+  /// the whole page scrolls instead of the tree and panel separately.
+  static const double builderPanelMin = 300;
+  static const double builderPanel = 400;
+  static const double builderTreeWide = 680;
+  static const double builderStepCell = 68;
+  static const double builderStatus = 80;
+
+  /// Checklist width from which a panel step puts its action at the row's
+  /// end instead of under the note.
+  static const double builderStepInline = 320;
+  static const double builderMeterBelow = 640;
+  static const double builderSplitMinHeight = 600;
 }
 
 enum AppLayout {
   compact,
   medium,
   expanded;
+
+  /// Content width from which a master-detail screen shows both panes; below
+  /// it the detail opens as its own page.
+  static const double splitPane = 840;
 
   static AppLayout forWidth(double width) {
     if (width <= 600) return compact;

@@ -245,6 +245,7 @@ void main() {
   for (final path in [
     '/teacher',
     '/teacher/courses/c1',
+    '/teacher/courses/c1/topics/t1',
     '/teacher/courses/c1/topics/t1/notes',
     '/teacher/settings',
     '/teacher/review',
@@ -297,7 +298,8 @@ void main() {
                         path.startsWith('/teacher/mock-exams') ||
                         path == '/teacher/settings' ||
                         path.startsWith('/teacher/questions') ||
-                        path.endsWith('/notes'))
+                        path.endsWith('/notes') ||
+                        path.endsWith('/topics/t1'))
                     ? path
                     : '/teacher/courses/c1'
               : role == 'student'
