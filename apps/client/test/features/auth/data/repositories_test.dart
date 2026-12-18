@@ -162,7 +162,7 @@ void main() {
       repository = DeviceRepositoryImpl(
         idStore: FakeDeviceIdStore(fingerprint),
         info: FakeDeviceInfo(),
-        remote: DeviceRemoteDataSource(rpc.call),
+        remote: DeviceRemoteDataSource(rpc.call, edge: rpc.call),
       );
     });
 
@@ -171,11 +171,11 @@ void main() {
 
       final result = await repository.register();
 
-      expect(rpc.calls.single.$1, 'register_device');
+      expect(rpc.calls.single.$1, 'register-device');
       expect(rpc.calls.single.$2, {
-        'p_fingerprint': fingerprint,
-        'p_platform': 'android',
-        'p_label': 'Android app',
+        'fingerprint': fingerprint,
+        'platform': 'android',
+        'label': 'Android app',
       });
       expect(
         (result as Success<DeviceRegistration>).value,
@@ -187,7 +187,7 @@ void main() {
       repository = DeviceRepositoryImpl(
         idStore: FakeDeviceIdStore(fingerprint, error: StateError('disk')),
         info: FakeDeviceInfo(),
-        remote: DeviceRemoteDataSource(rpc.call),
+        remote: DeviceRemoteDataSource(rpc.call, edge: rpc.call),
       );
 
       final result = await repository.register();
@@ -203,7 +203,7 @@ void main() {
       repository = DeviceRepositoryImpl(
         idStore: FakeDeviceIdStore(fingerprint, error: StateError('disk')),
         info: FakeDeviceInfo(),
-        remote: DeviceRemoteDataSource(rpc.call),
+        remote: DeviceRemoteDataSource(rpc.call, edge: rpc.call),
       );
 
       final result = await repository.status();

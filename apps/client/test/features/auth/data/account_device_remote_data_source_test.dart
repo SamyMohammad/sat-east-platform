@@ -14,7 +14,7 @@ void main() {
   late DeviceRemoteDataSource source;
   setUp(() {
     rpc = FakeRpc();
-    source = DeviceRemoteDataSource(rpc.call);
+    source = DeviceRemoteDataSource(rpc.call, edge: rpc.call);
   });
 
   test(

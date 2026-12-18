@@ -14,11 +14,13 @@ import '../../../core/fakes/fake_rpc.dart';
 
 void main() {
   late FakeRpc rpc;
+  late FakeRpc edge;
   late DeviceRemoteDataSource source;
 
   setUp(() {
     rpc = FakeRpc();
-    source = DeviceRemoteDataSource(rpc.call);
+    edge = FakeRpc();
+    source = DeviceRemoteDataSource(rpc.call, edge: edge.call);
   });
 
   group('P1-2: DeviceModel.fromJson', () {
@@ -51,26 +53,30 @@ void main() {
   });
 
   group('P1-2: register', () {
-    test('P1-2: calls register_device with the exact param keys', () async {
-      rpc.response = {'status': 'ok', 'device_id': 'd1'};
+    test(
+      'AUTH-04: calls the register-device Edge Function, not the RPC',
+      () async {
+        edge.response = {'status': 'ok', 'device_id': 'd1'};
 
-      await source.register(
-        fingerprint: 'fp-0123456789abcdef',
-        platform: 'web',
-        label: 'Chrome on Windows',
-      );
+        await source.register(
+          fingerprint: 'fp-0123456789abcdef',
+          platform: 'web',
+          label: 'Chrome on Windows',
+        );
 
-      expect(rpc.calls, hasLength(1));
-      expect(rpc.calls.single.$1, 'register_device');
-      expect(rpc.calls.single.$2, {
-        'p_fingerprint': 'fp-0123456789abcdef',
-        'p_platform': 'web',
-        'p_label': 'Chrome on Windows',
-      });
-    });
+        expect(edge.calls, hasLength(1));
+        expect(edge.calls.single.$1, 'register-device');
+        expect(edge.calls.single.$2, {
+          'fingerprint': 'fp-0123456789abcdef',
+          'platform': 'web',
+          'label': 'Chrome on Windows',
+        });
+        expect(rpc.calls, isEmpty);
+      },
+    );
 
     test('P1-2: maps status ok to DeviceAllowed', () async {
-      rpc.response = {'status': 'ok', 'device_id': 'd1'};
+      edge.response = {'status': 'ok', 'device_id': 'd1'};
 
       final result = await source.register(
         fingerprint: 'fp',
@@ -85,7 +91,7 @@ void main() {
     });
 
     test('P1-2: maps limit_reached to devices and changesLeft', () async {
-      rpc.response = {
+      edge.response = {
         'status': 'limit_reached',
         'changes_left': 2,
         'devices': [
@@ -123,7 +129,7 @@ void main() {
     test(
       'P1-2: limit_reached equals a hand-built DeviceLimitReached',
       () async {
-        rpc.response = {
+        edge.response = {
           'status': 'limit_reached',
           'changes_left': 2,
           'devices': [
@@ -167,7 +173,7 @@ void main() {
     );
 
     test('P1-2: maps limit_reached with no devices to an empty list', () async {
-      rpc.response = {
+      edge.response = {
         'status': 'limit_reached',
         'changes_left': 0,
         'devices': <Object?>[],
@@ -204,7 +210,7 @@ void main() {
     };
     for (final entry in malformed.entries) {
       test('P1-2: maps ${entry.key} to internal', () async {
-        rpc.response = entry.value;
+        edge.response = entry.value;
 
         final result = await source.register(
           fingerprint: 'fp',
@@ -222,7 +228,7 @@ void main() {
     const errors = [ErrorCodes.notAuthenticated, ErrorCodes.invalidInput];
     for (final code in errors) {
       test('P1-2: maps PostgrestException $code', () async {
-        rpc.error = PostgrestException(message: code);
+        edge.error = PostgrestException(message: code);
 
         final result = await source.register(
           fingerprint: 'fp',
@@ -233,6 +239,41 @@ void main() {
         expect((result as Failure<DeviceRegistration>).error.code, code);
       });
     }
+
+    test('AUTH-04: maps an Edge Function error body to its code', () async {
+      edge.error = const FunctionException(
+        status: 403,
+        details: {
+          'error': {'code': ErrorCodes.forbidden, 'message': 'x'},
+        },
+      );
+
+      final result = await source.register(
+        fingerprint: 'fp',
+        platform: 'web',
+        label: 'x',
+      );
+
+      expect(
+        (result as Failure<DeviceRegistration>).error.code,
+        ErrorCodes.forbidden,
+      );
+    });
+
+    test('AUTH-04: maps an Edge Function 401 to not_authenticated', () async {
+      edge.error = const FunctionException(status: 401);
+
+      final result = await source.register(
+        fingerprint: 'fp',
+        platform: 'web',
+        label: 'x',
+      );
+
+      expect(
+        (result as Failure<DeviceRegistration>).error.code,
+        ErrorCodes.notAuthenticated,
+      );
+    });
   });
 
   group('P1-2: status', () {

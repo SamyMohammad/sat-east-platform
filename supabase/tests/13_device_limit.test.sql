@@ -1,7 +1,7 @@
 -- AUTH-04 / AUTH-05 — device limit (docs/07 §8). Settings: device_limit 2, device_changes_30d 2.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(34);
 
 select tests.create_supabase_user('student_a');
 select tests.create_supabase_user('student_b');
@@ -13,26 +13,33 @@ insert into public.courses (id, code, title, slug, is_published)
 insert into public.enrollments (user_id, course_id, status, expires_at)
   values (tests.get_supabase_uid('student_a'), '00000000-0000-0000-0000-0000000000c1', 'active', now() + interval '30 days');
 
+-- Stand-in for the register-device Edge Function: calls the service RPC with a test user's id.
+create function tests.reg(p_user text, p_fingerprint text, p_platform text default null, p_label text default null)
+returns jsonb language sql security definer set search_path = '' as $$
+  select public.service_register_device(tests.get_supabase_uid(p_user), p_fingerprint, p_platform, p_label)
+$$;
+grant execute on function tests.reg(text, text, text, text) to authenticated;
+
 -- Student A: two devices fit, the third hits the limit.
 select tests.authenticate_as('student_a');
-select is(public.register_device('device-aaaa-1111-phone', 'android', 'Phone') ->> 'status', 'ok',
+select is(tests.reg('student_a', 'device-aaaa-1111-phone', 'android', 'Phone') ->> 'status', 'ok',
           'AUTH-04: first device registers');
-select is(public.register_device('device-aaaa-2222-laptop', 'web', 'Laptop') ->> 'status', 'ok',
+select is(tests.reg('student_a', 'device-aaaa-2222-laptop', 'web', 'Laptop') ->> 'status', 'ok',
           'AUTH-04: second device registers');
-select is(public.register_device('device-aaaa-1111-phone', 'android') ->> 'status', 'ok',
+select is(tests.reg('student_a', 'device-aaaa-1111-phone', 'android') ->> 'status', 'ok',
           'AUTH-04: a known active device just signs in again');
-select is((public.register_device('device-aaaa-3333-tablet', 'ios')) ->> 'status', 'limit_reached',
+select is((tests.reg('student_a', 'device-aaaa-3333-tablet', 'ios')) ->> 'status', 'limit_reached',
           'AUTH-04: third device gets limit_reached');
-select is(jsonb_array_length(public.register_device('device-aaaa-3333-tablet', 'ios') -> 'devices'), 2,
+select is(jsonb_array_length(tests.reg('student_a', 'device-aaaa-3333-tablet', 'ios') -> 'devices'), 2,
           'AUTH-04: limit_reached lists the two active devices');
-select is((public.register_device('device-aaaa-3333-tablet', 'ios') ->> 'changes_left')::int, 2,
+select is((tests.reg('student_a', 'device-aaaa-3333-tablet', 'ios') ->> 'changes_left')::int, 2,
           'AUTH-04: limit_reached reports the changes left');
 select is((select count(*)::int from public.devices), 2,
           'AUTH-04: the third device was not stored');
 
-select throws_ok($$ select public.register_device('short') $$, 'P0001', 'invalid_input',
+select throws_ok($$ select tests.reg('student_a', 'short') $$, 'P0001', 'invalid_input',
                  'AUTH-04: malformed fingerprint is refused');
-select throws_ok($$ select public.register_device('device-aaaa-4444-xxxx', 'windows') $$, 'P0001', 'invalid_input',
+select throws_ok($$ select tests.reg('student_a', 'device-aaaa-4444-xxxx', 'windows') $$, 'P0001', 'invalid_input',
                  'AUTH-04: unknown platform is refused');
 
 -- Remove one device, then the third registers.
@@ -41,13 +48,13 @@ select lives_ok($$ select public.remove_device(
                 'AUTH-04: student removes an own device');
 select is(public.device_status('device-aaaa-1111-phone'), 'revoked',
           'AUTH-04: removed device reports revoked');
-select is(public.register_device('device-aaaa-3333-tablet', 'ios') ->> 'status', 'ok',
+select is(tests.reg('student_a', 'device-aaaa-3333-tablet', 'ios') ->> 'status', 'ok',
           'AUTH-04: after removing one, the third device registers');
 select is(public.device_status('device-aaaa-3333-tablet'), 'active', 'AUTH-04: device_status active');
 select is(public.device_status('device-never-seen-0000'), 'unknown', 'AUTH-04: device_status unknown');
 
 -- The removed phone comes back: it needs a slot like any new device.
-select is(public.register_device('device-aaaa-1111-phone', 'android') ->> 'status', 'limit_reached',
+select is(tests.reg('student_a', 'device-aaaa-1111-phone', 'android') ->> 'status', 'limit_reached',
           'AUTH-04: a revoked device coming back needs a free slot');
 
 -- has_access follows the device header.
@@ -73,7 +80,7 @@ select is(public.has_access('00000000-0000-0000-0000-0000000000c1'), false,
 select lives_ok($$ select public.remove_device(
                      (select id from public.devices where device_fingerprint = 'device-aaaa-2222-laptop')) $$,
                 'AUTH-04: second change allowed');
-select is(public.register_device('device-aaaa-5555-new', 'web') ->> 'status', 'ok',
+select is(tests.reg('student_a', 'device-aaaa-5555-new', 'web') ->> 'status', 'ok',
           'AUTH-04: freed slot is usable');
 select throws_ok($$ select public.remove_device(
                       (select id from public.devices where device_fingerprint = 'device-aaaa-3333-tablet')) $$,
@@ -90,9 +97,9 @@ select throws_ok($$ select public.teacher_reset_devices(tests.get_supabase_uid('
 
 -- Teacher: no device limit; list, revoke, reset are audited.
 select tests.authenticate_as('teacher');
-select public.register_device('device-teach-0001-aa', 'web');
-select public.register_device('device-teach-0002-bb', 'web');
-select is(public.register_device('device-teach-0003-cc', 'web') ->> 'status', 'ok',
+select tests.reg('teacher', 'device-teach-0001-aa', 'web');
+select tests.reg('teacher', 'device-teach-0002-bb', 'web');
+select is(tests.reg('teacher', 'device-teach-0003-cc', 'web') ->> 'status', 'ok',
           'AUTH-04: teachers are not limited');
 select is((public.teacher_list_devices(tests.get_supabase_uid('student_a')) ->> 'changes_used_30d')::int, 2,
           'AUTH-05: teacher sees the changes used');
@@ -107,9 +114,17 @@ select is((select array_agg(action order by id) from public.audit_log),
 -- Anon: no execute at all.
 select tests.clear_authentication();
 set local role anon;
-select throws_ok($$ select public.register_device('device-anon-0000-zz') $$, '42501', null,
-                 'AUTH-04: anon cannot call register_device');
+select throws_ok($$ select public.service_register_device(gen_random_uuid(), 'device-anon-0000-zz') $$,
+                 '42501', null, 'AUTH-04: anon cannot call service_register_device');
 reset role;
+select tests.authenticate_as('student_b');
+select throws_ok(format('select public.service_register_device(%L, %L)',
+                        tests.get_supabase_uid('student_b'), 'device-bbbb-0000-own'),
+                 '42501', null, 'AUTH-04: a signed-in user cannot skip the Edge Function');
+reset role;
+select hasnt_function('public', 'register_device', 'AUTH-04: the user-callable register_device is gone');
+select throws_ok($$ select public.service_register_device(null, 'device-null-0000-zz') $$,
+                 'P0001', 'not_authenticated', 'AUTH-04: service call without a user id is refused');
 
 select * from finish();
 rollback;

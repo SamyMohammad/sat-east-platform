@@ -53,6 +53,7 @@ function setup(options: {
     },
     log: (line) => logs.push(line),
     reportError: (error) => { reports.push(error); return Promise.resolve(); },
+    adminRpc: () => Promise.resolve({ data: { status: 'ok', device_id: 'd1' }, error: null }),
     video: options.missingVideo ? undefined : {
       secret: SECRET, supabaseUrl: 'https://project.supabase.co', now: () => clock.now,
       serviceKey: (id) => {
@@ -229,8 +230,8 @@ Deno.test('SEC-01: missing key refuses playback', async () => {
   assertEquals((await s.get(await signToken(PAYLOAD, SECRET), 'key')).status, 403);
 });
 
-Deno.test('SEC-01: CORS preflight on all video routes allows required headers', async () => {
-  for (const path of ['video-otp', 'v/token/key', 'teacher/video-delete']) {
+Deno.test('SEC-01 / AUTH-04: CORS preflight on browser routes allows required headers', async () => {
+  for (const path of ['video-otp', 'v/token/key', 'teacher/video-delete', 'register-device']) {
     const s = setup({ allowedOrigins: ['https://student.test'] });
     const res = await s.app.request(`https://local/api/${path}`, { method: 'OPTIONS', headers: {
       origin: 'https://student.test', 'access-control-request-method': 'POST',
