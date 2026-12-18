@@ -17,6 +17,7 @@ as $$
 begin
   return coalesce(private.grade_answer(p_question_id, p_answer), false);
 exception when others then
+  raise warning 'regrade: question % could not be graded: %', p_question_id, sqlerrm;
   return false;
 end;
 $$;
@@ -304,16 +305,25 @@ begin
   if p_question_id is null then
     raise exception 'invalid_input';
   end if;
-  -- Lock order: the question, then its attempts by id.
-  select q.version into v_version from public.questions q where q.id = p_question_id for update;
+  -- Lock order: the question, then its attempts by id. "no key" still excludes teacher_save_question, but
+  -- does not block students whose answers reference the question (foreign key share locks).
+  select q.version into v_version from public.questions q where q.id = p_question_id for no key update;
   if not found then
     raise exception 'invalid_input';
   end if;
   if v_version is distinct from p_expected_version then
     raise exception 'version_conflict';
   end if;
+  -- Both modules of a candidate's mock are locked: finish_mock_module locks module 2 and reads module 1's
+  -- score, so without this a mock finishing right now could store the old count for good.
   perform 1 from public.attempts a
-  where a.id in (select c.attempt_id from private.regrade_candidates(p_question_id) c)
+  where a.id in (
+    select c.attempt_id from private.regrade_candidates(p_question_id) c
+    union
+    select g.id from private.regrade_candidates(p_question_id) c
+    join public.attempts m on m.id = c.attempt_id
+    join public.attempts g on g.mock_attempt_group = m.mock_attempt_group and g.kind = 'mock_module'
+    where c.kind = 'mock_module')
   order by a.id for update;
   -- Candidates are selected again now that the locks are held.
   select coalesce(pg_catalog.array_agg(c.attempt_id order by c.attempt_id), '{}'),
