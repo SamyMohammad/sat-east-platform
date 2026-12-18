@@ -179,7 +179,7 @@ begin
   insert into public.attempt_questions (attempt_id, question_id, position) values
     (v_m1, pg_temp.id(51), 1), (v_m1, pg_temp.id(52), 2);
   insert into public.attempt_answers (attempt_id, question_id, answer, is_correct, answered_at) values
-    (v_m1, pg_temp.id(51), '{"value":"B"}', false, now() - interval '2 days'),
+    (v_m1, pg_temp.id(51), '{"value":"C"}', false, now() - interval '2 days'),
     (v_m1, pg_temp.id(52), '{"value":"B"}', true, now() - interval '2 days');
   if p_m2 then
     insert into public.attempts (id, user_id, kind, course_id, mock_attempt_group, module_no, status, started_at,
