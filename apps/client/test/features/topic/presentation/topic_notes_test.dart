@@ -77,10 +77,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Open the notes first.'), findsOneWidget);
-        LoadingButton practice() => tester.widget<LoadingButton>(
-          find.widgetWithText(LoadingButton, 'Practice'),
-        );
-        expect(practice().onPressed, isNull);
+        Finder practice() => find.widgetWithText(LoadingButton, 'Practice');
+        // Locked practice shows its lock line, not a button.
+        expect(practice(), findsNothing);
         expect(
           tester.getTopLeft(find.text('Notes')).dy,
           lessThan(tester.getTopLeft(find.text('Practice')).dy),
@@ -91,7 +90,10 @@ void main() {
         await tester.tap(find.text('Close notes'));
         await tester.pumpAndSettle();
         expect(reads, 2);
-        expect(practice().onPressed, isNotNull);
+        expect(
+          tester.widget<LoadingButton>(practice()).onPressed,
+          isNotNull,
+        );
         expect(find.text('Open the notes first.'), findsNothing);
         expect(tester.takeException(), isNull);
       },

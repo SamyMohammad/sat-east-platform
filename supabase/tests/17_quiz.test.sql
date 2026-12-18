@@ -208,6 +208,7 @@ select tests.authenticate_as('quiz_student');
 select is(public.get_topic('00000000-0000-0000-0000-0000000017d1'),
   jsonb_build_object('id', '00000000-0000-0000-0000-0000000017d1', 'title', 'T1', 'slug', 'quiz-t1', 'sort_label', '1.1', 'status', 'open',
     'videos', '[]'::jsonb, 'video_done', true, 'notes', '[]'::jsonb, 'notes_done', true,
+    'next_topic', null, 'pass_mark', 75,
     'homework', jsonb_build_object('state', 'submitted',
       'attempt_id', (select homework_attempt_id from public.topic_progress
         where user_id = auth.uid() and topic_id = '00000000-0000-0000-0000-0000000017d1'),

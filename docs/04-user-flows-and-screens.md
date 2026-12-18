@@ -60,7 +60,7 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | S-12 | Home | Continue card, next deadline-free step, streak, upcoming live session. Beta (LRN-07, 2026-11-02): greeting, continue card, course progress, expiry banner; no streak or live session yet |
 | S-13 | My courses | SAT / EST cards, access expiry |
 | S-14 | Course map | Units → topics, lock states, progress rings |
-| S-15 | Topic page | 5-step stepper (Video, Notes, Practice, Homework, Quiz) |
+| S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, done steps collapse to one line, locked steps say what unlocks them; a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
 | S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark |
 | S-17 | Notes viewer | Paged PDF viewer with watermark, no download |
 | S-18 | Practice setup | Subtopic + difficulty filters |
