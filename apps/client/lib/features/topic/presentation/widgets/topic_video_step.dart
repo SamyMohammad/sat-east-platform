@@ -4,18 +4,27 @@ import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 import 'package:sat_east_client/features/topic/presentation/topic_copy.dart';
+import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
-/// The topic's lessons: one row per video with its length, how much was
-/// watched and a thin progress bar.
+/// The topic's lessons: one row per video with its length and a status word
+/// (a thin bar shows only while a video is partly watched). When [resume] is
+/// set, the primary button opens it.
 class TopicVideoStep extends StatelessWidget {
-  const TopicVideoStep({required this.videos, this.onOpen, super.key});
+  const TopicVideoStep({
+    required this.videos,
+    super.key,
+    this.onOpen,
+    this.resume,
+  });
 
   final List<TopicVideo> videos;
   final ValueChanged<TopicVideo>? onOpen;
+  final TopicVideo? resume;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final target = resume;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -24,7 +33,7 @@ class TopicVideoStep extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             horizontalTitleGap: AppSpace.s3,
             leading: Icon(
-              AppIcons.play,
+              TopicCopy.isWatched(video) ? AppIcons.stepDone : AppIcons.play,
               size: AppSize.iconSmall,
               color: colors.inkSecondary,
             ),
@@ -33,29 +42,34 @@ class TopicVideoStep extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.s1,
               children: [
-                Text(
-                  TopicCopy.videoProgress(
-                    video.durationS,
-                    video.pct,
-                    video.subtopicTitle,
+                Text(TopicCopy.videoMeta(video)),
+                if (!TopicCopy.isWatched(video) && video.pct > 0)
+                  ExcludeSemantics(
+                    child: LinearProgressIndicator(
+                      value: (video.pct / 100).clamp(0.0, 1.0),
+                      minHeight: AppSize.miniStep,
+                      backgroundColor: colors.line,
+                      color: colors.brand,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      trackGap: 0,
+                      stopIndicatorRadius: 0,
+                    ),
                   ),
-                ),
-                ExcludeSemantics(
-                  child: LinearProgressIndicator(
-                    value: (video.pct / 100).clamp(0.0, 1.0),
-                    minHeight: AppSize.miniStep,
-                    backgroundColor: colors.line,
-                    color: video.pct >= 100 ? colors.correct : colors.brand,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    trackGap: 0,
-                    stopIndicatorRadius: 0,
-                  ),
-                ),
               ],
             ),
             trailing: const Icon(AppIcons.next),
             onTap: onOpen == null ? null : () => onOpen!(video),
           ),
+        if (target != null && onOpen != null) ...[
+          const SizedBox(height: AppSpace.s2),
+          LoadingButton(
+            label: target.pct > 0
+                ? TopicCopy.resumeVideo
+                : TopicCopy.watchVideo,
+            icon: AppIcons.play,
+            onPressed: () => onOpen!(target),
+          ),
+        ],
       ],
     );
   }

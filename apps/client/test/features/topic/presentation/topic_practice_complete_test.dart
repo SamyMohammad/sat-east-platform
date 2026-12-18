@@ -31,16 +31,24 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _topic(practiceCount: 3));
-    expect(find.widgetWithText(FilledButton, 'Practice'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'Practice'), findsNothing);
+    expect(
+      find.widgetWithText(FilledButton, 'Continue practice'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(OutlinedButton, 'Practice more'), findsNothing);
   });
 
   testWidgets('PRC-02: complete practice is secondary, Start quiz primary', (
     tester,
   ) async {
     await _pump(tester, _topic(practiceCount: 10));
-    expect(find.widgetWithText(OutlinedButton, 'Practice'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Practice'), findsNothing);
+    await tester.tap(find.text('10 questions answered'));
+    await tester.pumpAndSettle();
+    expect(
+      find.widgetWithText(OutlinedButton, 'Practice more'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, 'Practice more'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Start quiz'), findsOneWidget);
   });
 

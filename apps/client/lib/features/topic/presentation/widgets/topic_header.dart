@@ -5,7 +5,8 @@ import 'package:sat_east_client/core/theme/app_type.dart';
 import 'package:sat_east_client/features/topic/presentation/topic_copy.dart';
 import 'package:sat_east_client/shared/widgets/step_segments.dart';
 
-/// Topic number, title, and how many of its steps are done.
+/// The topic's title, then "Topic 1.1 · 2 of 5 steps done" and one segment
+/// per step. The summary wraps below the title at narrow widths or large text.
 class TopicHeader extends StatelessWidget {
   const TopicHeader({
     required this.sortLabel,
@@ -27,15 +28,6 @@ class TopicHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          TopicCopy.eyebrow(sortLabel),
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: colors.brand,
-            fontWeight: FontWeight.w600,
-          ),
-          textDirection: TextDirection.ltr,
-        ),
-        const SizedBox(height: AppSpace.s1),
         Semantics(
           header: true,
           child: Text(
@@ -44,16 +36,19 @@ class TopicHeader extends StatelessWidget {
             textDirection: TextDirection.ltr,
           ),
         ),
-        if (total > 0) ...[
-          const SizedBox(height: AppSpace.s4),
-          StepSegments(done: done, total: total),
-          const SizedBox(height: AppSpace.s2),
-          Text(
-            TopicCopy.stepsDone(done, total),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.inkSecondary,
-            ),
+        const SizedBox(height: AppSpace.s1),
+        Text(
+          total > 0
+              ? TopicCopy.stepsSummary(sortLabel, done, total)
+              : TopicCopy.topicLabel(sortLabel),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: colors.inkSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
+        ),
+        if (total > 0) ...[
+          const SizedBox(height: AppSpace.s3),
+          StepSegments(done: done, total: total),
         ],
       ],
     );
