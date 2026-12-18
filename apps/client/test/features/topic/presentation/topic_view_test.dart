@@ -221,17 +221,8 @@ void main() {
       find.text('Review your missed skills before retaking the quiz.'),
       findsOneWidget,
     );
-    expect(
-      tester
-          .widget<ButtonStyleButton>(
-            find.ancestor(
-              of: find.text('Start quiz'),
-              matching: find.bySubtype<ButtonStyleButton>(),
-            ),
-          )
-          .onPressed,
-      isNull,
-    );
+    // A waiting quiz offers no start button; the lock line says why.
+    expect(_button('Start quiz'), findsNothing);
   });
 
   for (final (quiz, label) in <(QuizStatus, String)>[
@@ -265,10 +256,7 @@ void main() {
       find.text('Answer 6 more practice questions to unlock the quiz.'),
       findsOneWidget,
     );
-    expect(
-      tester.widget<ButtonStyleButton>(_button('Start quiz')).onPressed,
-      isNull,
-    );
+    expect(_button('Start quiz'), findsNothing);
   });
 
   testWidgets('PRC-03: cooldown uses localized local date and time', (
@@ -285,10 +273,7 @@ void main() {
     );
     final value = '$date $time';
     expect(find.text('You can retake the quiz after $value.'), findsOneWidget);
-    expect(
-      tester.widget<ButtonStyleButton>(_button('Start quiz')).onPressed,
-      isNull,
-    );
+    expect(_button('Start quiz'), findsNothing);
   });
 
   testWidgets('PRC-03: prior pass and best score stay visible on retake', (

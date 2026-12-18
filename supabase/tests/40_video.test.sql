@@ -129,7 +129,7 @@ select is(public.video_playback_grant(current_setting('test.video_y')::uuid)->'r
 select is(public.get_topic(pg_temp.v(11))->'video_done','true'::jsonb,'LRN-02: get_topic gate agrees');
 select is(jsonb_array_length(public.get_topic(pg_temp.v(11))->'videos'),2,'LRN-02: get_topic ready videos only');
 select is(public.get_topic(pg_temp.v(11))->'videos'->0,jsonb_build_object('asset_id',current_setting('test.video_y')::uuid,
- 'title','Renamed','subtopic_title','Section','duration_s',100,'provider','r2_hls','pct',80,'last_position_s',80),'LRN-02: topic video fields and ordering');
+ 'title','Renamed','subtopic_title','Section','duration_s',100,'provider','r2_hls','pct',80,'last_position_s',80,'done',true),'LRN-02: topic video fields and ordering');
 select is(public.get_topic(pg_temp.v(13))->'video_done','true'::jsonb,'LRN-02: no video skips gate');
 select lives_ok('select public.get_practice_questions(pg_temp.v(13))','LRN-02: no video practice unaffected');
 select throws_ok(sql,'P0001','forbidden','C-2: student denied '||name) from (values

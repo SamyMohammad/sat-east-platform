@@ -29,8 +29,46 @@ abstract final class TopicCopy {
   static const backButton = 'Back to course';
   static const errorTitle = "Couldn't load topic";
 
-  static String practiceProgress(int count, int min) =>
-      '$count of $min practice questions done';
+  static String practiceProgress(int count, int min) => count >= min
+      ? 'Practice complete \u00b7 $count questions answered'
+      : '$count of $min practice questions done';
+
+  static String eyebrow(String sortLabel) => 'Topic $sortLabel';
+  static String stepsDone(int done, int total) => '$done of $total steps done';
+  static const nextStep = 'Next step';
+  static const stepDone = 'Done';
+  static const stepCurrent = 'Up next';
+  static const stepLocked = 'Locked';
+  static const homework = 'Homework';
+  static const watchVideo = 'Watch video';
+  static const resumeVideo = 'Resume video';
+  static const openNotes = 'Open notes';
+  static const practiceBody = 'Untimed, with feedback after every answer.';
+  static const quizTitle = 'Take the topic quiz';
+  static const quizBody = 'Timed and scored. Pass it to unlock the next topic.';
+  static const topicComplete = 'Topic complete';
+  static const topicCompleteTitle = 'You passed this topic';
+  static const topicCompleteBody =
+      'Every step stays open, so come back to review any time.';
+  static String practiceTitle(int remaining) => remaining == 1
+      ? 'Answer 1 more practice question'
+      : 'Answer $remaining more practice questions';
+  static const videoTitle = 'Watch the lesson';
+  static String videoBody(
+    int count,
+    int totalS, {
+    bool notesNext = false,
+  }) {
+    final minutes = (totalS / 60).ceil();
+    final lessons = count == 1 ? '1 video' : '$count videos';
+    final opens = notesNext ? 'The notes open' : 'Practice opens';
+    final them = count == 1 ? 'it' : 'them';
+    return '$lessons \u00b7 about $minutes min. '
+        '$opens once you have watched $them.';
+  }
+
+  static const notesTitle = 'Read the notes';
+  static const notesBody = 'Opening the notes unlocks practice.';
 
   static String practiceNeeded(int remaining) =>
       'Answer $remaining more practice questions to unlock the quiz.';
