@@ -13,6 +13,8 @@
 | Topic / Subtopic | Syllabus units: ~40 SAT topics, each split into subtopics (e.g. Linear → Parallel & Perpendicular) |
 | Skill | Fine-grained tag (code like `ALG.LIN.SLOPE`) used for analytics |
 | Step | One of Video, Notes, Practice, Homework, Quiz inside a topic |
+| Step state | Where a student stands on a step: **done**; **current**, the one step to do next; **open**, available but not next; **locked**, waiting on an earlier step |
+| Finished-student exemption | A student who finished the topic's practice minimum or passed its quiz counts as done with the video and notes steps, even if some were never opened |
 | Pool | Partition of a topic's questions: practice / quiz / mock_reserve |
 | Spiral question | Quiz question from an earlier topic to fight forgetting |
 | Review set | Targeted practice required after failing a quiz |

@@ -17,6 +17,8 @@ themselves ("11 of 10 practice questions done", a 0% video inside a finished ste
    finishes the step.
 3. **Done steps are one line** with a summary and the word "Done". Pressing one opens it for review;
    its actions are secondary buttons.
+   A step that is open but not next looks the same,
+   without the word "Done".
 4. **Locked steps are one line** that names what unlocks them. They do not open and show no button.
 5. **After the quiz is passed** no step is current. A "Topic passed" card sits above the path with the
    best score and "Go to next topic". With no next topic, or one that needs access, the button is
@@ -46,6 +48,9 @@ themselves ("11 of 10 practice questions done", a 0% video inside a finished ste
 A topic without videos, notes or homework leaves that step out, and the step count follows.
 Loading keeps the skeleton and errors keep the retry view.
 
+"Resume video" opens the first video that is not done, so one watched to 92% is not offered before an
+unwatched one. Home's Continue button shares this rule (`currentStepOf`) and changes with it.
+
 ## Layout and accessibility
 
 - One 680px column at every width, no side panel. Check 360 and 1280, light and dark.
@@ -60,7 +65,8 @@ Loading keeps the skeleton and errors keep the retry view.
 One migration, starting from the latest definitions of each function:
 
 - `get_topic` adds:
-  - `next_topic`: `{id, title, sort_label}` for the next topic when it is open, otherwise null.
+  - `next_topic`: `{id, title, sort_label}` for the next topic when it is open or completed,
+    otherwise null. A student revisiting an old topic still gets the link.
   - `pass_mark`: from `settings.pass_mark`.
   - `videos[].done`: `pct >= settings.video_done_pct`, so the client holds no threshold.
 - `private.staff_topic` returns the same keys (`next_topic` null, `done` false).
