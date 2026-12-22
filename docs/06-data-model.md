@@ -372,6 +372,7 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `cooldown_h` | 12 | Q-11 | retry after a failed quiz (`cooldown_active`) |
 | `video_done_pct` | 80 | 07 §2 | video done |
 | `video_stream_active_s` | 45 | SEC-11, 07 §2 | a stream seen this recently counts as live for the device-switch log; hidden, not in the settings screen |
+| `rate_notes_file_per_min` | 20 | SEC-12, 07 §1.1 | `notes_file_grant` calls per user per minute (a limited call is returned as `rate_limited`, not raised, so the count is kept); hidden, not in the settings screen |
 | `save_grace_s` | 30 | 07 §1 | `save_answer` after the deadline |
 | `ai_daily_cap` | 20 | 07 §6 | AI tutor messages per day |
 | `device_limit` | 2 | Q-14 | `register-device` (07 §8) |
