@@ -114,6 +114,13 @@ Found while planning story 3: the screenshot purge after `proof_retention_days` 
 | S4-9 | Activation codes never go into `audit_log`, app logs, analytics or error reports. Audit rows hold ids and counts. |
 | S4-10 | **Owner decision (2026-12-12): the Sales area stays off in the production web build during the beta** (S3-7 unchanged). The codes-only beta keeps generating codes in the SQL editor until the flag is turned on. |
 
+## Follow-ups (2026-12-16)
+
+| # | Decision |
+|---|---|
+| F-1 | **Return to checkout (PAY-02).** Signed out, Buy goes to `/sign-up?from=/catalogue/<slug>/buy`; a signed-out visit to a checkout path is redirected to `/sign-in?from=…`. After sign-in or sign-up a student lands on checkout instead of home. Only `/catalogue/<slug>/buy` is accepted as `from`/`next` (no open redirect); a teacher or assistant ignores it. The sign-up email-confirmation link carries `?next=<path>` (`emailRedirectTo`); the app opens `/sign-in?from=…` and, once the PKCE exchange signs the student in, returns to checkout. Staging and prod Auth Redirect URLs must allow `https://<site>/?next=…` (for example `https://<site>/**`), otherwise Supabase falls back to the site URL. |
+| F-2 | **Refund wording on checkout (PAY-11).** "Refunds are possible within {N} hours of approval. Your teacher sends the money back outside the platform, and your access to the course ends." `{N}` is `settings.refund_window_hours`, read by the signed-in student ("settings: signed-in reads"); "1 hour" when N is 1. If the setting cannot be read: "Refunds are possible for a short time after approval. …" (no hardcoded number). |
+
 ## Stories (to plan separately)
 
 1. DB: order lifecycle, proofs, `assistant` role, `can_review_payments()`, settings, RPCs, cron, tests.
@@ -125,4 +132,4 @@ Found while planning story 3: the screenshot purge after `proof_retention_days` 
 ## Open
 
 - Q-09: bundle discount still open (deferred with PAY-09).
-- Legal pages (Terms, Privacy, Refund) text — owner to confirm the refund wording.
+- Legal pages (Terms, Privacy, Refund) text — owner to confirm the refund wording. Checkout wording confirmed 2026-12-16 (F-2); the legal pages are still open.

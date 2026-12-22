@@ -449,19 +449,28 @@ void configureDependencies({
       ),
     )
     ..registerLazySingleton<PaymentsRemoteDataSource>(
-      () => PaymentsRemoteDataSource(getIt<RpcCaller>(), (
-        path,
-        bytes,
-        contentType,
-      ) async {
-        await getIt<SupabaseClient>().storage
-            .from('payment-proofs')
-            .uploadBinary(
-              path,
-              bytes,
-              fileOptions: FileOptions(contentType: contentType),
-            );
-      }, () => getIt<SupabaseClient>().auth.currentUser?.id),
+      () => PaymentsRemoteDataSource(
+        getIt<RpcCaller>(),
+        (
+          path,
+          bytes,
+          contentType,
+        ) async {
+          await getIt<SupabaseClient>().storage
+              .from('payment-proofs')
+              .uploadBinary(
+                path,
+                bytes,
+                fileOptions: FileOptions(contentType: contentType),
+              );
+        },
+        () => getIt<SupabaseClient>().auth.currentUser?.id,
+        readRefundWindow: () => getIt<SupabaseClient>()
+            .from('settings')
+            .select('value')
+            .eq('key', 'refund_window_hours')
+            .single(),
+      ),
     )
     ..registerLazySingleton<PaymentNotifyRemoteDataSource>(
       () => PaymentNotifyRemoteDataSource(

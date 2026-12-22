@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
+import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/features/auth/data/models/my_enrollment_model.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_enrollment.dart';
@@ -20,13 +21,11 @@ class AuthRemoteDataSource {
     bool isWeb = kIsWeb,
     Uri? baseUri,
     this._now = DateTime.now,
-  }) : _resetRedirectTo = isWeb
-           ? '${(baseUri ?? Uri.base).origin}/?flow=recovery'
-           : null;
+  }) : _origin = isWeb ? (baseUri ?? Uri.base).origin : null;
 
   final GoTrueClient _auth;
   final SupabaseClient _client;
-  final String? _resetRedirectTo;
+  final String? _origin;
   final DateTime Function() _now;
 
   AppUser? get currentUser => _toUser(_auth.currentUser);
@@ -88,7 +87,7 @@ class AuthRemoteDataSource {
     try {
       await _auth.resetPasswordForEmail(
         email,
-        redirectTo: _resetRedirectTo,
+        redirectTo: _origin == null ? null : '$_origin/?flow=recovery',
         captchaToken: captchaToken,
       );
       return const Success(null);
@@ -198,6 +197,7 @@ class AuthRemoteDataSource {
     required String password,
     required String fullName,
     String? captchaToken,
+    String? returnTo,
   }) async {
     try {
       final response = await _auth.signUp(
@@ -205,6 +205,7 @@ class AuthRemoteDataSource {
         password: password,
         data: {'full_name': fullName},
         captchaToken: captchaToken,
+        emailRedirectTo: _confirmRedirectTo(returnTo),
       );
       // Supabase enumeration protection: an existing email comes back as a
       // user with no identities and no session.
@@ -235,6 +236,16 @@ class AuthRemoteDataSource {
     } on Object catch (e) {
       return Failure(mapUnknownError(e));
     }
+  }
+
+  /// The confirmation link target (PAY-02): the app root carrying `?next=`
+  /// so the student lands back on checkout. Null on non-web or when
+  /// [returnTo] is not a valid checkout path (the project default applies).
+  String? _confirmRedirectTo(String? returnTo) {
+    final origin = _origin;
+    final next = safeReturnPath(returnTo);
+    if (origin == null || next == null) return null;
+    return '$origin/${Uri(queryParameters: {'next': next})}';
   }
 
   static AppUser? _toUser(User? user) =>

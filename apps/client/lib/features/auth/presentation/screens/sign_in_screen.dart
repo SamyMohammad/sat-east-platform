@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
@@ -17,7 +18,11 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({this.returnTo, super.key});
+
+  /// A checkout path to return to after auth (PAY-02); kept on the links to
+  /// sign-up.
+  final String? returnTo;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -121,10 +126,10 @@ class _SignInScreenState extends State<SignInScreen> {
           linkLabel: 'Forgot password?',
           path: AppRoutes.forgotPassword,
         ),
-        const AuthFooterLink(
+        AuthFooterLink(
           prompt: 'New here?',
           linkLabel: 'Create an account',
-          path: AppRoutes.signUp,
+          path: withReturnTo(AppRoutes.signUp, widget.returnTo),
         ),
         const AuthFooterLink(
           prompt: '',

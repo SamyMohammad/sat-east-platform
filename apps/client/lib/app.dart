@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
+import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
@@ -41,6 +42,7 @@ class _AppState extends State<App> {
       ? null
       : GoRouterRefreshStream(widget.auth!.stream);
   late final GoRouter _router = createRouter(
+    initialLocation: initialLocationFor(Uri.base),
     auth: widget.auth,
     refresh: _refresh,
     reporter: widget.reporter,

@@ -190,7 +190,10 @@ class _PurchaseButton extends StatelessWidget {
     );
     final buyPath = signedIn
         ? AppRoutes.coursePurchase(page.slug)
-        : AppRoutes.signUp;
+        : Uri(
+            path: AppRoutes.signUp,
+            queryParameters: {'from': AppRoutes.coursePurchase(page.slug)},
+          ).toString();
     final (label, path) = switch (purchase) {
       PurchaseEnrolled() => (
         CatalogueCopy.goToCourse,

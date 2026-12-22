@@ -15,8 +15,16 @@ abstract final class PaymentsCopy {
   static const dateMissing = 'Pick your test date.';
   static const couponLabel = 'Coupon code (optional)';
   static const buy = 'Buy';
-  static const refundNote =
-      'Refunds are handled by your teacher shortly after approval.';
+  static const _refundTail =
+      'Your teacher sends the money back outside the platform, and your '
+      'access to the course ends.';
+
+  /// The refund policy under Buy (PAY-11). [hours] is the server window; null
+  /// when it could not be read, so no number is hardcoded here.
+  static String refundNote(int? hours) => hours == null
+      ? 'Refunds are possible for a short time after approval. $_refundTail'
+      : 'Refunds are possible within ${hours == 1 ? '1 hour' : '$hours hours'} '
+            'of approval. $_refundTail';
   static const noticeExpired =
       'Your last request expired. Start a new one to continue.';
   static const noticeCancelled = 'You cancelled your last request.';

@@ -227,6 +227,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('destination:/sign-up'), findsOneWidget);
     });
+    testWidgets('PAY-02: signed out Buy carries the checkout path in from', (
+      tester,
+    ) async {
+      final router = await _pump(
+        tester,
+        _repository(),
+        page: true,
+        purchase: true,
+      );
+      await tester.tap(find.text('Buy'));
+      await tester.pumpAndSettle();
+      final uri = router.routeInformationProvider.value.uri;
+      expect(uri.path, '/sign-up');
+      expect(uri.queryParameters, {'from': '/catalogue/sat-math/buy'});
+    });
     testWidgets('a failed status lookup still shows Buy', (tester) async {
       await _pump(
         tester,

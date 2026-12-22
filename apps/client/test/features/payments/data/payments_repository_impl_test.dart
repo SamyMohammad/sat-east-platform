@@ -36,6 +36,7 @@ void main() {
           uploaded.add(path);
         },
         () => 'user-1',
+        readRefundWindow: () async => {'value': 48},
         now: () => DateTime.fromMillisecondsSinceEpoch(1),
         random: Random(2),
       ),
@@ -44,6 +45,12 @@ void main() {
         return null;
       }),
     );
+  });
+
+  test('PAY-11: getRefundWindowHours returns the setting', () async {
+    final result = await repository.getRefundWindowHours();
+
+    expect((result as Success<int>).value, 48);
   });
 
   test('PAY-12: notifyPayment posts the order and event to the api', () async {

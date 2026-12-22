@@ -25,10 +25,12 @@ CheckoutChoose _choose({
   CheckoutNotice? notice,
   AppError? error,
   bool submitting = false,
+  int? refundWindowHours,
 }) => CheckoutChoose(
   course: checkoutCourse,
   price: checkoutCourse.price!,
   notice: notice,
+  refundWindowHours: refundWindowHours,
   actionError: error,
   isSubmitting: submitting,
 );
@@ -95,11 +97,31 @@ void main() {
         );
       });
 
-      testWidgets('PAY-11: choose states the refund policy', (tester) async {
+      testWidgets('PAY-11: choose states the refund window', (tester) async {
+        await pumpCheckout(
+          tester,
+          checkoutCubit(_choose(refundWindowHours: 24)),
+          width: width,
+        );
+        expect(
+          find.text(
+            'Refunds are possible within 24 hours of approval. Your teacher '
+            'sends the money back outside the platform, and your access to '
+            'the course ends.',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('PAY-11: choose without a window says a short time', (
+        tester,
+      ) async {
         await pumpCheckout(tester, checkoutCubit(_choose()), width: width);
         expect(
           find.text(
-            'Refunds are handled by your teacher shortly after approval.',
+            'Refunds are possible for a short time after approval. Your '
+            'teacher sends the money back outside the platform, and your '
+            'access to the course ends.',
           ),
           findsOneWidget,
         );

@@ -5,6 +5,7 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/auth_footer_link.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 
 import 'auth_screen_harness.dart';
@@ -38,6 +39,40 @@ void main() {
         expect(find.text('New here?'), findsOneWidget);
         expect(find.text('Create an account'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('PAY-02: Create an account keeps from when set', (
+        tester,
+      ) async {
+        await pumpAuthScreen(
+          tester,
+          cubit: mockCubit(const AuthSignedOut()),
+          screen: const SignInScreen(returnTo: '/catalogue/sat-math/buy'),
+          path: '/sign-in',
+          size: size,
+        );
+
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is AuthFooterLink &&
+                w.path == '/sign-up?from=%2Fcatalogue%2Fsat-math%2Fbuy',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('PAY-02: Create an account is plain without from', (
+        tester,
+      ) async {
+        await pump(tester, const AuthSignedOut());
+
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is AuthFooterLink && w.path == '/sign-up',
+          ),
+          findsOneWidget,
+        );
       });
 
       testWidgets('P1-2: the sign in button is not loading by default', (

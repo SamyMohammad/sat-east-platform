@@ -70,6 +70,10 @@ void main() {
     () => payments.getMyOrders(courseId: 'course-1'),
   ).thenAnswer((_) async => Success(orders));
 
+  void stubRefundWindow(Result<int> result) => when(
+    () => payments.getRefundWindowHours(),
+  ).thenAnswer((_) async => result);
+
   setUpAll(() {
     registerFallbackValue(PaymentMethod.instapay);
     registerFallbackValue(PaymentEmailEvent.requested);
@@ -86,6 +90,7 @@ void main() {
       () => catalogue.getCoursePage('sat-math'),
     ).thenAnswer((_) async => const Success(course));
     stubOrders(const []);
+    stubRefundWindow(const Failure(AppError(ErrorCodes.network)));
     when(
       () => payments.notifyPayment(any(), any()),
     ).thenAnswer((_) async => const Success(null));
@@ -95,15 +100,39 @@ void main() {
     CheckoutNotice? notice,
     bool submitting = false,
     AppError? error,
+    int? refundWindowHours,
   }) => CheckoutChoose(
     course: course,
     price: course.price!,
     notice: notice,
+    refundWindowHours: refundWindowHours,
     isSubmitting: submitting,
     actionError: error,
   );
 
   group('load', () {
+    blocTest<CheckoutCubit, CheckoutState>(
+      'PAY-11: choose carries the refund window hours',
+      build: () {
+        stubStatus(const PurchaseNone());
+        stubRefundWindow(const Success(24));
+        return build();
+      },
+      act: (c) => c.load('sat-math'),
+      expect: () => [const CheckoutLoading(), choose(refundWindowHours: 24)],
+    );
+
+    blocTest<CheckoutCubit, CheckoutState>(
+      'PAY-11: a failed refund window read gives null, not an error',
+      build: () {
+        stubStatus(const PurchaseNone());
+        stubRefundWindow(const Failure(AppError(ErrorCodes.internal)));
+        return build();
+      },
+      act: (c) => c.load('sat-math'),
+      expect: () => [const CheckoutLoading(), choose()],
+    );
+
     blocTest<CheckoutCubit, CheckoutState>(
       'none and no history -> choose without a notice',
       build: () {

@@ -105,7 +105,7 @@ class _Content extends StatelessWidget {
                 unawaited(cubit.createOrder(method, date, coupon: coupon)),
           ),
           Text(
-            PaymentsCopy.refundNote,
+            PaymentsCopy.refundNote(choose.refundWindowHours),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: context.appColors.inkSecondary,
             ),

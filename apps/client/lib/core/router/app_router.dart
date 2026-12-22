@@ -9,6 +9,7 @@ import 'package:sat_east_client/core/router/auth_refresh.dart';
 import 'package:sat_east_client/core/router/deferred_route.dart';
 import 'package:sat_east_client/core/router/mock_routes.dart'
     deferred as mock_routes;
+import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/core/router/teacher_routes.dart'
     deferred as teacher_routes;
 import 'package:sat_east_client/core/router/transitions.dart';
@@ -187,6 +188,7 @@ GoRouter createRouter({
           : authRedirect(
               auth.state,
               state.uri.path,
+              from: state.uri.queryParameters['from'],
               galleryEnabled: galleryEnabled,
               purchaseEnabled: purchaseEnabled,
               accessApp: isAccessApp,
@@ -574,7 +576,9 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const SignInScreen(),
+          child: SignInScreen(
+            returnTo: safeReturnPath(state.uri.queryParameters['from']),
+          ),
         ),
       ),
       GoRoute(
@@ -582,7 +586,9 @@ GoRouter createRouter({
         pageBuilder: (context, state) => fadeThroughPage(
           context,
           key: state.pageKey,
-          child: const SignUpScreen(),
+          child: SignUpScreen(
+            returnTo: safeReturnPath(state.uri.queryParameters['from']),
+          ),
         ),
       ),
       GoRoute(
@@ -736,12 +742,18 @@ const _signedOutPaths = <String>{
 ///
 /// With [accessApp] signed-in staff are sent to [AppRoutes.webOnly] before any
 /// role-specific rule, and students never see that page.
+///
+/// [from] is the `from` query of the requested URL (PAY-02): signed out on the
+/// checkout page the student is sent to sign-in with it, and a signed-in
+/// student on sign-in or sign-up goes there instead of home. Only a valid
+/// checkout path counts ([safeReturnPath]); staff ignore it.
 @visibleForTesting
 String? authRedirect(
   AuthState state,
   String path, {
   required bool galleryEnabled,
   required bool purchaseEnabled,
+  String? from,
   bool accessApp = false,
 }) {
   if (state is AuthRecovery) {
@@ -777,7 +789,10 @@ String? authRedirect(
   return switch (state) {
     AuthUnknown() || AuthBusy() => null,
     AuthRecovery() => null,
-    AuthSignedOut() => _signedOutPaths.contains(path) ? null : AppRoutes.signIn,
+    AuthSignedOut() =>
+      _signedOutPaths.contains(path)
+          ? null
+          : withReturnTo(AppRoutes.signIn, safeReturnPath(path)),
     AuthConfirmationSent() || AuthResetLinkSent() =>
       path == AppRoutes.checkInbox ? null : AppRoutes.checkInbox,
     AuthDeviceGate() => path == AppRoutes.devices ? null : AppRoutes.devices,
@@ -785,9 +800,21 @@ String? authRedirect(
       _signedOutPaths.contains(path) ||
               path == AppRoutes.checkInbox ||
               path == AppRoutes.devices
-          ? (user.isTeacher ? AppRoutes.teacher : AppRoutes.home)
+          ? (user.isTeacher
+                ? AppRoutes.teacher
+                : _studentReturn(path, from, purchaseEnabled && !accessApp))
           : null,
   };
+}
+
+/// A student leaving sign-in or sign-up returns to the checkout they came
+/// from (PAY-02) when purchase is on; otherwise home.
+String _studentReturn(String path, String? from, bool purchaseOn) {
+  final target =
+      purchaseOn && (path == AppRoutes.signIn || path == AppRoutes.signUp)
+      ? safeReturnPath(from)
+      : null;
+  return target ?? AppRoutes.home;
 }
 
 String galleryLocation(String id) =>

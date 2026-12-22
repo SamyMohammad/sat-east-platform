@@ -26,6 +26,9 @@ abstract interface class PaymentsRepository {
   /// Best-effort email after an action succeeded; the result is informational.
   Future<Result<void>> notifyPayment(String orderId, PaymentEmailEvent event);
 
+  /// The refund window in hours (server setting `refund_window_hours`).
+  Future<Result<int>> getRefundWindowHours();
+
   /// The caller's orders, newest first.
   Future<Result<List<Order>>> getMyOrders({String? courseId});
 }

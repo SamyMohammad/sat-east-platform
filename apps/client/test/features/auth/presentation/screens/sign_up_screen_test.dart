@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_up_screen.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/auth_footer_link.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 
 import 'auth_screen_harness.dart';
@@ -197,6 +198,63 @@ void main() {
           isTrue,
         );
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('PAY-02: the Sign in link keeps from when set', (
+        tester,
+      ) async {
+        await pumpAuthScreen(
+          tester,
+          cubit: mockCubit(const AuthSignedOut()),
+          screen: const SignUpScreen(returnTo: '/catalogue/sat-math/buy'),
+          path: '/sign-up',
+          size: size,
+        );
+
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is AuthFooterLink &&
+                w.path == '/sign-in?from=%2Fcatalogue%2Fsat-math%2Fbuy',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('PAY-02: submitting sends returnTo to the cubit', (
+        tester,
+      ) async {
+        final cubit = mockCubit(const AuthSignedOut());
+        when(
+          () => cubit.signUp(
+            any(),
+            any(),
+            any(),
+            captchaToken: any(named: 'captchaToken'),
+            returnTo: any(named: 'returnTo'),
+          ),
+        ).thenAnswer((_) async {});
+        await pumpAuthScreen(
+          tester,
+          cubit: cubit,
+          screen: const SignUpScreen(returnTo: '/catalogue/sat-math/buy'),
+          path: '/sign-up',
+          size: size,
+        );
+        await fill(tester);
+
+        await tester.tap(loadingButton('Create account'));
+        await tester.pump();
+
+        verify(
+          () => cubit.signUp(
+            'a@b.co',
+            'Password1',
+            'Sam Ali',
+            captchaToken: any(named: 'captchaToken'),
+            returnTo: '/catalogue/sat-math/buy',
+          ),
+        ).called(1);
       });
 
       testWidgets('P1-2: the Sign in footer link goes to /sign-in', (

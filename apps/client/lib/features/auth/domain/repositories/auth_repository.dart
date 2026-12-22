@@ -27,6 +27,7 @@ abstract interface class AuthRepository {
     required String password,
     required String fullName,
     String? captchaToken,
+    String? returnTo,
   });
 
   /// Signs out and clears device data ([clearDeviceData]).

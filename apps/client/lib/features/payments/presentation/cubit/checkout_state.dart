@@ -59,6 +59,7 @@ final class CheckoutChoose extends CheckoutActionable {
     required this.course,
     required this.price,
     this.notice,
+    this.refundWindowHours,
     super.isSubmitting,
     super.actionError,
   });
@@ -66,6 +67,9 @@ final class CheckoutChoose extends CheckoutActionable {
   final CoursePage course;
   final Price price;
   final CheckoutNotice? notice;
+
+  /// `settings.refund_window_hours`; null when it could not be read.
+  final int? refundWindowHours;
 
   @override
   CheckoutChoose withAction({
@@ -75,12 +79,20 @@ final class CheckoutChoose extends CheckoutActionable {
     course: course,
     price: price,
     notice: notice,
+    refundWindowHours: refundWindowHours,
     isSubmitting: isSubmitting,
     actionError: actionError,
   );
 
   @override
-  List<Object?> get props => [course, price, notice, isSubmitting, actionError];
+  List<Object?> get props => [
+    course,
+    price,
+    notice,
+    refundWindowHours,
+    isSubmitting,
+    actionError,
+  ];
 }
 
 /// Shared by awaiting-payment and rejected: both can send a proof.
