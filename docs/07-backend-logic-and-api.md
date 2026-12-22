@@ -360,8 +360,9 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
     `private.mock_session` (`start_mock`, `get_mock_session`, `start_mock_module2`) and
     `get_attempt_review`. The mock branches of `save_answer` and `submit_attempt` are not checked on
     purpose: a started mock always ends.
-  - A **missing** header is still allowed while `settings.device_header_required` is false, which is the
-    value today. The client now sends the header, and a later change flips the setting to true.
+  - A **missing** header is refused: `settings.device_header_required` is true (migration
+    `20261223110000_auth04_require_device_header.sql`). The client sends the header. Setting it to
+    false is the off switch: a missing header is then allowed again.
   - Clients cannot read `devices.device_fingerprint`: authenticated has column-level select on every
     other column. The fingerprint is only compared inside the `security definer` RPCs and the
     `register-device` Edge Function.

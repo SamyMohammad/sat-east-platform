@@ -20,6 +20,13 @@ const TOPIC_ID = __ENV.TOPIC_ID || '00000000-0000-4000-8de0-000000000011';
 
 const tokens = JSON.parse(open(__ENV.TOKENS_FILE || 'tokens.json'));
 
+// AUTH-04: the server refuses a request with no x-device-id header. scripts/load/seed_users.sql
+// registers one device per load user with this same fingerprint. Token index i belongs to load user
+// i + 1 (scripts/load/mint_tokens.mjs), so its device is 'load-device-' + (i + 1) padded to 12 digits.
+const deviceByToken = new Map(
+  tokens.map((token, i) => [token, `load-device-${String(i + 1).padStart(12, '0')}`]),
+);
+
 // Business errors the product raises on purpose (docs/07 s9). They are 400s from PostgREST with
 // the error code as `message`. They are counted, not failed: under load many students will hit
 // the per-minute limits, the cooldown after a failed quiz, or an exhausted pool.
@@ -69,6 +76,7 @@ function rpc(name, args, token, tag) {
       'Content-Type': 'application/json',
       apikey: PUBLISHABLE_KEY,
       Authorization: `Bearer ${token}`,
+      'x-device-id': deviceByToken.get(token),
     },
     tags: { name: tag || name },
   });

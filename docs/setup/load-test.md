@@ -8,7 +8,10 @@ The manual workflow `.github/workflows/load-staging.yml` ("Load staging"):
 1. Refuses to run if `STAGING_PROJECT_REF` equals `PROD_PROJECT_REF`.
 2. Links the staging project, resets `pg_stat_statements`, and creates N load students
    (`scripts/load/seed_users.sql`, emails `load-<n>@load.test`). The existing triggers give each
-   one a profile and a demo-course enrolment.
+   one a profile and a demo-course enrolment. The seed also registers one device per student
+   (fingerprint `load-device-<12-digit n>`): the server refuses a request with no `x-device-id`
+   header (AUTH-04), so the k6 flow sends that value on every call. Cleanup removes the devices
+   with the users.
 3. Mints one HS256 JWT per student from the staging JWT secret (`scripts/load/mint_tokens.mjs`).
    This avoids Supabase Auth's sign-in limit (about 30 per 5 min per IP). The tokens live only in
    `tokens.json` on the runner: never printed, never uploaded, deleted in the cleanup step.

@@ -384,6 +384,14 @@ BEGIN
     PERFORM set_config('search_path', current_setting('tests.original_search_path'), true);
 END
 $$ LANGUAGE plpgsql;
-select plan(1);
+select plan(2);
 select ok(to_regprocedure('tests.authenticate_as(text)') is not null, 'supabase_test_helpers loaded');
+-- The migrated value, read before anything touches it (20261223110000_auth04_require_device_header.sql).
+select is((select value from public.settings where key = 'device_header_required'), 'true'::jsonb,
+          'AUTH-04: the migrations leave device_header_required = true');
+-- This file is not rolled back, so this override stays for every later test file. Many of them call
+-- RPCs without an x-device-id header and rely on the old "not required" premise; files that test
+-- enforcement set the flag themselves. zz_restore_settings.test.sql (the last file) sets it back to
+-- true so a second local run and the CI steps after the tests see the real value.
+update public.settings set value = 'false'::jsonb where key = 'device_header_required';
 select * from finish();

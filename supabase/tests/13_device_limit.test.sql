@@ -13,6 +13,10 @@ insert into public.courses (id, code, title, slug, is_published)
 insert into public.enrollments (user_id, course_id, status, expires_at)
   values (tests.get_supabase_uid('student_a'), '00000000-0000-0000-0000-0000000000c1', 'active', now() + interval '30 days');
 
+-- The no-header assertion below assumes the flag is off; set it here (owner role, before
+-- authenticate_as) instead of relying on the default. Rolled back with the transaction.
+update public.settings set value = 'false'::jsonb where key = 'device_header_required';
+
 -- Stand-in for the register-device Edge Function: calls the service RPC with a test user's id.
 create function tests.reg(p_user text, p_fingerprint text, p_platform text default null, p_label text default null)
 returns jsonb language sql security definer set search_path = '' as $$
