@@ -4,6 +4,7 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/di/teacher_module.dart';
 import 'package:sat_east_client/features/payments/data/datasources/payment_notify_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/course_builder/presentation/cubit/course_builder_cubit.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_regrade_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/domain/usecases/review_actions.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/cubit/review_counts_cubit.dart';
 import 'package:sat_east_client/features/teacher/sales/domain/repositories/activation_codes_repository.dart';
@@ -39,6 +40,15 @@ void main() {
       expect(locator.isRegistered<CourseBuilderCubit>(), isTrue);
       expect(locator.isRegistered<ReviewCountsCubit>(), isTrue);
       expect(locator.isRegistered<UploadVideoCubit>(), isTrue);
+    });
+
+    test('GRD-04: registers the regrade cubit as a factory', () {
+      registerTeacher(locator);
+      expect(locator.isRegistered<QuestionRegradeCubit>(), isTrue);
+      expect(
+        locator<QuestionRegradeCubit>(),
+        isNot(same(locator<QuestionRegradeCubit>())),
+      );
     });
 
     test('ADM-05: registers the prices and assistants cubits', () {

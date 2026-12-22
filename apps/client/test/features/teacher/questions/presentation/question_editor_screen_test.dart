@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/import_report.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/question_save_result.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_regrade_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_editor_screen.dart';
 import 'package:sat_east_client/features/teacher/shell/teacher_shell.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
@@ -24,11 +25,16 @@ Future<GoRouter> pumpEditor(
   QuestionEditorCubit cubit, {
   double width = 1280,
   bool create = false,
+  QuestionRegradeCubit? regrade,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 1000);
   addTearDown(tester.view.reset);
-  getIt.registerFactory<QuestionEditorCubit>(() => cubit);
+  getIt
+    ..registerFactory<QuestionEditorCubit>(() => cubit)
+    ..registerFactory<QuestionRegradeCubit>(
+      () => regrade ?? QuestionRegradeCubit(FakeEditorRepository()),
+    );
   final key = GlobalKey<QuestionEditorScreenState>();
   final router = GoRouter(
     initialLocation: create
@@ -63,6 +69,7 @@ Future<GoRouter> pumpEditor(
     await tester.pumpAndSettle();
     router.dispose();
     await getIt.unregister<QuestionEditorCubit>();
+    await getIt.unregister<QuestionRegradeCubit>();
   });
   await tester.pumpWidget(
     MaterialApp.router(theme: AppTheme.light(), routerConfig: router),

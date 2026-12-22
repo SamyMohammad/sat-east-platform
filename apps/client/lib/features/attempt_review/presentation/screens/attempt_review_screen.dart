@@ -91,6 +91,19 @@ class AttemptReviewView extends StatelessWidget {
                     fontFeatures: AppType.count.fontFeatures,
                   ),
                 ),
+                if (review.regraded case final regraded?) ...[
+                  const SizedBox(height: AppSpace.s2),
+                  Text(
+                    AttemptReviewCopy.regraded(
+                      fromRaw: regraded.raw,
+                      fromPct: regraded.pct,
+                      raw: review.scoreRaw,
+                      total: review.scoreTotal,
+                      pct: review.scorePct,
+                    ),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
                 const SizedBox(height: AppSpace.s4),
                 if (review.skills.isNotEmpty) ...[
                   SkillBreakdown(skills: review.skills),

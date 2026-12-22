@@ -34,6 +34,7 @@ import 'package:sat_east_client/features/teacher/questions/domain/repositories/q
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_bank_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_cubit.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_regrade_cubit.dart';
 import 'package:sat_east_client/features/teacher/review/data/datasources/review_remote_data_source.dart';
 import 'package:sat_east_client/features/teacher/review/data/repositories/review_repository_impl.dart';
 import 'package:sat_east_client/features/teacher/review/domain/repositories/review_repository.dart';
@@ -239,6 +240,9 @@ void registerTeacher(GetIt getIt) {
         getIt<QuestionEditorRepository>(),
         getIt<QuestionBankRepository>(),
       ),
+    )
+    ..registerFactory<QuestionRegradeCubit>(
+      () => QuestionRegradeCubit(getIt<QuestionEditorRepository>()),
     )
     ..registerLazySingleton<TeacherMockRemoteDataSource>(
       () => TeacherMockRemoteDataSource(

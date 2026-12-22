@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/attempt_review/domain/entities/attempt_review.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_report.dart';
 import 'package:sat_east_client/features/mock/domain/usecases/load_mock_report.dart';
@@ -34,6 +35,21 @@ void main() {
     expect(reviews.calls, unorderedEquals(['attempt-1', 'attempt-2']));
     expect(report.missed.single.moduleNo, 1);
     expect(report.correct.single.moduleNo, 2);
+  });
+
+  test('GRD-04: a regraded module review still builds the report', () async {
+    reviews.results['attempt-1'] = const Success(
+      AttemptReview(
+        scoreRaw: 1,
+        scoreTotal: 1,
+        scorePct: 100,
+        keysVisible: true,
+        questions: [],
+        regraded: RegradedFrom(raw: 0, pct: 0),
+      ),
+    );
+    final result = await load(fakeGroupId);
+    expect(result, isA<Success<MockReport>>());
   });
 
   test(

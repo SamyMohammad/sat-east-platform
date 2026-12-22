@@ -17,6 +17,7 @@ import 'package:sat_east_client/features/teacher/mock/presentation/screens/mock_
 import 'package:sat_east_client/features/teacher/mock/presentation/screens/mock_overview_screen.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_bank_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_regrade_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_bank_screen.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/screens/question_editor_screen.dart';
 import 'package:sat_east_client/features/teacher/review/presentation/screens/review_queue_screen.dart';
@@ -190,6 +191,10 @@ void main() {
                 ),
               );
               addTearDown(() => getIt.unregister<QuestionEditorCubit>());
+              getIt.registerFactory<QuestionRegradeCubit>(
+                () => QuestionRegradeCubit(FakeEditorRepository()),
+              );
+              addTearDown(() => getIt.unregister<QuestionRegradeCubit>());
               body = const QuestionEditorScreen(questionId: 'q1');
               location = '/teacher/questions/q1';
             case 'mock':

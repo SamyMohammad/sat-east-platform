@@ -12,6 +12,24 @@ abstract final class AttemptReviewCopy {
   static String score(int raw, int total, double pct) =>
       '$raw / $total \u00b7 ${formatPercentage(pct)}';
 
+  /// One line under the score after a teacher fixed a key (GRD-04). Equal
+  /// rounded percentages fall back to raw counts so it never reads
+  /// "from 67% to 67%".
+  static String regraded({
+    required int fromRaw,
+    required double fromPct,
+    required int raw,
+    required int total,
+    required double pct,
+  }) {
+    final from = formatPercentage(fromPct);
+    final to = formatPercentage(pct);
+    final range = from == to
+        ? 'from $fromRaw to $raw out of $total'
+        : 'from $from to $to';
+    return 'Your score went up $range after a question was corrected.';
+  }
+
   static String errorBody(String code) => switch (code) {
     ErrorCodes.attemptNotSubmitted =>
       'Submit this attempt before viewing its report.',
