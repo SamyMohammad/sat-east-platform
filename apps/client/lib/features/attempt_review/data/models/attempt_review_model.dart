@@ -29,12 +29,22 @@ AttemptReview attemptReviewFromJson(Map<String, Object?> json) {
     passed: summary['passed'] == null
         ? null
         : attemptJsonBool(summary, 'passed'),
+    regraded: _regraded(summary['regraded']),
     questions: List.unmodifiable(questions),
     skills: summary.containsKey('skills')
         ? List.unmodifiable(
             attemptJsonList(summary, 'skills').map(skillResultFromJson),
           )
         : const [],
+  );
+}
+
+RegradedFrom? _regraded(Object? value) {
+  if (value == null) return null;
+  final map = attemptJsonMap(value, 'regraded');
+  return RegradedFrom(
+    raw: attemptJsonInt(map, 'from_raw'),
+    pct: attemptJsonPercentage(map, 'from_pct'),
   );
 }
 

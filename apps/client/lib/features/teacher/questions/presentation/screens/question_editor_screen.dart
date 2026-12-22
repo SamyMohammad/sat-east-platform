@@ -9,7 +9,9 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_state.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_regrade_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/widgets/editor_preview.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/widgets/editor_regrade_banner.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/widgets/editor_reports.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/widgets/editor_save_bar.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
@@ -26,10 +28,12 @@ class QuestionEditorScreen extends StatefulWidget {
 
 class QuestionEditorScreenState extends State<QuestionEditorScreen> {
   late final QuestionEditorCubit _cubit;
+  late final QuestionRegradeCubit _regrade;
   @override
   void initState() {
     super.initState();
     _cubit = getIt<QuestionEditorCubit>();
+    _regrade = getIt<QuestionRegradeCubit>();
     unawaited(_cubit.load(widget.questionId));
   }
 
@@ -44,6 +48,7 @@ class QuestionEditorScreenState extends State<QuestionEditorScreen> {
   @override
   void dispose() {
     unawaited(_cubit.close());
+    unawaited(_regrade.close());
     super.dispose();
   }
 
@@ -72,18 +77,35 @@ class QuestionEditorScreenState extends State<QuestionEditorScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => BlocProvider.value(
-    value: _cubit,
-    child: BlocListener<QuestionEditorCubit, QuestionEditorState>(
-      listenWhen: (p, n) =>
-          p.draft?.id == null && n.draft?.id != null && !n.isDirty,
-      listener: (context, state) {
-        if (widget.questionId == null) {
-          context.go(
-            '/teacher/questions/${Uri.encodeComponent(state.draft!.id!)}',
-          );
-        }
-      },
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: _cubit),
+      BlocProvider.value(value: _regrade),
+    ],
+    child: MultiBlocListener(
+      listeners: [
+        BlocListener<QuestionEditorCubit, QuestionEditorState>(
+          listenWhen: (p, n) =>
+              p.draft?.id == null && n.draft?.id != null && !n.isDirty,
+          listener: (context, state) {
+            if (widget.questionId == null) {
+              context.go(
+                '/teacher/questions/${Uri.encodeComponent(state.draft!.id!)}',
+              );
+            }
+          },
+        ),
+        BlocListener<QuestionEditorCubit, QuestionEditorState>(
+          listenWhen: (p, n) =>
+              p.draft?.id != n.draft?.id ||
+              p.draft?.version != n.draft?.version ||
+              p.loading != n.loading ||
+              p.saving != n.saving ||
+              p.isDirty != n.isDirty ||
+              p.conflict != n.conflict,
+          listener: (context, state) => _regrade.sync(state),
+        ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -105,6 +127,7 @@ class QuestionEditorScreenState extends State<QuestionEditorScreen> {
             ),
           ),
           const _ConflictBanner(),
+          const EditorRegradeBanner(),
           Expanded(
             child: BlocBuilder<QuestionEditorCubit, QuestionEditorState>(
               buildWhen: (p, n) =>

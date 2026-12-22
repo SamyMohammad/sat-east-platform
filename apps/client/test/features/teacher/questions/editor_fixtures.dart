@@ -2,6 +2,7 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/teacher/questions/data/models/question_draft_model.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/question_draft.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/question_save_result.dart';
+import 'package:sat_east_client/features/teacher/questions/domain/entities/regrade.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/repositories/question_editor_repository.dart';
 
 const Map<String, Object?> editorJson = {
@@ -41,6 +42,16 @@ class FakeEditorRepository implements QuestionEditorRepository {
   );
   Future<Result<QuestionDraft>>? pendingGet;
   Future<Result<QuestionSaveResult>>? pendingSave;
+  Result<RegradePreview> previewResult = const Success(
+    RegradePreview(version: 2, students: 0, attempts: 0, newPasses: 0),
+  );
+  Result<RegradeResult> regradeResult = const Success(
+    RegradeResult(students: 3, attempts: 4, newPasses: 1),
+  );
+  Future<Result<RegradePreview>>? pendingPreview;
+  Future<Result<RegradeResult>>? pendingRegrade;
+  final List<String> previews = [];
+  final List<(String, int)> regrades = [];
   void Function()? onGet;
   final List<String> gets = [];
   final List<QuestionDraft> saves = [];
@@ -55,5 +66,17 @@ class FakeEditorRepository implements QuestionEditorRepository {
   Future<Result<QuestionSaveResult>> save(QuestionDraft draft) {
     saves.add(draft);
     return pendingSave ?? Future.value(saveResult);
+  }
+
+  @override
+  Future<Result<RegradePreview>> regradePreview(String id) {
+    previews.add(id);
+    return pendingPreview ?? Future.value(previewResult);
+  }
+
+  @override
+  Future<Result<RegradeResult>> regrade(String id, int version) {
+    regrades.add((id, version));
+    return pendingRegrade ?? Future.value(regradeResult);
   }
 }

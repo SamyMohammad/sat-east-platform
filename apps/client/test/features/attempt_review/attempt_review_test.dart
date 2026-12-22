@@ -15,6 +15,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/attempt_review/data/datasources/attempt_review_remote_data_source.dart';
 import 'package:sat_east_client/features/attempt_review/data/models/attempt_review_model.dart';
 import 'package:sat_east_client/features/attempt_review/data/repositories/attempt_review_repository_impl.dart';
+import 'package:sat_east_client/features/attempt_review/domain/entities/attempt_review.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/attempt_review_copy.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/cubit/attempt_review_cubit.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/cubit/attempt_review_state.dart';
@@ -263,4 +264,106 @@ void main() {
       });
     }
   }
+  group('GRD-04: regraded line', () {
+    Map<String, Object?> payload(Object? regraded, {bool omit = false}) {
+      final p = reviewPayload();
+      final summary = p['summary']! as Map<String, Object?>;
+      if (!omit) summary['regraded'] = regraded;
+      return p;
+    }
+
+    test('GRD-04: missing key and null both mean not regraded', () {
+      expect(attemptReviewFromJson(payload(null, omit: true)).regraded, isNull);
+      expect(attemptReviewFromJson(payload(null)).regraded, isNull);
+    });
+    test('GRD-04: parses the marks before the fix', () {
+      final review = attemptReviewFromJson(
+        payload({'from_raw': 12, 'from_pct': 60}),
+      );
+      expect(review.regraded, const RegradedFrom(raw: 12, pct: 60));
+    });
+    for (final bad in <Object?>[
+      'x',
+      {'from_raw': 12},
+      {'from_raw': -1, 'from_pct': 60},
+      {'from_raw': 12, 'from_pct': 120},
+      {'from_raw': '12', 'from_pct': 60},
+    ]) {
+      test('GRD-04: malformed $bad throws', () {
+        expect(
+          () => attemptReviewFromJson(payload(bad)),
+          throwsFormatException,
+        );
+      });
+    }
+    test('GRD-04: copy names both percentages', () {
+      expect(
+        AttemptReviewCopy.regraded(
+          fromRaw: 12,
+          fromPct: 60,
+          raw: 14,
+          total: 20,
+          pct: 70,
+        ),
+        'Your score went up from 60% to 70% after a question was corrected.',
+      );
+    });
+    test('GRD-04: equal rounded percentages fall back to raw counts', () {
+      expect(
+        AttemptReviewCopy.regraded(
+          fromRaw: 8,
+          fromPct: 66.7,
+          raw: 9,
+          total: 12,
+          pct: 67.2,
+        ),
+        'Your score went up from 8 to 9 out of 12 after a question was '
+        'corrected.',
+      );
+    });
+    for (final width in [360.0, 1280.0]) {
+      for (final regraded in [true, false]) {
+        testWidgets('GRD-04: line present=$regraded at $width and 2x text', (
+          tester,
+        ) async {
+          tester.view.physicalSize = Size(width, 800);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final rpc = FakeRpc()
+            ..response = payload(
+              regraded ? {'from_raw': 12, 'from_pct': 60} : null,
+            );
+          final cubit = AttemptReviewCubit(
+            AttemptReviewRepositoryImpl(
+              AttemptReviewRemoteDataSource(rpc.call),
+            ),
+          );
+          addTearDown(cubit.close);
+          await cubit.load('a1');
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: Scaffold(
+                body: BlocProvider.value(
+                  value: cubit,
+                  child: const AttemptReviewView(attemptId: 'a1'),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(
+            find.text(
+              'Your score went up from 60% to 70% after a question was '
+              'corrected.',
+            ),
+            regraded ? findsOneWidget : findsNothing,
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
 }

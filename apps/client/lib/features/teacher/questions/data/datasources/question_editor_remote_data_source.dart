@@ -3,8 +3,10 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/features/teacher/questions/data/models/question_draft_model.dart';
+import 'package:sat_east_client/features/teacher/questions/data/models/regrade_models.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/question_draft.dart';
 import 'package:sat_east_client/features/teacher/questions/domain/entities/question_save_result.dart';
+import 'package:sat_east_client/features/teacher/questions/domain/entities/regrade.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class QuestionEditorRemoteDataSource {
@@ -18,6 +20,16 @@ class QuestionEditorRemoteDataSource {
         'p_row': questionDraftToJson(draft),
         'p_expected_version': draft.version,
       }, questionSaveResultFromJson);
+  Future<Result<RegradePreview>> regradePreview(String id) => _call(
+    'teacher_regrade_preview',
+    {'p_question_id': id},
+    regradePreviewFromJson,
+  );
+  Future<Result<RegradeResult>> regrade(String id, int version) => _call(
+    'teacher_regrade_question',
+    {'p_question_id': id, 'p_expected_version': version},
+    regradeResultFromJson,
+  );
   Future<Result<T>> _call<T>(
     String fn,
     Map<String, Object?> params,

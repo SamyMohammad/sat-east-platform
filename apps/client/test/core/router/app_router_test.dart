@@ -43,6 +43,7 @@ import 'package:sat_east_client/features/teacher/notes/presentation/cubit/teache
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_bank_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_editor_cubit.dart';
 import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_import_cubit.dart';
+import 'package:sat_east_client/features/teacher/questions/presentation/cubit/question_regrade_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/cubit/delete_student_cubit.dart';
 import 'package:sat_east_client/features/teacher/settings/presentation/cubit/teacher_settings_cubit.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
@@ -207,6 +208,9 @@ void main() {
       )
       ..registerFactory<QuestionEditorCubit>(
         () => QuestionEditorCubit(FakeEditorRepository(), FakeBankRepository()),
+      )
+      ..registerFactory<QuestionRegradeCubit>(
+        () => QuestionRegradeCubit(FakeEditorRepository()),
       );
   });
   tearDown(() => getIt.unregister<TeacherNotesCubit>());
@@ -217,6 +221,7 @@ void main() {
   tearDown(() => getIt.unregister<QuestionImportCubit>());
   tearDown(() => getIt.unregister<QuestionBankCubit>());
   tearDown(() => getIt.unregister<QuestionEditorCubit>());
+  tearDown(() => getIt.unregister<QuestionRegradeCubit>());
   tearDown(() => getIt.unregister<MockOverviewCubit>());
   tearDown(() => getIt.unregister<MockFormCubit>());
 
