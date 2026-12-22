@@ -1,6 +1,6 @@
 # Student identity stamped into notes PDFs (SEC-12)
 
-**Date:** 2026-12-22 · **Status:** Draft, stamp style waiting for the owner · **Related:** SEC-02, [PDF spike](../../spikes/2026-10-08-pdf-viewer.md), [notes design](2026-10-24-p1-l3-notes-design.md), `docs/07` §1.2 and §8
+**Date:** 2026-12-22 · **Status:** Stamp style A approved by the owner (2026-12-22); not implemented yet · **Related:** SEC-02, [PDF spike](../../spikes/2026-10-08-pdf-viewer.md), [notes design](2026-10-24-p1-l3-notes-design.md), `docs/07` §1.2 and §8
 
 ## Goal
 
@@ -12,10 +12,9 @@ receives a copy with their identity inside the file, so a leaked copy names its 
 
 - Every page a student receives carries their name and short id (first 6 hex digits of the user id,
   the same id shown on videos).
-- **Style A (recommended):** a light diagonal line across the page plus a small footer line. The
-  app overlay is removed for students, because two watermarks on one page are hard to read.
-- **Style B:** the footer line only, and the app overlay stays. Easier to read, but a leaked file
-  can be cropped clean.
+- The stamp is a light diagonal line across the page plus a small footer line. The app overlay is
+  removed for students, because two watermarks on one page are hard to read. (Rejected: a footer
+  only, which can be cropped off a leaked file.)
 - A name the PDF font cannot draw (for example an Arabic name) is left out and the short id alone is
   printed. The library otherwise drops such characters without an error.
 - Teachers get the original file.
@@ -33,7 +32,7 @@ receives a copy with their identity inside the file, so a leaked copy names its 
 | Upload check | Before a note is confirmed, the server does a trial stamp. A file it cannot stamp (encrypted, damaged, too heavy) is refused while the teacher is still on the screen |
 | Client | Notes data source calls the function. The cache uses new box names and deletes the old ones, which hold clean copies |
 
-## Measurements (local, Deno, library 2.11.1, style A)
+## Measurements (local, Deno, library 2.11.1)
 
 Edge Function limits: 2 s CPU per request, 256 MB memory. The upload limit is `notes_max_mb` = 20.
 
@@ -52,7 +51,7 @@ Egress stays at about one download per note per device, because the stamped copy
 ## Limits
 
 - Someone with a PDF editor can remove the stamp. It deters and traces ordinary sharing.
-- Screenshots and photos still work; they carry the stamp in style A.
+- Screenshots and photos still work; they carry the stamp.
 - Copies downloaded before this ships stay clean.
 
 ## Tests
