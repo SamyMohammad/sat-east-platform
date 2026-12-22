@@ -45,7 +45,7 @@ const _notes = [
   TopicNote(
     assetId: 'n1',
     title: 'Linear equations notes',
-    subtopicTitle: subtopic,
+    subtopicTitle: 'Linear equations',
     pageCount: 14,
   ),
 ];
