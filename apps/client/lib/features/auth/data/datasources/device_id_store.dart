@@ -8,6 +8,10 @@ class DeviceIdStore {
 
   static const _key = 'id';
 
+  /// Request header that tells the server which install a call comes from
+  /// (docs/07 §8). Its value equals the fingerprint sent to register-device.
+  static const headerName = 'x-device-id';
+
   static final _validId = RegExp(r'^[0-9a-f]{32}$');
 
   final Box<String> _box;
@@ -21,6 +25,12 @@ class DeviceIdStore {
     // Concurrent first reads share one generation.
     return _pending ??= _generate().whenComplete(() => _pending = null);
   }
+
+  /// Global headers for `Supabase.initialize(headers: ...)`, so every rest,
+  /// storage and functions call carries [headerName].
+  Future<Map<String, String>> requestHeaders() async => {
+    headerName: await read(),
+  };
 
   Future<String> _generate() async {
     final random = Random.secure();

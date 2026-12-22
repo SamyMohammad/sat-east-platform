@@ -20,6 +20,11 @@ class FakeDeviceIdStore implements DeviceIdStore {
     if (error != null) throw error!;
     return id;
   }
+
+  @override
+  Future<Map<String, String>> requestHeaders() async => {
+    DeviceIdStore.headerName: await read(),
+  };
 }
 
 class FakeDeviceInfo implements DeviceInfo {

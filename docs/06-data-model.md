@@ -299,7 +299,7 @@ dashboard or an Edge Function. Agreed in row 3 (docs/15 §1, 2026-10-07).
 | courses, units, topics, subtopics | select published (PAY-01 public catalogue) | same |
 | prices | select active, course published | same |
 | profiles | — | select own; update own `full_name, phone, country, school, grade, timezone` only |
-| devices | — | select own (writes: `register-device` EF) |
+| devices | — | select own, every column except `device_fingerprint` (column grant; writes: `register-device` EF) |
 | topic_assets, video_chapters | — | select metadata if `has_access_topic`; `storage_path` and `video_provider_id` are not granted (URLs via EF) |
 | skills, subtopic_skills | — | select all (taxonomy) |
 | enrollments | — | select own |

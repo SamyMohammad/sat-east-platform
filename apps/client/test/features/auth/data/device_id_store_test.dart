@@ -60,4 +60,28 @@ void main() {
     final b = await DeviceIdStore(other).read();
     expect(a, isNot(b));
   });
+
+  test(
+    'AUTH-04: the x-device-id header carries the stored install id',
+    () async {
+      final store = DeviceIdStore(box);
+      final headers = await store.requestHeaders();
+      expect(headers.keys, [DeviceIdStore.headerName]);
+      expect(DeviceIdStore.headerName, 'x-device-id');
+      expect(headers[DeviceIdStore.headerName], await store.read());
+    },
+  );
+
+  test(
+    'AUTH-04: the header value is stable across stores on one box',
+    () async {
+      final first = await DeviceIdStore(box).requestHeaders();
+      final second = await DeviceIdStore(box).requestHeaders();
+      expect(second, first);
+      expect(
+        first[DeviceIdStore.headerName],
+        matches(RegExp(r'^[0-9a-f]{32}$')),
+      );
+    },
+  );
 }

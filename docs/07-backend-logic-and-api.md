@@ -334,7 +334,9 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
 ## 8. Device limit (AUTH-04, AUTH-05)
 - The app makes a random install id (16–128 chars `[A-Za-z0-9_-]`) on first launch and keeps it in
   secure storage. On web it goes in localStorage + IndexedDB, which is a weaker guarantee we accept.
-  Every request sends it as `x-device-id`.
+  Every request sends it as `x-device-id`: `main.dart` passes it to `Supabase.initialize(headers: ...)`
+  (`DeviceIdStore.requestHeaders`), so rest, storage and function calls all carry it. It is the same value
+  `register-device` stores as the fingerprint.
 - After login, the client calls `register-device` (EF: App Check → `service_register_device` with the
   verified user id; users cannot call the RPC themselves). Local login therefore needs the Edge
   runtime (`scripts/db-up.ps1 -Functions`). Outcomes:
@@ -351,8 +353,17 @@ No payment gateway. The student pays by InstaPay or a mobile wallet outside the 
   - The client calls `device_status(fingerprint)` (`active | revoked | unknown`) on app resume and
     every minute, and signs out on `revoked`.
   - `has_access` is false when `x-device-id` names a revoked or unknown device for the caller.
-  - A **missing** header is allowed while `settings.device_header_required` is false. That is the
-    default until the client sends the header (A-1). Then the setting flips to true.
+  - These question paths also raise `device_revoked` (via `private.device_allowed()`): everything that
+    calls `private.practice_access` (`get_practice_questions`, `check_practice_answer`, `start_quiz`,
+    `start_homework`, `get_topic`, notes and the review set; free-preview topics included),
+    `private.mock_session` (`start_mock`, `get_mock_session`, `start_mock_module2`) and
+    `get_attempt_review`. The mock branches of `save_answer` and `submit_attempt` are not checked on
+    purpose: a started mock always ends.
+  - A **missing** header is still allowed while `settings.device_header_required` is false, which is the
+    value today. The client now sends the header, and a later change flips the setting to true.
+  - Clients cannot read `devices.device_fingerprint`: authenticated has column-level select on every
+    other column. The fingerprint is only compared inside the `security definer` RPCs and the
+    `register-device` Edge Function.
 - **Teacher (AUTH-05):**
   - `teacher_list_devices(user_id)` lists all devices plus the changes used;
   - `teacher_revoke_device(device_id)` revokes one device;
