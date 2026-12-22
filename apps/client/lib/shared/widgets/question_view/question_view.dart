@@ -238,6 +238,7 @@ class QuestionView extends StatelessWidget {
       QuestionHeader(
         title: title,
         modeLabel: modeLabel,
+        practice: true,
         progressLabel:
             progressLabel ??
             'Rep $rep of $repTarget — Quiz unlocks at $repTarget',

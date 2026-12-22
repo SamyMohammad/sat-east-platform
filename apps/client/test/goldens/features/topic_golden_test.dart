@@ -134,6 +134,15 @@ final _states = <String, TopicDetail>{
       bestScorePct: 60,
     ),
   ),
+  'review_started': _topic(
+    quiz: QuizReviewNeeded(
+      availableAt: DateTime(2026, 10, 18, 12, 30),
+      started: true,
+      answered: 3,
+      total: 8,
+      bestScorePct: 60,
+    ),
+  ),
   'passed_next': _passedNext,
   'passed_no_next': _topic(
     practiceCount: 11,

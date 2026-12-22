@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/practice/domain/entities/practice.dart';
 import 'package:sat_east_client/features/practice/presentation/cubit/practice_cubit.dart';
@@ -137,6 +138,9 @@ void main() {
             as PracticeMode;
     expect(mode.outcomes.first, RepOutcome.answeredEarlier);
     expect(mode.modeLabel, 'Review');
+    // Same bar as practice: a close button and the rep count.
+    expect(find.byIcon(AppIcons.close), findsOneWidget);
+    expect(find.text('2 / 4'), findsOneWidget);
   });
 
   testWidgets('LRN-04: the topic title is the review title when given', (

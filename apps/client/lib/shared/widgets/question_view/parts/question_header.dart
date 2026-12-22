@@ -20,12 +20,16 @@ class QuestionHeader extends StatelessWidget {
     super.key,
     this.current,
     this.outcomes = const [],
+    this.practice = false,
     this.onBack,
     this.trailing,
   });
 
   final String title;
   final String modeLabel;
+
+  /// Uses the practice bar: a close button and one coloured segment per rep.
+  final bool practice;
   final String progressLabel;
   final int done;
   final int total;
@@ -42,7 +46,7 @@ class QuestionHeader extends StatelessWidget {
   );
 
   Widget _build(BuildContext context, double width) {
-    if (modeLabel == 'Practice') return _practice(context, width);
+    if (practice) return _practice(context, width);
     final layout = AppLayout.forWidth(width);
     final wide = layout != AppLayout.compact;
     final theme = Theme.of(context);
