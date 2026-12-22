@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
@@ -97,18 +98,41 @@ class _Engine implements VideoEngine, FullscreenVideoEngine {
   }
 }
 
+class _Observer extends BlocObserver {
+  final errors = <Object>[];
+  @override
+  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
+
+HlsPlayback _grant(String? session, {int resumeS = 12}) => HlsPlayback(
+  hlsUrl: 'https://cdn.test/v.m3u8',
+  expiresAt: DateTime.utc(2030),
+  watermarkName: 'Sara Ali',
+  watermarkShortId: '3FA2C1',
+  resumeS: resumeS,
+  sessionId: session,
+);
+
+const _superseded = Failure<({int pct, bool done})>(
+  AppError('playback_superseded'),
+);
+
 class _Repo implements VideoRepository {
   int requests = 0;
+  final requestSessions = <String?>[];
   final saves = <(String, WatchedSpan, int)>[];
-  Result<VideoPlayback> playback = Success(
-    HlsPlayback(
-      hlsUrl: 'https://cdn.test/v.m3u8',
-      expiresAt: DateTime.utc(2030),
-      watermarkName: 'Sara Ali',
-      watermarkShortId: '3FA2C1',
-      resumeS: 12,
-    ),
-  );
+  final saveSessions = <String?>[];
+  int takeovers = 0;
+  Result<VideoPlayback> playback = Success(_grant('s1'));
+
+  /// Overrides [playback]: a takeover (null session) starts a new session, a
+  /// renewal answers with the session it was given, like the server.
+  bool serverSessions = false;
+  Result<VideoPlayback> Function(String? sessionId)? onRequest;
+  Result<({int pct, bool done})> Function(String? sessionId)? onSave;
   Result<VideoSettings> settings = const Success(
     VideoSettings(progressIntervalS: 15, watermarkMoveS: 7),
   );
@@ -118,8 +142,18 @@ class _Repo implements VideoRepository {
   Completer<Result<VideoPlayback>>? pendingPlayback;
   Completer<Result<({int pct, bool done})>>? pendingSave;
   @override
-  Future<Result<VideoPlayback>> requestPlayback(String assetId) async {
+  Future<Result<VideoPlayback>> requestPlayback(
+    String assetId, {
+    String? sessionId,
+  }) async {
     requests++;
+    requestSessions.add(sessionId);
+    if (sessionId == null) takeovers++;
+    final custom = onRequest;
+    if (custom != null) return custom(sessionId);
+    if (serverSessions) {
+      return Success(_grant(sessionId ?? 's$takeovers'));
+    }
     return pendingPlayback?.future ?? playback;
   }
 
@@ -129,10 +163,12 @@ class _Repo implements VideoRepository {
   Future<Result<({int pct, bool done})>> saveProgress(
     String assetId,
     WatchedSpan span,
-    int positionS,
-  ) async {
+    int positionS, {
+    String? sessionId,
+  }) async {
     saves.add((assetId, span, positionS));
-    return pendingSave?.future ?? progress;
+    saveSessions.add(sessionId);
+    return pendingSave?.future ?? onSave?.call(sessionId) ?? progress;
   }
 }
 
@@ -148,7 +184,11 @@ void main() {
   late VideoPlayerCubit cubit;
   late List<_Timer> timers;
   late DateTime now;
+  late _Observer observer;
+  final previousObserver = Bloc.observer;
   setUp(() {
+    observer = _Observer();
+    Bloc.observer = observer;
     repo = _Repo();
     engine = _Engine();
     timers = [];
@@ -169,6 +209,7 @@ void main() {
   tearDown(() async {
     await cubit.close();
     await engine.disposeStreams();
+    Bloc.observer = previousObserver;
   });
   Future<void> load() => cubit.load('v', VideoProvider.r2Hls);
   void advance() {
@@ -201,15 +242,7 @@ void main() {
     repo.playback = const Failure(AppError('video_needed'));
     await load();
     expect((cubit.state as VideoPlayerError).code, 'video_needed');
-    repo.playback = Success(
-      HlsPlayback(
-        hlsUrl: 'https://cdn.test/v.m3u8',
-        expiresAt: DateTime.utc(2030),
-        watermarkName: 'Sara Ali',
-        watermarkShortId: '3FA2C1',
-        resumeS: 0,
-      ),
-    );
+    repo.playback = Success(_grant('s1', resumeS: 0));
     await cubit.retry();
     expect(cubit.state, isA<VideoPlayerReady>());
   });
@@ -450,5 +483,181 @@ void main() {
     await cubit.toggleFullscreen();
     await cubit.toggleFullscreen();
     expect(engine.fullscreen, isFalse);
+  });
+
+  group('SEC-11: one video at a time', () {
+    test('load takes the stream over and saves carry its session', () async {
+      await load();
+      expect(repo.requestSessions, [null]);
+      advance();
+      tick();
+      await _drain();
+      expect(repo.saveSessions, ['s1']);
+    });
+    test('recovery renews the held session, twice in a row', () async {
+      repo.serverSessions = true;
+      await load();
+      for (var i = 0; i < 2; i++) {
+        engine.errors.add(const AppError('internal'));
+        await _drain();
+      }
+      expect(repo.requestSessions, [null, 's1', 's1']);
+      expect(repo.takeovers, 1);
+      expect((cubit.state as VideoPlayerReady).playback.sessionId, 's1');
+      advance();
+      tick();
+      await _drain();
+      expect(repo.saveSessions, ['s1']);
+    });
+    test('a stall renews the session and never takes over', () async {
+      repo.serverSessions = true;
+      await load();
+      engine.statuses.add(EngineStatus.playing);
+      now = now.add(const Duration(seconds: 10));
+      tick();
+      await _drain();
+      expect(repo.requestSessions, [null, 's1']);
+    });
+    test('recovery refused as superseded stops without a takeover', () async {
+      repo.serverSessions = true;
+      await load();
+      repo.onRequest = (_) => const Failure(AppError('playback_superseded'));
+      engine.errors.add(const AppError('internal'));
+      await _drain();
+      expect((cubit.state as VideoPlayerError).code, 'playback_superseded');
+      expect(repo.takeovers, 1);
+      expect(engine.pauses, greaterThan(0));
+      expect(observer.errors, isEmpty);
+    });
+    test('a heartbeat refused as superseded stops playback at once', () async {
+      await load();
+      repo.onSave = (_) => _superseded;
+      engine.statuses.add(EngineStatus.playing);
+      advance();
+      tick();
+      await _drain();
+      expect((cubit.state as VideoPlayerError).code, 'playback_superseded');
+      expect(engine.pauses, greaterThan(0));
+      expect(timers.every((timer) => !timer.isActive), isTrue);
+      expect(observer.errors, isEmpty);
+      // Nothing more is sent for the refused session, even after a seek.
+      final saves = repo.saves.length;
+      tick();
+      await _drain();
+      await cubit.close();
+      expect(repo.saves, hasLength(saves));
+      expect(observer.errors, isEmpty);
+    });
+    test('a superseded save during close is not reported', () async {
+      await load();
+      advance();
+      repo.onSave = (_) => _superseded;
+      await cubit.close();
+      expect(repo.saves, hasLength(1));
+      expect(observer.errors, isEmpty);
+    });
+    test('Play here takes the stream over with a new session', () async {
+      repo.serverSessions = true;
+      await load();
+      repo.onSave = (_) => _superseded;
+      engine.statuses.add(EngineStatus.playing);
+      advance();
+      tick();
+      await _drain();
+      expect(cubit.state, isA<VideoPlayerError>());
+      repo.onSave = null;
+      await cubit.retry();
+      expect(repo.requestSessions, [null, null]);
+      final ready = cubit.state as VideoPlayerReady;
+      expect(ready.playback.sessionId, 's2');
+      engine.positions.add(12);
+      for (var s = 13; s <= 20; s++) {
+        engine.positions.add(s.toDouble());
+      }
+      tick();
+      await _drain();
+      expect(repo.saveSessions.last, 's2');
+    });
+    test('the old session flush never surfaces into the new load', () async {
+      repo.serverSessions = true;
+      await load();
+      advance();
+      repo.pendingSave = Completer();
+      tick();
+      await _drain();
+      final states = <VideoPlayerState>[];
+      final subscription = cubit.stream.listen(states.add);
+      final loading = cubit.load('w');
+      await _drain();
+      repo.pendingSave!.complete(_superseded);
+      await loading;
+      await Future<void>.delayed(Duration.zero);
+      await subscription.cancel();
+      expect(states.whereType<VideoPlayerError>(), isEmpty);
+      expect(cubit.state, isA<VideoPlayerReady>());
+      expect(observer.errors, isEmpty);
+      expect(repo.requestSessions, [null, null]);
+    });
+    test(
+      'a failed flush of the old session does not fail the new load',
+      () async {
+        repo.serverSessions = true;
+        await load();
+        advance();
+        repo.onSave = (_) => const Failure(AppError('network'));
+        final states = <VideoPlayerState>[];
+        final subscription = cubit.stream.listen(states.add);
+        await cubit.load('w');
+        await Future<void>.delayed(Duration.zero);
+        await subscription.cancel();
+        expect(states.whereType<VideoPlayerError>(), isEmpty);
+        expect(cubit.state, isA<VideoPlayerReady>());
+      },
+    );
+    test(
+      'playing with watched ground replayed still sends each heartbeat',
+      () async {
+        await load();
+        engine.statuses.add(EngineStatus.playing);
+        advance();
+        tick();
+        await _drain();
+        // The server already holds 12..26. Seek back and replay it.
+        cubit.seek(12);
+        await _drain();
+        for (var s = 12; s <= 26; s++) {
+          engine.positions.add(s.toDouble());
+        }
+        tick();
+        await _drain();
+        expect(repo.saves.map((s) => (s.$2.fromS, s.$2.toS)), [
+          (12, 26),
+          (12, 26),
+        ]);
+      },
+    );
+    test(
+      'a throttled player with no counted span still sends a keep-alive',
+      () async {
+        await load();
+        engine.statuses.add(EngineStatus.playing);
+        // Events two seconds apart (a throttled tab) are never contiguous.
+        [14.0, 16.0, 18.0, 20.0].forEach(engine.positions.add);
+        tick();
+        await _drain();
+        expect(repo.saves, hasLength(1));
+        expect(
+          (repo.saves.single.$2.fromS, repo.saves.single.$2.toS),
+          (20, 20),
+        );
+        expect(repo.saveSessions, ['s1']);
+      },
+    );
+    test('a paused player sends no keep-alive', () async {
+      await load();
+      tick();
+      await _drain();
+      expect(repo.saves, isEmpty);
+    });
   });
 }

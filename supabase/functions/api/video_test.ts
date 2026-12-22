@@ -7,12 +7,14 @@ const ASSET = '40000000-0000-0000-0000-000000000001';
 const PREFIX = `videos/${ASSET}`;
 const SECRET = 'test-video-secret-only';
 const KEY = Uint8Array.from({ length: 16 }, (_, i) => i);
+const SESSION = '50000000-0000-0000-0000-000000000001';
+const OTHER_SESSION = '50000000-0000-0000-0000-000000000002';
 const PAYLOAD: TokenPayload = {
-  k: 'p', a: ASSET, u: 'student', t: 1000, e: 15400,
+  k: 'p', a: ASSET, u: 'student', s: SESSION, t: 1000, e: 15400,
   key_ttl_s: 300, playlist_ttl_s: 14400,
 };
 const GRANT = {
-  ok: true, provider: 'r2_hls', asset_id: ASSET, user_id: 'student',
+  ok: true, provider: 'r2_hls', asset_id: ASSET, user_id: 'student', session_id: SESSION,
   watermark: { name: 'Student', short_id: 'ABC123' },
   key_ttl_s: 300, playlist_ttl_s: 14400, resume_s: 45,
 };
@@ -21,6 +23,8 @@ type RpcResult = Awaited<ReturnType<Caller['rpc']>>;
 function setup(options: {
   signedIn?: boolean;
   rpc?: (fn: string) => RpcResult;
+  /** Result of the service-role stream check; 'throw' simulates a database error. */
+  streamCurrent?: boolean | 'throw';
   appCheck?: Deps['appCheck'];
   media?: string;
   storageError?: 'list' | 'delete' | 'get';
@@ -56,6 +60,11 @@ function setup(options: {
     adminRpc: () => Promise.resolve({ data: { status: 'ok', device_id: 'd1' }, error: null }),
     video: options.missingVideo ? undefined : {
       secret: SECRET, supabaseUrl: 'https://project.supabase.co', now: () => clock.now,
+      streamCurrent: (userId, id, session) => {
+        events.push(`stream:${userId}:${id}:${session}`);
+        if (options.streamCurrent === 'throw') throw new Error('SECRET_DB_DETAIL');
+        return Promise.resolve(options.streamCurrent ?? true);
+      },
       serviceKey: (id) => {
         events.push(`key:${id}`);
         return Promise.resolve(options.missingKey ? null : { key: KEY, prefix: PREFIX });
@@ -104,12 +113,119 @@ Deno.test('SEC-01: OTP uses configured Supabase URL and embeds grant TTLs in sig
   assertMatch(body.hls_url, /^https:\/\/project\.supabase\.co\/functions\/v1\/api\/v\/[^/]+\/master\.m3u8$/);
   assertEquals(body, {
     provider: 'r2_hls', hls_url: body.hls_url, expires_at: 15400,
-    watermark: GRANT.watermark, resume_s: 45,
+    watermark: GRANT.watermark, resume_s: 45, session_id: SESSION,
   });
   const token = body.hls_url.split('/').at(-2);
   assertEquals(await verifyToken(token, SECRET, 1000), PAYLOAD);
-  assertEquals(s.calls, [{ fn: 'video_playback_grant', args: { p_asset_id: ASSET } }]);
+  assertEquals(s.calls, [{ fn: 'video_playback_grant', args: { p_asset_id: ASSET, p_session_id: null } }]);
   assertEquals(s.events, ['auth', 'video_playback_grant']);
+});
+
+Deno.test('SEC-11: a renewal passes the session to the grant and the token carries it', async () => {
+  const s = setup();
+  const res = await s.post('video-otp', { asset_id: ASSET, session_id: SESSION.toUpperCase() });
+  assertEquals(res.status, 200);
+  assertEquals(s.calls, [{ fn: 'video_playback_grant', args: { p_asset_id: ASSET, p_session_id: SESSION } }]);
+  const body = await res.json();
+  assertEquals(body.session_id, SESSION);
+  assertEquals((await verifyToken(body.hls_url.split('/').at(-2), SECRET, 1000))?.s, SESSION);
+});
+
+for (const session_id of ['not-a-uuid', 5, null, '', {}]) {
+  Deno.test(`SEC-11: session_id ${JSON.stringify(session_id)} is invalid_input before any RPC`, async () => {
+    const s = setup();
+    const res = await s.post('video-otp', { asset_id: ASSET, session_id });
+    assertEquals([res.status, (await res.json()).error.code], [400, 'invalid_input']);
+    assertEquals(s.calls, []);
+  });
+}
+
+Deno.test('SEC-11: a superseded renewal returns playback_superseded and signs nothing', async () => {
+  const s = setup({ rpc: () => ({ data: { ok: false, error: 'playback_superseded' }, error: null }) });
+  const res = await s.post('video-otp', { asset_id: ASSET, session_id: SESSION });
+  assertEquals([res.status, (await res.json()).error.code], [409, 'playback_superseded']);
+  const raised = setup({ rpc: () => ({ data: null, error: { message: 'playback_superseded' } }) });
+  assertEquals((await raised.post('video-otp', { asset_id: ASSET, session_id: SESSION })).status, 409);
+});
+
+Deno.test('SEC-11: a staff grant has a null session and signs a token that skips the stream check', async () => {
+  const s = setup({ rpc: () => ({ data: { ...GRANT, session_id: null }, error: null }) });
+  const res = await s.post();
+  assertEquals(res.status, 200);
+  const body = await res.json();
+  assertEquals(body.session_id, null);
+  const token = body.hls_url.split('/').at(-2);
+  assertEquals((await verifyToken(token, SECRET, 1000))?.s, null);
+  const key = await s.get(token, 'key');
+  assertEquals(key.status, 200);
+  assertEquals((await s.get(token, 'master.m3u8')).status, 200);
+  assertEquals(s.events.some((e) => e.startsWith('stream:')), false);
+});
+
+for (const [name, grant] of [
+  ['missing session_id', (() => { const { session_id: _unused, ...rest } = GRANT; return rest; })()],
+  ['non-uuid session_id', { ...GRANT, session_id: 'abc' }],
+  ['numeric session_id', { ...GRANT, session_id: 7 }],
+] as const) {
+  Deno.test(`SEC-11: a grant with ${name} is rejected`, async () => {
+    const s = setup({ rpc: () => ({ data: grant, error: null }) });
+    assertEquals((await s.post()).status, 500);
+  });
+}
+
+Deno.test('SEC-11: a renewed grant must return the same session', async () => {
+  const s = setup({ rpc: () => ({ data: { ...GRANT, session_id: OTHER_SESSION }, error: null }) });
+  assertEquals((await s.post('video-otp', { asset_id: ASSET, session_id: SESSION })).status, 500);
+});
+
+Deno.test('SEC-11: the key route refuses a superseded session before reading the key', async () => {
+  const s = setup({ streamCurrent: false });
+  const res = await s.get(await signToken(PAYLOAD, SECRET), 'key');
+  assertEquals([res.status, (await res.json()).error.code], [409, 'playback_superseded']);
+  assertEquals(res.headers.get('cache-control'), 'no-store');
+  assertEquals(s.events, [`stream:student:${ASSET}:${SESSION}`]);
+});
+
+Deno.test('SEC-11: master and media playlists refuse a superseded session before reading storage', async () => {
+  const s = setup({ streamCurrent: false });
+  const token = await signToken(PAYLOAD, SECRET);
+  for (const file of ['master.m3u8', '540p.m3u8']) {
+    const res = await s.get(token, file);
+    assertEquals([res.status, (await res.json()).error.code], [409, 'playback_superseded']);
+  }
+  assertEquals(s.events.some((e) => e.startsWith('get:') || e.startsWith('sign:') || e.startsWith('key:')), false);
+});
+
+Deno.test('SEC-11: a current session reads the key and playlists after the stream check', async () => {
+  const s = setup({ streamCurrent: true });
+  const token = await signToken(PAYLOAD, SECRET);
+  assertEquals((await s.get(token, 'key')).status, 200);
+  assertEquals((await s.get(token, 'master.m3u8')).status, 200);
+  assertEquals(s.events.slice(0, 2), [`stream:student:${ASSET}:${SESSION}`, `key:${ASSET}`]);
+});
+
+Deno.test('SEC-11: a stream check database error fails closed and leaks nothing', async () => {
+  const s = setup({ streamCurrent: 'throw' });
+  const token = await signToken(PAYLOAD, SECRET);
+  for (const file of ['key', 'master.m3u8', '540p.m3u8']) {
+    const res = await s.get(token, file);
+    assertEquals([res.status, (await res.json()).error.code], [500, 'internal']);
+  }
+  assertEquals(s.events.some((e) => e.startsWith('get:') || e.startsWith('key:')), false);
+  assertEquals(JSON.stringify(s.reports).includes('SECRET_DB_DETAIL'), false);
+});
+
+Deno.test('SEC-11: a token with a missing, malformed or non-string session is refused', async () => {
+  const { s: _unused, ...withoutSession } = PAYLOAD;
+  for (const bad of [withoutSession, { ...PAYLOAD, s: 'abc' }, { ...PAYLOAD, s: 5 }, { ...PAYLOAD, s: '' }]) {
+    const s = setup();
+    const token = await rawToken(bad);
+    assertEquals((await s.get(token, 'key')).status, 403);
+    assertEquals((await s.get(token, 'master.m3u8')).status, 403);
+    assertEquals(s.events, []);
+    assertEquals(await verifyToken(token, SECRET, 1000), null);
+  }
+  assertEquals((await verifyToken(await rawToken({ ...PAYLOAD, s: null }), SECRET, 1000))?.s, null);
 });
 
 Deno.test('VID-01: a legacy YouTube grant is rejected', async () => {
@@ -204,7 +320,7 @@ Deno.test('SEC-01: media segments use canonical prefix and token playlist TTL; k
   const text = await res.text();
   assert(text.includes('URI="key"'));
   assert(text.includes(`https://r2.test/${PREFIX}/clip_000.ts?signed`));
-  assertEquals(s.events, [`get:${PREFIX}/540p.m3u8`, `sign:${PREFIX}/clip_000.ts:14400`]);
+  assertEquals(s.events, [`stream:student:${ASSET}:${SESSION}`, `get:${PREFIX}/540p.m3u8`, `sign:${PREFIX}/clip_000.ts:14400`]);
 });
 
 Deno.test('SEC-01: malformed filenames never reach storage', async () => {

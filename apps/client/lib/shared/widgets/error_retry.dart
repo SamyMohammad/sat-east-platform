@@ -15,6 +15,7 @@ class ErrorRetry extends StatelessWidget {
     super.key,
     this.illustration = AppIllustrationName.offline,
     this.isRetrying = false,
+    this.retryLabel = 'Retry',
     this.secondaryLabel,
     this.onSecondary,
   }) : assert(
@@ -27,6 +28,7 @@ class ErrorRetry extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
   final bool isRetrying;
+  final String retryLabel;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
 
@@ -39,7 +41,7 @@ class ErrorRetry extends StatelessWidget {
     message: message,
     actions: [
       LoadingButton(
-        label: 'Retry',
+        label: retryLabel,
         icon: AppIcons.retry,
         onPressed: onRetry,
         isLoading: isRetrying,

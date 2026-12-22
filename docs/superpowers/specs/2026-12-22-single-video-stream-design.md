@@ -1,6 +1,6 @@
 # One video at a time per account (SEC-11)
 
-**Date:** 2026-12-22 · **Status:** Behaviour approved by the owner (2026-12-22: "last device wins"); implementation not started · **Related:** [capture hardening](2026-12-16-capture-protection-hardening-design.md), [ADR-002](../../adr/ADR-002-video-hosting.md), `docs/07` §8
+**Date:** 2026-12-22 · **Status:** Behaviour approved by the owner (2026-12-22: "last device wins"); implemented in the SEC-11 PR · **Related:** [capture hardening](2026-12-16-capture-protection-hardening-design.md), [ADR-002](../../adr/ADR-002-video-hosting.md), `docs/07` §8
 
 ## Goal
 

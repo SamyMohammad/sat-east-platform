@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_settings.dart';
+import 'package:sat_east_client/features/video/domain/entities/watched_span.dart';
 import 'package:sat_east_client/features/video/domain/repositories/video_repository.dart';
 import 'package:sat_east_client/features/video/domain/services/progress_tracker.dart';
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
@@ -32,6 +33,12 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
   DateTime? _lastMovement;
   String? _assetId;
   VideoProvider? _provider;
+
+  /// The stream session of the current grant (SEC-11); null for staff.
+  String? _sessionId;
+
+  /// A session the server refused: its remaining spans are never sent.
+  String? _supersededSession;
   int _intervalS = 0;
   double _positionS = 0;
   int _generation = 0;
@@ -54,7 +61,9 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     _stopTimers();
     await _cancelSubscriptions();
     if (!_active || generation != _generation) return;
-    await _flush();
+    // The old session's pending spans go first, under the previous generation
+    // so a refusal can never surface as an error of this new load.
+    await _flush(generation: generation - 1);
     if (!_active || generation != _generation) return;
     final oldEngine = _engine;
     _engine = null;
@@ -62,6 +71,7 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     if (!_active || generation != _generation) return;
     _assetId = assetId;
     _provider = provider;
+    _sessionId = null;
     _recoveries.clear();
     _recovering = false;
     _tracker = null;
@@ -83,6 +93,7 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       return;
     }
     final playback = (result as Success<VideoPlayback>).value;
+    _sessionId = playback.sessionId;
     final actualProvider = switch (playback) {
       HlsPlayback() => VideoProvider.r2Hls,
     };
@@ -113,7 +124,7 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       ),
     );
     _heartbeat = periodic(Duration(seconds: _intervalS), (_) {
-      if (_active) unawaited(_flush());
+      if (_active) unawaited(_flush(keepAlive: true));
     });
     _watchdog = periodic(const Duration(seconds: 1), (_) {
       final current = state;
@@ -228,27 +239,50 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     }
   }
 
+  /// Also what "Play here" does: loading takes the stream over.
   Future<void> retry() async {
     final id = _assetId;
     if (id != null && _active) await load(id, _provider);
   }
 
-  Future<void> _flush() {
+  /// Sends the pending spans. [generation] is the load the spans belong to.
+  /// [keepAlive] is the heartbeat: a playing player with nothing pending still
+  /// sends an empty span, so the server notices when this stream was replaced
+  /// (the tracker counts nothing when position events arrive further than one
+  /// second apart, as in a throttled background tab).
+  Future<void> _flush({int? generation, bool keepAlive = false}) {
     final tracker = _tracker;
     final id = _assetId;
-    if (isClosed || tracker == null || id == null || !tracker.hasPending) {
-      return _saveQueue;
-    }
-    final spans = tracker.takeSpans();
+    if (isClosed || tracker == null || id == null) return _saveQueue;
+    var spans = tracker.hasPending
+        ? tracker.takeSpans()
+        : const <WatchedSpan>[];
     final position = _positionS.floor();
-    final generation = _generation;
+    if (spans.isEmpty && keepAlive && _isPlaying) {
+      spans = [WatchedSpan(fromS: position, toS: position)];
+    }
+    if (spans.isEmpty) return _saveQueue;
+    final forGeneration = generation ?? _generation;
+    // Taken now: a later load must not retarget these spans to a new session.
+    final session = _sessionId;
     return _saveQueue = _saveQueue.then((_) async {
       for (final span in spans) {
         if (isClosed) return;
-        final result = await _repo.saveProgress(id, span, position);
-        if (!_active || generation != _generation) {
+        if (session != null && session == _supersededSession) return;
+        final result = await _repo.saveProgress(
+          id,
+          span,
+          position,
+          sessionId: session,
+        );
+        if (!_active || forGeneration != _generation) {
           if (result case Failure(:final error)) {
-            addError(AppError(error.code), StackTrace.current);
+            if (error.code == ErrorCodes.playbackSuperseded) {
+              // Expected: nothing to show and nothing to report.
+              _supersededSession = session;
+            } else {
+              addError(AppError(error.code), StackTrace.current);
+            }
           }
           continue;
         }
@@ -288,10 +322,16 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       _recovering = false;
       return;
     }
-    final result = await _repo.requestPlayback(id);
+    // Renew the session we hold: recovery must never take the stream over.
+    final result = await _repo.requestPlayback(id, sessionId: _sessionId);
     if (!_active || generation != _generation) return;
     if (result case Failure(:final error)) {
       _fail(error.code);
+      return;
+    }
+    // A heartbeat may have stopped the player while the renewal was in flight.
+    if (state is! VideoPlayerReady) {
+      _recovering = false;
       return;
     }
     final playback = _withResume(
@@ -324,10 +364,21 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     }
   }
 
+  bool get _isPlaying {
+    final current = state;
+    return current is VideoPlayerReady &&
+        current.status == EngineStatus.playing;
+  }
+
   void _fail(String code) {
     if (!_active) return;
     _stopTimers();
     _recovering = false;
+    if (code == ErrorCodes.playbackSuperseded) {
+      // Stop at once and send nothing more for this session.
+      _supersededSession = _sessionId;
+      _tracker = null;
+    }
     emit(VideoPlayerError(code));
     _engine?.pause();
   }
@@ -386,5 +437,6 @@ VideoPlayback _withResume(VideoPlayback playback, int resumeS) =>
         watermarkName: playback.watermarkName,
         watermarkShortId: playback.watermarkShortId,
         resumeS: resumeS,
+        sessionId: playback.sessionId,
       ),
     };

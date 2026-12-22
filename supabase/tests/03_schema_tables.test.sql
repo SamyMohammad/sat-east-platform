@@ -21,7 +21,7 @@ select tables_are('public', array[
 ], 'public tables match docs/06 §3');
 
 select tables_are('private', array['question_keys','video_keys','rate_limits','order_emails','account_deletions',
-                              'analytics_events'],
+                              'analytics_events','video_streams','video_stream_switches'],
   'secret tables live only in private');
 
 select * from finish();

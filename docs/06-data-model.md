@@ -146,6 +146,10 @@ topic_assets(id uuid pk, topic_id fk, subtopic_id uuid null,
 video_chapters(id uuid pk, asset_id fk, subtopic_id fk, start_s int, label text)
 private.video_keys(asset_id uuid pk fk topic_assets, key bytea not null,  -- AES-128 HLS key (ADR-002)
   r2_prefix text not null, created_at timestamptz)                  -- served only via video-otp
+private.video_streams(user_id uuid pk fk profiles cascade, session_id uuid, asset_id fk topic_assets cascade,
+  device_id fk devices set null, started_at, last_seen_at)  -- SEC-11: the one live stream per student; RPC access only
+private.video_stream_switches(id bigint identity pk, user_id fk profiles cascade, from_device_id fk devices set null,
+  to_device_id fk devices set null, created_at)  -- SEC-11: a different device took a live stream; teacher view is SEC-09
 
 skills(id uuid pk, code text unique,  -- e.g. ALG.LIN.PARALLEL_PERP
   name text, domain text,              -- Algebra | Advanced Math | PSDA | Geometry & Trig
@@ -367,6 +371,7 @@ overwritten. Defaults come from `13` Q-11 / Q-14 and `07`; the teacher can chang
 | `practice_min` | 10 | Q-11 | practice done (07 §2) |
 | `cooldown_h` | 12 | Q-11 | retry after a failed quiz (`cooldown_active`) |
 | `video_done_pct` | 80 | 07 §2 | video done |
+| `video_stream_active_s` | 45 | SEC-11, 07 §2 | a stream seen this recently counts as live for the device-switch log; hidden, not in the settings screen |
 | `save_grace_s` | 30 | 07 §1 | `save_answer` after the deadline |
 | `ai_daily_cap` | 20 | 07 §6 | AI tutor messages per day |
 | `device_limit` | 2 | Q-14 | `register-device` (07 §8) |

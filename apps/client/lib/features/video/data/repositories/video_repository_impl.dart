@@ -11,15 +11,18 @@ class VideoRepositoryImpl implements VideoRepository {
   final VideoRemoteDataSource _remote;
 
   @override
-  Future<Result<VideoPlayback>> requestPlayback(String assetId) =>
-      _remote.requestPlayback(assetId);
+  Future<Result<VideoPlayback>> requestPlayback(
+    String assetId, {
+    String? sessionId,
+  }) => _remote.requestPlayback(assetId, sessionId: sessionId);
 
   @override
   Future<Result<({int pct, bool done})>> saveProgress(
     String assetId,
     WatchedSpan span,
-    int positionS,
-  ) => _remote.saveProgress(assetId, span, positionS);
+    int positionS, {
+    String? sessionId,
+  }) => _remote.saveProgress(assetId, span, positionS, sessionId: sessionId);
 
   @override
   Future<Result<VideoSettings>> loadSettings() => _remote.loadSettings();

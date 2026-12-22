@@ -11,9 +11,18 @@ void main() {
     ('rate_limited', 'Too many tries. Wait a minute and retry.'),
     ('unsupported', 'Video plays in the web app for now.'),
     ('internal', "Couldn't load the video. Try again."),
+    (
+      'playback_superseded',
+      'This video is playing somewhere else. '
+          'Only one video can play at a time.',
+    ),
   ]) {
     test('LRN-02: $code maps to safe English copy', () {
       expect(VideoCopy.error(code), copy);
     });
   }
+  test('SEC-11: only a superseded stream offers Play here', () {
+    expect(VideoCopy.retryLabel('playback_superseded'), 'Play here');
+    expect(VideoCopy.retryLabel('internal'), 'Retry');
+  });
 }

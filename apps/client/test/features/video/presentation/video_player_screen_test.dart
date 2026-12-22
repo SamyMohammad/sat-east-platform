@@ -38,6 +38,7 @@ void main() {
         watermarkName: 'Sara Ali',
         watermarkShortId: '3FA2C1',
         resumeS: 0,
+        sessionId: null,
       ),
       status: EngineStatus.paused,
       positionS: 0,
@@ -75,6 +76,65 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await states.close();
   });
+  testWidgets(
+    'SEC-11: a superseded stream offers Play here, even from fullscreen',
+    (
+      tester,
+    ) async {
+      final cubit = _Cubit();
+      final states = StreamController<VideoPlayerState>();
+      final ready = VideoPlayerReady(
+        playback: HlsPlayback(
+          hlsUrl: 'https://example.test/master.m3u8',
+          expiresAt: DateTime.utc(2026, 10, 26),
+          watermarkName: 'Sara Ali',
+          watermarkShortId: '3FA2C1',
+          resumeS: 0,
+          sessionId: '11111111-1111-4111-8111-111111111111',
+        ),
+        status: EngineStatus.playing,
+        positionS: 0,
+        durationS: 600,
+        rate: 1,
+        fullscreen: true,
+        done: false,
+        watermarkMoveS: 7,
+      );
+      whenListen(cubit, states.stream, initialState: ready);
+      when(cubit.retry).thenAnswer((_) async {});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: BlocProvider<VideoPlayerCubit>.value(
+            value: cubit,
+            child: VideoPlayerView(
+              topicId: 't',
+              random: Random(1),
+              surfaceBuilder: (_, _) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      states.add(const VideoPlayerError('playback_superseded'));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text(
+          'This video is playing somewhere else. '
+          'Only one video can play at a time.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsNothing);
+      expect(find.text('Play here'), findsOneWidget);
+      expect(find.byType(MovingWatermark), findsNothing);
+      await tester.tap(find.text('Play here'));
+      verify(cubit.retry).called(1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await states.close();
+    },
+  );
   for (final fullscreen in [false, true]) {
     testWidgets(
       'SEC-01: in fullscreen=$fullscreen state '
@@ -87,6 +147,7 @@ void main() {
           watermarkName: 'Sara Ali',
           watermarkShortId: '3FA2C1',
           resumeS: 0,
+          sessionId: null,
         );
         whenListen(
           cubit,
@@ -134,6 +195,7 @@ void main() {
         watermarkName: 'Sara Ali',
         watermarkShortId: '3FA2C1',
         resumeS: 0,
+        sessionId: null,
       );
       whenListen(
         cubit,

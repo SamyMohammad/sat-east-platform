@@ -23,6 +23,15 @@ function videoFromEnv(): Deps['video'] {
     secret, supabaseUrl,
     storage: new R2Storage({ accountId, accessKeyId, secretAccessKey, bucket }),
     now: () => Math.floor(Date.now() / 1000),
+    async streamCurrent(userId, assetId, sessionId) {
+      const admin = createAdminClient({ env: { url: supabaseUrl, secretKeys: { default: serviceRoleKey } } });
+      const { data, error } = await admin.rpc('service_video_stream_current', {
+        p_user_id: userId, p_asset_id: assetId, p_session_id: sessionId,
+      });
+      // Fail closed: an error or anything but a real boolean is never "current".
+      if (error || typeof data !== 'boolean') throw new Error('Video stream check failed.');
+      return data;
+    },
     async serviceKey(assetId) {
       const admin = createAdminClient({ env: { url: supabaseUrl, secretKeys: { default: serviceRoleKey } } });
       const { data, error } = await admin.rpc('service_video_key', { p_asset_id: assetId });

@@ -25,6 +25,7 @@ void main() {
                 'expires_at': 1900000000,
                 'watermark': {'name': 'Sara Ali', 'short_id': '3FA2C1'},
                 'resume_s': 0,
+                'session_id': null,
               };
             },
             rpc: (fn, params) async {
