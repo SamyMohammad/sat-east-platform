@@ -399,6 +399,66 @@ void main() {
       );
     });
 
+    group('PAY-02: confirmation link return-to', () {
+      final webBase = Uri.parse('https://app.example.com/some/path');
+
+      AuthRemoteDataSource web({bool isWeb = true}) => AuthRemoteDataSource(
+        auth,
+        client: MockSupabaseClient(),
+        isWeb: isWeb,
+        baseUri: webBase,
+      );
+
+      Future<void> signUpWith(
+        AuthRemoteDataSource source,
+        String? returnTo, {
+        required String? expectedRedirect,
+      }) async {
+        when(
+          () => auth.signUp(
+            email: 'a@b.co',
+            password: 'pw',
+            data: {'full_name': 'Sam Ali'},
+            emailRedirectTo: expectedRedirect,
+          ),
+        ).thenAnswer((_) async => AuthResponse(user: _user()));
+
+        final result = await source.signUp(
+          email: 'a@b.co',
+          password: 'pw',
+          fullName: 'Sam Ali',
+          returnTo: returnTo,
+        );
+
+        expect(result, isA<Success<SignUpOutcome>>());
+      }
+
+      test('PAY-02: web sends emailRedirectTo with ?next=', () async {
+        await signUpWith(
+          web(),
+          '/catalogue/sat-math/buy',
+          expectedRedirect:
+              'https://app.example.com/?next=%2Fcatalogue%2Fsat-math%2Fbuy',
+        );
+      });
+
+      test('PAY-02: web without returnTo sends no redirect', () async {
+        await signUpWith(web(), null, expectedRedirect: null);
+      });
+
+      test('PAY-02: web with an invalid returnTo sends no redirect', () async {
+        await signUpWith(web(), '//evil.com', expectedRedirect: null);
+      });
+
+      test('PAY-02: non-web sends no redirect', () async {
+        await signUpWith(
+          web(isWeb: false),
+          '/catalogue/sat-math/buy',
+          expectedRedirect: null,
+        );
+      });
+    });
+
     test('P3-2: signIn maps captcha_failed to captcha_failed', () async {
       when(
         () => auth.signInWithPassword(

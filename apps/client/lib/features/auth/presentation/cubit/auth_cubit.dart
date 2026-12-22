@@ -176,6 +176,7 @@ class AuthCubit extends Cubit<AuthState> {
     String password,
     String fullName, {
     String? captchaToken,
+    String? returnTo,
   }) => _guarded((gen) async {
     emit(const AuthBusy());
     final result = await _auth.signUp(
@@ -183,6 +184,7 @@ class AuthCubit extends Cubit<AuthState> {
       password: password,
       fullName: fullName,
       captchaToken: captchaToken,
+      returnTo: returnTo,
     );
     if (_stale(gen)) return;
     switch (result) {

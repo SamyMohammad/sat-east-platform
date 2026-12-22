@@ -484,6 +484,28 @@ void main() {
       expect(cubit.state, const AuthConfirmationSent('a@b.co'));
     });
 
+    test('PAY-02: signUp forwards returnTo to the repository', () async {
+      when(
+        () => auth.signUp(
+          email: 'a@b.co',
+          password: 'pw',
+          fullName: 'Sam Ali',
+          returnTo: '/catalogue/sat-math/buy',
+        ),
+      ).thenAnswer((_) async => const Success(SignUpOutcome.confirmationSent));
+      final cubit = build();
+      addTearDown(cubit.close);
+
+      await cubit.signUp(
+        'a@b.co',
+        'pw',
+        'Sam Ali',
+        returnTo: '/catalogue/sat-math/buy',
+      );
+
+      expect(cubit.state, const AuthConfirmationSent('a@b.co'));
+    });
+
     test('P3-2: reset forwards the token to the repository', () async {
       when(
         () => auth.requestPasswordReset('a@b.co', captchaToken: 'tok'),

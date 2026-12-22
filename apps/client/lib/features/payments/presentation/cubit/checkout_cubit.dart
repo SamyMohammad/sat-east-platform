@@ -257,8 +257,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       emit(const CheckoutFailed(AppError(ErrorCodes.priceUnavailable)));
       return;
     }
-    // The notice is a nicety: if the history cannot be read, show no notice.
-    final orders = await _payments.getMyOrders(courseId: course.id);
+    // The notice and the refund window are niceties: if either cannot be
+    // read, show no notice / the generic refund copy.
+    final (orders, window) = await (
+      _payments.getMyOrders(courseId: course.id),
+      _payments.getRefundWindowHours(),
+    ).wait;
     if (isClosed || version != _loadVersion) return;
     emit(
       CheckoutChoose(
@@ -266,6 +270,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         price: price,
         notice: switch (orders) {
           Success(:final value) => _noticeFor(value, course.id),
+          Failure() => null,
+        },
+        refundWindowHours: switch (window) {
+          Success(:final value) => value,
           Failure() => null,
         },
       ),

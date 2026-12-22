@@ -54,6 +54,9 @@ class PaymentsRepositoryImpl implements PaymentsRepository {
       _notify.notify(orderId, event);
 
   @override
+  Future<Result<int>> getRefundWindowHours() => _remote.getRefundWindowHours();
+
+  @override
   Future<Result<List<Order>>> getMyOrders({String? courseId}) =>
       _remote.getMyOrders(courseId: courseId);
 }

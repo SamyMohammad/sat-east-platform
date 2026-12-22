@@ -18,6 +18,9 @@ typedef ProofUploader =
 /// The signed-in user's id, or null when signed out.
 typedef CurrentUserId = String? Function();
 
+/// Reads the `settings` row for `refund_window_hours` (wired in DI).
+typedef RefundWindowReader = Future<Map<String, dynamic>> Function();
+
 const AppError _malformed = AppError(
   ErrorCodes.internal,
   'malformed rpc payload',
@@ -49,6 +52,7 @@ class PaymentsRemoteDataSource {
     this._rpc,
     this._upload,
     this._userId, {
+    required this._readRefundWindow,
     DateTime Function()? now,
     Random? random,
   }) : _now = now ?? DateTime.now,
@@ -57,6 +61,7 @@ class PaymentsRemoteDataSource {
   final RpcCaller _rpc;
   final ProofUploader _upload;
   final CurrentUserId _userId;
+  final RefundWindowReader _readRefundWindow;
   final DateTime Function() _now;
   final Random _random;
 
@@ -103,6 +108,25 @@ class PaymentsRemoteDataSource {
     _proofErrors,
     (_) {},
   );
+
+  /// The refund window in hours (`settings.refund_window_hours`), readable by
+  /// any signed-in user.
+  Future<Result<int>> getRefundWindowHours() async {
+    try {
+      final value = (await _readRefundWindow())['value'];
+      if (value is! num ||
+          !value.isFinite ||
+          value != value.truncateToDouble() ||
+          value < 1) {
+        return const Failure(_malformed);
+      }
+      return Success(value.toInt());
+    } on PostgrestException catch (e) {
+      return Failure(mapPostgrestException(e));
+    } on Object catch (e) {
+      return Failure(mapUnknownError(e));
+    }
+  }
 
   Future<Result<List<Order>>> getMyOrders({String? courseId}) async {
     try {

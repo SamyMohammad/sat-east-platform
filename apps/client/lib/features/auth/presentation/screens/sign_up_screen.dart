@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/auth/domain/form_rules.dart';
@@ -22,7 +23,11 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({super.key});
+  const SignUpScreen({this.returnTo, super.key});
+
+  /// A checkout path to return to after auth (PAY-02): sent with the sign-up
+  /// (confirmation link) and kept on the links to sign-in.
+  final String? returnTo;
 
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
@@ -81,6 +86,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _password.text,
       _name.text.trim(),
       captchaToken: _captcha.token,
+      returnTo: widget.returnTo,
     );
     // Tokens are single-use, whatever the outcome.
     if (mounted) _captcha.reset();
@@ -105,10 +111,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
             ),
           ),
-          const AuthFooterLink(
+          AuthFooterLink(
             prompt: 'Already have an account?',
             linkLabel: 'Sign in',
-            path: AppRoutes.signIn,
+            path: withReturnTo(AppRoutes.signIn, widget.returnTo),
           ),
         ],
       ),
@@ -144,7 +150,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
             textInputAction: TextInputAction.next,
             autofillHints: const [AutofillHints.email],
             onSubmitted: (_) => _passwordFocus.requestFocus(),
-            error: taken ? const _EmailTakenError() : null,
+            error: taken ? _EmailTakenError(returnTo: widget.returnTo) : null,
           ),
         ),
         BlocSelector<AuthCubit, AuthState, bool>(
@@ -191,7 +197,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
 }
 
 class _EmailTakenError extends StatelessWidget {
-  const _EmailTakenError();
+  const _EmailTakenError({this.returnTo});
+
+  final String? returnTo;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -202,7 +210,7 @@ class _EmailTakenError extends StatelessWidget {
       LoadingButton(
         label: 'Sign in instead',
         variant: AppButtonVariant.tertiary,
-        onPressed: () => context.go(AppRoutes.signIn),
+        onPressed: () => context.go(withReturnTo(AppRoutes.signIn, returnTo)),
       ),
     ],
   );

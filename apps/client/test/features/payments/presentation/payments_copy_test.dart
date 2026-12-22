@@ -30,6 +30,33 @@ void main() {
     }
   });
 
+  group('PAY-11 refundNote', () {
+    const tail =
+        'Your teacher sends the money back outside the platform, and your '
+        'access to the course ends.';
+
+    test('names the window in hours', () {
+      expect(
+        PaymentsCopy.refundNote(24),
+        'Refunds are possible within 24 hours of approval. $tail',
+      );
+    });
+
+    test('uses the singular for one hour', () {
+      expect(
+        PaymentsCopy.refundNote(1),
+        'Refunds are possible within 1 hour of approval. $tail',
+      );
+    });
+
+    test('has no number when the window is unknown', () {
+      expect(
+        PaymentsCopy.refundNote(null),
+        'Refunds are possible for a short time after approval. $tail',
+      );
+    });
+  });
+
   test('PAY-02: unknown codes never leak raw text', () {
     expect(PaymentsCopy.errorBody('PostgrestException: boom'), generic);
   });

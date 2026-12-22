@@ -17,6 +17,8 @@ void main() {
   late List<(String, Uint8List, String)> uploads;
   Object? uploadError;
   String? uid;
+  Object? settingsRow;
+  Object? settingsError;
   late PaymentsRemoteDataSource source;
 
   setUp(() {
@@ -24,6 +26,8 @@ void main() {
     uploads = [];
     uploadError = null;
     uid = 'user-1';
+    settingsRow = {'value': 24};
+    settingsError = null;
     source = PaymentsRemoteDataSource(
       rpc.call,
       (path, bytes, contentType) async {
@@ -35,6 +39,14 @@ void main() {
         uploads.add((path, bytes, contentType));
       },
       () => uid,
+      readRefundWindow: () async {
+        if (settingsError != null) {
+          // Tests inject arbitrary exception types.
+          // ignore: only_throw_errors
+          throw settingsError!;
+        }
+        return settingsRow! as Map<String, dynamic>;
+      },
       now: () => DateTime.fromMillisecondsSinceEpoch(1700000000000),
       random: Random(1),
     );
@@ -48,6 +60,42 @@ void main() {
     testDate: DateTime(2027, 3, 5, 0, 15),
     couponCode: 'SAVE',
   );
+
+  group('getRefundWindowHours', () {
+    test('PAY-11: reads the hours from the settings row', () async {
+      final result = await source.getRefundWindowHours();
+
+      expect((result as Success<int>).value, 24);
+    });
+
+    for (final row in <Map<String, dynamic>>[
+      {'value': 'x'},
+      {'value': 1.5},
+      {'value': 0},
+      {'value': null},
+      <String, dynamic>{},
+    ]) {
+      test('PAY-11: malformed row $row is internal', () async {
+        settingsRow = row;
+
+        expect(
+          failure(await source.getRefundWindowHours()).code,
+          ErrorCodes.internal,
+        );
+      });
+    }
+
+    test('PAY-11: a raised error is mapped', () async {
+      settingsError = const PostgrestException(
+        message: ErrorCodes.notAuthenticated,
+      );
+
+      expect(
+        failure(await source.getRefundWindowHours()).code,
+        ErrorCodes.notAuthenticated,
+      );
+    });
+  });
 
   group('createOrder', () {
     test('PAY-02: sends the params and merges the receiver', () async {

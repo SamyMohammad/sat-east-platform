@@ -62,6 +62,34 @@ void main() {
       );
     });
 
+    test('PAY-02: signUp passes returnTo to the data source', () async {
+      when(
+        () => remote.signUp(
+          email: 'a@b.co',
+          password: 'pw',
+          fullName: 'Sam Ali',
+          returnTo: '/catalogue/sat-math/buy',
+        ),
+      ).thenAnswer((_) async => const Success(SignUpOutcome.confirmationSent));
+
+      final result = await repository.signUp(
+        email: 'a@b.co',
+        password: 'pw',
+        fullName: 'Sam Ali',
+        returnTo: '/catalogue/sat-math/buy',
+      );
+
+      expect(result, isA<Success<SignUpOutcome>>());
+      verify(
+        () => remote.signUp(
+          email: 'a@b.co',
+          password: 'pw',
+          fullName: 'Sam Ali',
+          returnTo: '/catalogue/sat-math/buy',
+        ),
+      ).called(1);
+    });
+
     test('P1-2: signOut delegates to the data source', () async {
       when(() => remote.signOut()).thenAnswer((_) async => const Success(null));
 
