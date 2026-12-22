@@ -330,6 +330,7 @@ void registerTeacher(GetIt getIt) {
             .select('value')
             .eq('key', 'notes_max_mb')
             .single(),
+        edge: getIt<EdgeCaller>(instanceName: notesEdgeCallerInstanceName),
         uploadBytes: (path, bytes) async {
           await getIt<SupabaseClient>().storage
               .from('notes')

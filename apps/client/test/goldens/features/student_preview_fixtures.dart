@@ -123,12 +123,9 @@ Widget studentPreview(String screen, {bool failed = false}) {
         const Stream<NotesViewerState>.empty(),
         initialState: failed
             ? const NotesViewerFailed(AppError('network'))
-            : NotesViewerReady(
-                bytes: Uint8List.fromList([1]),
-                watermark: 'Sara \u00b7 sara \u00b7 2026-10-27',
-              ),
+            : NotesViewerReady(bytes: Uint8List.fromList([1])),
       );
-      when(() => cubit.load('t1', 'a1')).thenAnswer((_) async {});
+      when(() => cubit.load('a1')).thenAnswer((_) async {});
       getIt.registerFactory<NotesViewerCubit>(() => cubit);
       addTearDown(() => getIt.unregister<NotesViewerCubit>());
       return const NotesViewerScreen(

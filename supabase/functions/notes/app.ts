@@ -8,6 +8,7 @@
 import { type Context, Hono } from 'npm:hono@4.13.13';
 import { cors } from 'npm:hono@4.13.13/cors';
 import { type AppCheckConfig, appCheckGate } from '../_shared/app_check.ts';
+import { createQueue, QueueFullError } from './queue.ts';
 import { ObjectTooLargeError } from './storage.ts';
 import { stampPdf, StampError } from './stamp.ts';
 
@@ -60,11 +61,21 @@ const SHORT_ID = /^[0-9A-Fa-f]{6}$/;
 /** The identity a trial stamp uses on /check. */
 const TRIAL = { name: 'Check Student', shortId: '000000' };
 
+/**
+ * Requests allowed to wait for the heavy section (read + stamp) behind the one running. Beyond
+ * this the answer is rate_limited at once: a worker holds one PDF at a time, so a long line would
+ * only time out the callers at the back. 8 covers a class opening notes together; the client's
+ * retry button handles the rest.
+ */
+export const MAX_WAITING_REQUESTS = 8;
+
 type Grant = { path: string; stamp: boolean; name: string | null; shortId: string };
 
 export function createApp(deps: Deps) {
   const app = new Hono().basePath('/notes');
   const stamp = deps.stamp ?? stampPdf;
+  // App-scoped: one per worker. Auth and the grant stay outside it.
+  const heavy = createQueue(MAX_WAITING_REQUESTS);
 
   // CORS on every response, errors included (the middleware sets headers before the handler runs).
   app.use('*', cors({
@@ -112,7 +123,8 @@ export function createApp(deps: Deps) {
   const guarded = (route: string, handler: (c: Context) => Promise<Response>) => async (c: Context) => {
     try {
       return await handler(c);
-    } catch {
+    } catch (error) {
+      if (error instanceof QueueFullError) return fail(c, 'rate_limited', 'rate_limited');
       await deps.reportError(new Error('Notes request failed.'), { route });
       return fail(c, 'internal', 'Something went wrong.');
     }
@@ -123,12 +135,13 @@ export function createApp(deps: Deps) {
     const auth = await authorise(c, 'notes-file');
     if (auth instanceof Response) return auth;
     const { caller, grant } = auth;
-    const original = await deps.readObject(grant.path);
-    if (original === null) return fail(c, 'invalid_input', 'Notes file not found.');
-    let bytes = original;
-    if (grant.stamp) {
+    // Read and stamp one request at a time; the original is dropped as soon as stamping ends.
+    const out = await heavy.run(async (): Promise<{ bytes: Uint8Array } | 'missing' | 'stamp_failed'> => {
+      let original = await deps.readObject(grant.path);
+      if (original === null) return 'missing';
+      if (!grant.stamp) return { bytes: original };
       try {
-        bytes = await stamp(original, { name: grant.name, shortId: grant.shortId });
+        return { bytes: await stamp(original, { name: grant.name, shortId: grant.shortId }) };
       } catch (error) {
         // No bytes at all: the clean file is never sent instead.
         await deps.reportError(new Error('Notes stamping failed.'), {
@@ -136,9 +149,14 @@ export function createApp(deps: Deps) {
           userId: caller.userId,
           code: error instanceof StampError ? `stamp_${error.reason}` : 'stamp_unexpected',
         });
-        return fail(c, 'internal', 'Something went wrong.');
+        return 'stamp_failed';
+      } finally {
+        original = null;
       }
-    }
+    });
+    if (out === 'missing') return fail(c, 'invalid_input', 'Notes file not found.');
+    if (out === 'stamp_failed') return fail(c, 'internal', 'Something went wrong.');
+    const bytes = out.bytes;
     // application/octet-stream: the Dart functions_client decodes any other binary type as text.
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'content-type': 'application/octet-stream',
@@ -155,23 +173,30 @@ export function createApp(deps: Deps) {
     const { caller, grant } = auth;
     // stamp === false is how the grant marks a teacher.
     if (grant.stamp) return fail(c, 'forbidden', 'Teachers only.');
-    let original: Uint8Array | null;
-    try {
-      original = await deps.readObject(grant.path);
-    } catch (error) {
-      if (error instanceof ObjectTooLargeError) return fail(c, 'notes_invalid_pdf', 'This PDF cannot be protected.');
-      throw error;
-    }
-    if (original === null) return fail(c, 'invalid_input', 'Notes file not found.');
-    try {
-      await stamp(original, TRIAL);
-    } catch (error) {
-      // A file the stamper refuses is the teacher's to fix, not an incident; anything else is one.
-      if (!(error instanceof StampError)) {
-        await deps.reportError(new Error('Notes trial stamp failed.'), { route: 'notes-check', userId: caller.userId, code: 'stamp_unexpected' });
+    const out = await heavy.run(async (): Promise<'ok' | 'missing' | 'invalid'> => {
+      let original: Uint8Array | null;
+      try {
+        original = await deps.readObject(grant.path);
+      } catch (error) {
+        if (error instanceof ObjectTooLargeError) return 'invalid';
+        throw error;
       }
-      return fail(c, 'notes_invalid_pdf', 'This PDF cannot be protected.');
-    }
+      if (original === null) return 'missing';
+      try {
+        await stamp(original, TRIAL);
+      } catch (error) {
+        // A file the stamper refuses is the teacher's to fix, not an incident; anything else is one.
+        if (!(error instanceof StampError)) {
+          await deps.reportError(new Error('Notes trial stamp failed.'), { route: 'notes-check', userId: caller.userId, code: 'stamp_unexpected' });
+        }
+        return 'invalid';
+      } finally {
+        original = null;
+      }
+      return 'ok';
+    });
+    if (out === 'missing') return fail(c, 'invalid_input', 'Notes file not found.');
+    if (out === 'invalid') return fail(c, 'notes_invalid_pdf', 'This PDF cannot be protected.');
     return c.json({ ok: true });
   }));
 

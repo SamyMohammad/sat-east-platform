@@ -10,10 +10,11 @@ import 'package:sat_east_client/core/observability/error_reporter.dart';
 /// opened file is read into memory; a small index box holds each entry's size
 /// and last use, so eviction never has to load the PDFs.
 ///
-/// Keys are `userId:path`: another user on the same device never hits an entry,
-/// and a notes file never changes (a new file is a new asset), so no version is
-/// needed. The cache never decides access: the repository checks Storage RLS
-/// before serving a hit.
+/// Keys are `userId:assetId`: another user on the same device never hits an
+/// entry, and a notes file never changes (a new file is a new asset), so no
+/// version is needed. An entry is the copy stamped for that user. The cache
+/// never decides access: the repository checks `notes_access` before serving a
+/// hit.
 ///
 /// Mutations run one after another so concurrent opens cannot corrupt the
 /// running total. Methods may throw on storage errors, except [clear].
@@ -48,12 +49,12 @@ class NotesCache {
   /// Bytes currently cached, across all users.
   int get totalBytes => _total;
 
-  static String _key(String userId, String path) => '$userId:$path';
+  static String _key(String userId, String assetId) => '$userId:$assetId';
 
-  /// Cached bytes for [path], or null on a miss. A hit becomes the most
+  /// Cached bytes for [assetId], or null on a miss. A hit becomes the most
   /// recently used entry.
-  Future<Uint8List?> read(String userId, String path) => _serial(() async {
-    final key = _key(userId, path);
+  Future<Uint8List?> read(String userId, String assetId) => _serial(() async {
+    final key = _key(userId, assetId);
     final entry = _entries[key];
     if (entry == null) return null;
     final bytes = await _bytes.get(key);
@@ -67,11 +68,11 @@ class NotesCache {
 
   /// Stores [bytes], evicting the least recently used entries until the total
   /// fits the cap. A file larger than the whole cap is not stored.
-  Future<void> put(String userId, String path, Uint8List bytes) async {
+  Future<void> put(String userId, String assetId, Uint8List bytes) async {
     // Read outside the queue so a slow settings call never blocks reads.
     final cap = await _cap();
     return _serial(() async {
-      final key = _key(userId, path);
+      final key = _key(userId, assetId);
       if (bytes.length > cap) return;
       if (_entries.containsKey(key)) await _drop(key);
       while (_total + bytes.length > cap && _entries.isNotEmpty) {
@@ -90,8 +91,8 @@ class NotesCache {
     });
   }
 
-  Future<void> remove(String userId, String path) =>
-      _serial(() => _drop(_key(userId, path)));
+  Future<void> remove(String userId, String assetId) =>
+      _serial(() => _drop(_key(userId, assetId)));
 
   /// Empties the cache for every user (sign-out). Never throws: a failure is
   /// reported and the next start reconciles whatever is left.

@@ -73,12 +73,13 @@ void main() {
       expect(repo.calls, [
         'create:t1:Chapter:3',
         'upload:t1/new.pdf',
+        'check:new',
         'confirm:new',
         'list:t1',
       ]);
     },
   );
-  for (final failure in ['create', 'upload', 'confirm']) {
+  for (final failure in ['create', 'upload', 'check', 'confirm']) {
     test(
       'C-3: $failure failure cleans up after create and reports one error',
       () async {
@@ -98,6 +99,41 @@ void main() {
       },
     );
   }
+  for (final code in [
+    'notes_invalid_pdf',
+    'internal',
+    'device_revoked',
+    'rate_limited',
+  ]) {
+    test('SEC-12: a $code check never confirms and cleans up', () async {
+      repo.failures['check'] = AppError(code);
+      await cubit.load('t1');
+      repo.calls.clear();
+      await cubit.upload(pdf());
+      expect(repo.calls, [
+        'create:t1:notes:3',
+        'upload:t1/new.pdf',
+        'check:new',
+        'remove:t1/new.pdf',
+        'delete:new',
+      ]);
+      expect((cubit.state as TeacherNotesReady).error?.code, code);
+    });
+  }
+  test('SEC-12: a refused check whose cleanup fails reports cleanup', () async {
+    repo.failures.addAll({
+      'check': const AppError('notes_invalid_pdf'),
+      'delete': const AppError('network'),
+    });
+    await cubit.load('t1');
+    repo.calls.clear();
+    await cubit.upload(pdf());
+    expect(repo.calls, isNot(contains('confirm:new')));
+    expect(
+      (cubit.state as TeacherNotesReady).error?.code,
+      'notes_cleanup_failed',
+    );
+  });
   test(
     'C-3: cleanup attempts row removal even if object removal fails',
     () async {
@@ -205,6 +241,7 @@ void main() {
     expect(repo.calls, [
       'create:t1:notes:3',
       'upload:t1/new.pdf',
+      'check:new',
       'confirm:new',
       'list:t1',
     ]);

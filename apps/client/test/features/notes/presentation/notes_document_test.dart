@@ -18,7 +18,6 @@ void main() {
         buildNotesDocument(
               context,
               Uint8List.fromList([1]),
-              () => const Text('Watermark'),
               sourceName: 't1/a1.pdf',
             )
             as PdfViewer;
@@ -26,13 +25,13 @@ void main() {
         buildNotesDocument(
               context,
               Uint8List.fromList([2]),
-              () => const Text('Watermark'),
               sourceName: 't1/a2.pdf',
             )
             as PdfViewer;
     expect(viewer.documentRef.key.sourceName, 't1/a1.pdf');
     expect(viewer.documentRef.key, isNot(other.documentRef.key));
     expect(viewer.params.textSelectionParams?.enabled, isFalse);
+    // Only the page number is drawn: the student's stamp is inside the file.
     expect(viewer.params.pageOverlaysBuilder, isNotNull);
   });
 }

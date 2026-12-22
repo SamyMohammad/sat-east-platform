@@ -13,7 +13,6 @@ import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_c
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_state.dart';
 import 'package:sat_east_client/features/notes/presentation/notes_copy.dart';
 import 'package:sat_east_client/features/notes/presentation/widgets/notes_document.dart';
-import 'package:sat_east_client/features/notes/presentation/widgets/notes_page_watermark.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -39,15 +38,14 @@ class _NotesViewerScreenState extends State<NotesViewerScreen> {
   void initState() {
     super.initState();
     _cubit = getIt<NotesViewerCubit>();
-    unawaited(_cubit.load(widget.topicId, widget.assetId));
+    unawaited(_cubit.load(widget.assetId));
   }
 
   @override
   void didUpdateWidget(NotesViewerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.topicId != oldWidget.topicId ||
-        widget.assetId != oldWidget.assetId) {
-      unawaited(_cubit.load(widget.topicId, widget.assetId));
+    if (widget.assetId != oldWidget.assetId) {
+      unawaited(_cubit.load(widget.assetId));
     }
   }
 
@@ -79,17 +77,15 @@ class _NotesViewerScreenState extends State<NotesViewerScreen> {
             child: ErrorRetry(
               title: notesErrorCopy(error.code),
               message: '',
-              onRetry: () =>
-                  unawaited(_cubit.load(widget.topicId, widget.assetId)),
+              onRetry: () => unawaited(_cubit.load(widget.assetId)),
             ),
           ),
           NotesViewerReady() => _ReadyNotes(
             documentBuilder:
                 widget.documentBuilder ??
-                (context, bytes, overlay) => buildNotesDocument(
+                (context, bytes) => buildNotesDocument(
                   context,
                   bytes,
-                  overlay,
                   sourceName: '${widget.topicId}/${widget.assetId}.pdf',
                 ),
           ),
@@ -122,23 +118,12 @@ class _ReadyNotes extends StatelessWidget {
       ),
       Expanded(
         child: ProtectedContent(
-          child:
-              BlocSelector<
-                NotesViewerCubit,
-                NotesViewerState,
-                (Uint8List?, String?)
-              >(
-                selector: (state) => state is NotesViewerReady
-                    ? (state.bytes, state.watermark)
-                    : (null, null),
-                builder: (context, data) => data.$1 == null
-                    ? const SizedBox.shrink()
-                    : documentBuilder(
-                        context,
-                        data.$1!,
-                        () => NotesPageWatermark(text: data.$2!),
-                      ),
-              ),
+          child: BlocSelector<NotesViewerCubit, NotesViewerState, Uint8List?>(
+            selector: (state) => state is NotesViewerReady ? state.bytes : null,
+            builder: (context, bytes) => bytes == null
+                ? const SizedBox.shrink()
+                : documentBuilder(context, bytes),
+          ),
         ),
       ),
     ],

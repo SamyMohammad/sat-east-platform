@@ -23,14 +23,9 @@ final class NotesViewerFailed extends NotesViewerState {
 }
 
 final class NotesViewerReady extends NotesViewerState {
-  const NotesViewerReady({
-    required this.bytes,
-    required this.watermark,
-    this.markError,
-  });
+  const NotesViewerReady({required this.bytes, this.markError});
   final Uint8List bytes;
-  final String watermark;
   final AppError? markError;
   @override
-  List<Object?> get props => [bytes, watermark, markError];
+  List<Object?> get props => [bytes, markError];
 }

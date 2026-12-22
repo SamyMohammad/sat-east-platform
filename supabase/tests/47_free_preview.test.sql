@@ -64,10 +64,13 @@ select is(public.get_course_map('fp-none')->>'access','preview','CRS-06: preview
 select is((select count(*)::int from jsonb_array_elements(public.get_course_map('fp-none')->'units') u,
  jsonb_array_elements(u->'topics') t where t->>'status'='locked' and t->>'locked_reason'='needs_access'),2,
  'CRS-06: preview with no free topic - every topic locked');
-select is((select count(*)::int from storage.objects where bucket_id='notes' and name=pg_temp.fp(11)||'/'||pg_temp.fp(41)||'.pdf'),1,
+select is(public.notes_access(pg_temp.fp(41)),true,
  'CRS-06: notes readable only for free topic - allowed');
-select is((select count(*)::int from storage.objects where bucket_id='notes' and name=pg_temp.fp(12)||'/'||pg_temp.fp(42)||'.pdf'),0,
+select is(public.notes_access(pg_temp.fp(42)),false,
  'CRS-06: notes readable only for free topic - denied');
+-- SEC-12: Storage no longer answers for students; notes_access is the access rule now.
+select is((select count(*)::int from storage.objects where bucket_id='notes' and name=pg_temp.fp(11)||'/'||pg_temp.fp(41)||'.pdf'),0,
+ 'SEC-12: free notes are not readable from Storage directly');
 select is(public.video_playback_grant(pg_temp.fp(43))->>'ok','true','CRS-06: non-enrolled can run free topic loop - video grant');
 select lives_ok('select public.save_video_progress(pg_temp.fp(43),0,10,10)','CRS-06: preview video progress');
 select lives_ok('select public.mark_notes_opened(pg_temp.fp(41))','CRS-06: preview notes progress');
@@ -105,7 +108,7 @@ reset role;
 select throws_ok($$select private.practice_access(tests.get_supabase_uid('fp_expired'),pg_temp.fp(11))$$,
  'P0001','access_expired','CRS-06: expired enrolment is not preview - practice_access');
 select tests.authenticate_as('fp_expired');
-select is((select count(*)::int from storage.objects where bucket_id='notes' and name=pg_temp.fp(11)||'/'||pg_temp.fp(41)||'.pdf'),0,'CRS-06: expired enrolment cannot read free notes');
+select is(public.notes_access(pg_temp.fp(41)),false,'CRS-06: expired enrolment cannot read free notes');
 select tests.authenticate_as('fp_inactive');
 select throws_ok($$select public.get_course_map('fp-preview')$$,'P0001','access_expired','CRS-06: inactive enrolment is not preview');
 select throws_ok('select public.get_topic(pg_temp.fp(11))','P0001','access_expired','CRS-06: inactive enrolment cannot read free topic');

@@ -20,6 +20,8 @@ class TeacherNotesRepositoryImpl implements TeacherNotesRepository {
   Future<Result<void>> upload(String path, Uint8List bytes) =>
       _source.upload(path, bytes);
   @override
+  Future<Result<void>> check(String assetId) => _source.check(assetId);
+  @override
   Future<Result<void>> confirm(String id) => _source.confirm(id);
   @override
   Future<Result<void>> remove(String path) => _source.remove(path);

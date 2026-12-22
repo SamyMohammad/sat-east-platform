@@ -107,6 +107,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 final GetIt getIt = GetIt.instance;
 
+/// Calls `<function>/<path>` through the signed-in client.
+EdgeCaller _edgeCaller(String function) =>
+    (path, body) async => (await getIt<SupabaseClient>().functions.invoke(
+      '$function/$path',
+      body: body,
+    )).data;
+
 /// Registers services and repositories as lazy singletons, cubits as
 /// factories (ADR-007 §2). Features add their own `register*` calls here.
 ///
@@ -144,12 +151,12 @@ void configureDependencies({
           (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
     )
     ..registerLazySingleton<EdgeCaller>(
-      () =>
-          (path, body) async => (await getIt<SupabaseClient>().functions.invoke(
-            'api/$path',
-            body: body,
-          )).data,
+      () => _edgeCaller('api'),
       instanceName: edgeCallerInstanceName,
+    )
+    ..registerLazySingleton<EdgeCaller>(
+      () => _edgeCaller('notes'),
+      instanceName: notesEdgeCallerInstanceName,
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
     ..registerLazySingleton<FilePickerService>(createFilePicker)
@@ -427,10 +434,8 @@ void configureDependencies({
     )
     ..registerLazySingleton<NotesRemoteDataSource>(
       () => NotesRemoteDataSource(
-        (path) => getIt<SupabaseClient>().storage.from('notes').download(path),
-        (fn, params) => getIt<SupabaseClient>().rpc(fn, params: params),
-        exists: (path) =>
-            getIt<SupabaseClient>().storage.from('notes').exists(path),
+        edge: getIt<EdgeCaller>(instanceName: notesEdgeCallerInstanceName),
+        rpc: getIt<RpcCaller>(),
       ),
     )
     ..registerLazySingleton<NotesRepository>(
@@ -442,11 +447,7 @@ void configureDependencies({
       ),
     )
     ..registerFactory<NotesViewerCubit>(
-      () => NotesViewerCubit(
-        getIt<NotesRepository>(),
-        getIt<AuthRepository>(),
-        DateTime.now,
-      ),
+      () => NotesViewerCubit(getIt<NotesRepository>()),
     )
     ..registerLazySingleton<PaymentsRemoteDataSource>(
       () => PaymentsRemoteDataSource(

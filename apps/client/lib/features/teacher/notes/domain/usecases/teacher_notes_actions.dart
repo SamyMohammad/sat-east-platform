@@ -68,8 +68,13 @@ class TeacherNotesActions {
     if (created case Failure(:final error)) return Failure(error);
     final asset = (created as Success<CreatedNote>).value;
     final uploaded = await _repo.upload(asset.path, file.bytes);
-    final result = uploaded is Failure<void>
+    // Students only get stamped copies, so a file the server cannot stamp is
+    // refused here, while the teacher is still on the screen.
+    final checked = uploaded is Failure<void>
         ? uploaded
+        : await _repo.check(asset.id);
+    final result = checked is Failure<void>
+        ? checked
         : await _repo.confirm(asset.id);
     if (result is Failure<void>) {
       final removed = await _repo.remove(asset.path);

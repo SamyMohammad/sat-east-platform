@@ -62,7 +62,7 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | S-14 | Course map | Units → topics, lock states, progress rings |
 | S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, done steps collapse to one line, locked steps say what unlocks them; a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
 | S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark |
-| S-17 | Notes viewer | Paged PDF viewer with watermark, no download |
+| S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download |
 | S-18 | Practice setup | Subtopic + difficulty filters |
 | S-19 | Question player (practice mode) | Immediate feedback, hint, explanation, Ask AI |
 | S-20 | Homework player | Navigator, autosave, submit confirm |

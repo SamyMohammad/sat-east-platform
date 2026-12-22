@@ -1,7 +1,7 @@
 // deno test -A supabase/functions/notes/
 import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert@1.0.19';
 import { PDFDocument } from 'npm:@cantoo/pdf-lib@2.11.1';
-import { type Caller, createApp, type Deps } from './app.ts';
+import { type Caller, createApp, type Deps, MAX_WAITING_REQUESTS } from './app.ts';
 import { ObjectTooLargeError } from './storage.ts';
 
 type RpcResult = Awaited<ReturnType<Caller['rpc']>>;
@@ -35,6 +35,7 @@ function setup(o: {
   appCheck?: Deps['appCheck'];
   allowedOrigins?: string[];
   stamp?: Deps['stamp'];
+  readObject?: Deps['readObject'];
 } = {}) {
   const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
   const reads: string[] = [];
@@ -57,11 +58,11 @@ function setup(o: {
           return Promise.resolve(o.rpc ?? { data: studentGrant, error: null });
         },
       }),
-    readObject: (path) => {
+    readObject: o.readObject ?? ((path) => {
       reads.push(path);
       if (o.object instanceof Error) return Promise.reject(o.object);
       return Promise.resolve(o.object === undefined ? null : o.object);
-    },
+    }),
   });
   const post = (route: 'file' | 'check', body: unknown, headers: Record<string, string> = {}) =>
     app.request(`http://local/notes/${route}`, {
@@ -285,4 +286,140 @@ Deno.test('SEC-12 /check: grant errors (device, rate limit, sign-in) pass throug
   assertEquals((await (await rate.post('check', { asset_id: ASSET })).json()).error.code, 'rate_limited');
   const anon = setup({ signedIn: false });
   assertEquals((await anon.post('check', { asset_id: ASSET })).status, 401);
+});
+
+// Heavy section queue (SEC-12): read + stamp run one request at a time per worker. -----------------
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+async function until(cond: () => boolean) {
+  for (let i = 0; i < 1000 && !cond(); i++) await tick();
+  assert(cond(), 'condition never became true');
+}
+function gate() {
+  let open!: () => void;
+  const promise = new Promise<void>((resolve) => (open = resolve));
+  return { promise, open };
+}
+
+/** Records the order of read/stamp calls and the highest number of requests inside the section. */
+function probe(overrides: { failRead?: (n: number) => boolean } = {}) {
+  const gates: ReturnType<typeof gate>[] = [];
+  const events: string[] = [];
+  let inside = 0;
+  let maxInside = 0;
+  let reads = 0;
+  const readObject: Deps['readObject'] = async () => {
+    const n = reads++;
+    inside++;
+    maxInside = Math.max(maxInside, inside);
+    events.push(`read${n}`);
+    const g = gate();
+    gates.push(g);
+    await g.promise;
+    if (overrides.failRead?.(n)) {
+      inside--;
+      throw new Error('storage down');
+    }
+    return new Uint8Array([n]);
+  };
+  const stamp: Deps['stamp'] = (bytes) => {
+    events.push(`stamp${bytes[0]}`);
+    inside--;
+    return Promise.resolve(new Uint8Array([100 + bytes[0]]));
+  };
+  return { readObject, stamp, gates, events, maxInside: () => maxInside, reads: () => reads };
+}
+
+Deno.test('SEC-12 queue: two concurrent students never overlap in read/stamp, answered in order', async () => {
+  const p = probe();
+  const s = setup({ readObject: p.readObject, stamp: p.stamp });
+  const first = s.post('file', { asset_id: ASSET });
+  await until(() => p.reads() === 1);
+  const second = s.post('file', { asset_id: ASSET });
+  await until(() => s.rpcCalls.length === 2);
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  assertEquals(p.reads(), 1, 'the second request waits for the first');
+  p.gates[0].open();
+  assertEquals(new Uint8Array(await (await first).arrayBuffer()), new Uint8Array([100]));
+  await until(() => p.reads() === 2);
+  p.gates[1].open();
+  assertEquals(new Uint8Array(await (await second).arrayBuffer()), new Uint8Array([101]));
+  assertEquals(p.events, ['read0', 'stamp0', 'read1', 'stamp1']);
+  assertEquals(p.maxInside(), 1);
+});
+
+Deno.test('SEC-12 queue: a failing request releases the queue for the next one', async () => {
+  const p = probe({ failRead: (n) => n === 0 });
+  const s = setup({ readObject: p.readObject, stamp: p.stamp });
+  const first = s.post('file', { asset_id: ASSET });
+  await until(() => p.reads() === 1);
+  const second = s.post('file', { asset_id: ASSET });
+  await until(() => s.rpcCalls.length === 2);
+  p.gates[0].open();
+  const failed = await first;
+  assertEquals([failed.status, (await failed.json()).error.code], [500, 'internal']);
+  await until(() => p.reads() === 2);
+  p.gates[1].open();
+  const ok = await second;
+  assertEquals(ok.status, 200);
+  assertEquals(new Uint8Array(await ok.arrayBuffer()), new Uint8Array([101]));
+});
+
+Deno.test('SEC-12 queue: a stamp failure releases the queue too', async () => {
+  let calls = 0;
+  const s = setup({
+    object: await pdf(),
+    stamp: () => (calls++ === 0 ? Promise.reject(new Error('boom')) : Promise.resolve(new Uint8Array([7]))),
+  });
+  assertEquals((await s.post('file', { asset_id: ASSET })).status, 500);
+  const res = await s.post('file', { asset_id: ASSET });
+  assertEquals([res.status, new Uint8Array(await res.arrayBuffer())], [200, new Uint8Array([7])]);
+});
+
+Deno.test('SEC-12 queue: teacher /file and /check share the same queue', async () => {
+  const gates: ReturnType<typeof gate>[] = [];
+  let inside = 0;
+  let maxInside = 0;
+  const readObject: Deps['readObject'] = async () => {
+    inside++;
+    maxInside = Math.max(maxInside, inside);
+    const g = gate();
+    gates.push(g);
+    await g.promise;
+    inside--;
+    return new Uint8Array([1]);
+  };
+  const s = setup({ rpc: { data: teacherGrant, error: null }, readObject, stamp: () => Promise.resolve(new Uint8Array([2])) });
+  const a = s.post('file', { asset_id: ASSET });
+  await until(() => gates.length === 1);
+  const b = s.post('check', { asset_id: ASSET });
+  await until(() => s.rpcCalls.length === 2);
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  assertEquals(gates.length, 1);
+  gates[0].open();
+  assertEquals((await a).status, 200);
+  await until(() => gates.length === 2);
+  gates[1].open();
+  assertEquals((await b).status, 200);
+  assertEquals(maxInside, 1);
+});
+
+Deno.test('SEC-12 queue: beyond the waiting limit the answer is rate_limited and nothing is read', async () => {
+  const p = probe();
+  const s = setup({ readObject: p.readObject, stamp: p.stamp });
+  const held = s.post('file', { asset_id: ASSET });
+  await until(() => p.reads() === 1);
+  const waiting = Array.from({ length: MAX_WAITING_REQUESTS }, () => s.post('file', { asset_id: ASSET }));
+  await until(() => s.rpcCalls.length === 1 + MAX_WAITING_REQUESTS);
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  const over = await s.post('file', { asset_id: ASSET });
+  assertEquals([over.status, (await over.json()).error.code], [400, 'rate_limited']);
+  assertEquals(p.reads(), 1);
+  assertEquals(s.reported.length, 0);
+  // Everything queued is still served, one by one.
+  for (let i = 0; i <= MAX_WAITING_REQUESTS; i++) {
+    await until(() => p.reads() === i + 1);
+    p.gates[i].open();
+  }
+  for (const res of [await held, ...(await Promise.all(waiting))]) assertEquals(res.status, 200);
+  assertEquals(p.maxInside(), 1);
 });

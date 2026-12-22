@@ -12,14 +12,9 @@ import 'package:sat_east_client/features/notes/presentation/widgets/notes_docume
 class _Page extends Mock implements PdfPage {}
 
 /// Replaces native PDF rasterization, retaining the production page chrome.
-Widget studentNotesPreview(
-  BuildContext context,
-  Uint8List bytes,
-  Widget Function() watermark,
-) {
+Widget studentNotesPreview(BuildContext context, Uint8List bytes) {
   final viewer =
-      buildNotesDocument(context, bytes, watermark, sourceName: 't1/a1.pdf')
-          as PdfViewer;
+      buildNotesDocument(context, bytes, sourceName: 't1/a1.pdf') as PdfViewer;
   final page = _Page();
   when(() => page.pageNumber).thenReturn(1);
   return ColoredBox(

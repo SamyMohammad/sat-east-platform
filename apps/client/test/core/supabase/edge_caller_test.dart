@@ -24,7 +24,11 @@ void main() {
       );
       final edge = getIt<EdgeCaller>(instanceName: edgeCallerInstanceName);
       final rpc = getIt<RpcCaller>();
+      final notes = getIt<EdgeCaller>(
+        instanceName: notesEdgeCallerInstanceName,
+      );
       expect(identical(edge, rpc), isFalse);
+      expect(identical(edge, notes), isFalse);
     },
   );
   test('LRN-02: EdgeCaller forwards relative path and body', () async {

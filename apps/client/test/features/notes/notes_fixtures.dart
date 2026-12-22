@@ -1,13 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
-import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
 import 'package:sat_east_client/features/notes/data/datasources/notes_cache.dart';
 import 'package:sat_east_client/features/notes/domain/repositories/notes_repository.dart';
-
-class MockNotesAuth extends Mock implements AuthRepository {}
 
 class FakeNotesRepository implements NotesRepository {
   Result<Uint8List> downloadResult = Success(Uint8List.fromList([1, 2, 3]));
@@ -18,8 +14,8 @@ class FakeNotesRepository implements NotesRepository {
   final List<String> downloads = [];
   final List<String> marks = [];
   @override
-  Future<Result<Uint8List>> download(String path) {
-    downloads.add(path);
+  Future<Result<Uint8List>> download(String assetId) {
+    downloads.add(assetId);
     onDownload?.call();
     return pendingDownload ?? Future.value(downloadResult);
   }
@@ -43,22 +39,22 @@ class FakeNotesCache implements NotesCache {
       entries.values.fold(0, (sum, bytes) => sum + bytes.length);
 
   @override
-  Future<Uint8List?> read(String userId, String path) async {
+  Future<Uint8List?> read(String userId, String assetId) async {
     if (failRead) throw const FileSystemLikeError();
-    return entries['$userId:$path'];
+    return entries['$userId:$assetId'];
   }
 
   @override
-  Future<void> put(String userId, String path, Uint8List bytes) async {
-    puts.add('$userId:$path');
+  Future<void> put(String userId, String assetId, Uint8List bytes) async {
+    puts.add('$userId:$assetId');
     if (failPut) throw const FileSystemLikeError();
-    entries['$userId:$path'] = bytes;
+    entries['$userId:$assetId'] = bytes;
   }
 
   @override
-  Future<void> remove(String userId, String path) async {
-    removes.add('$userId:$path');
-    entries.remove('$userId:$path');
+  Future<void> remove(String userId, String assetId) async {
+    removes.add('$userId:$assetId');
+    entries.remove('$userId:$assetId');
   }
 
   @override

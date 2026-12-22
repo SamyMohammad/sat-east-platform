@@ -117,6 +117,7 @@ abstract final class ErrorCodes {
     attemptClosed,
     attemptNotSubmitted,
     notesNeeded,
+    notesInvalidPdf,
     videoNeeded,
     playbackSuperseded,
     quotaExceeded,
