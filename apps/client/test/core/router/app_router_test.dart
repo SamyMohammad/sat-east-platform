@@ -27,6 +27,7 @@ import 'package:sat_east_client/features/mock/presentation/screens/mock_hub_scre
 import 'package:sat_east_client/features/mock/presentation/screens/mock_pre_exam_screen.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_cubit.dart';
 import 'package:sat_east_client/features/practice/presentation/screens/practice_screen.dart';
+import 'package:sat_east_client/features/practice/presentation/screens/review_screen.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
@@ -1055,6 +1056,55 @@ void main() {
         'Practice',
       );
       expect(find.text('Solve the equation.'), findsOneWidget);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    }
+  });
+
+  test('LRN-04: review route is a sibling of the practice route', () {
+    expect(AppRoutes.review('x'), '/courses/topics/x/review');
+  });
+
+  testWidgets('LRN-04: /courses/topics/x/review opens the review cold', (
+    tester,
+  ) async {
+    _viewport(tester, 1280);
+    final router = createRouter(initialLocation: AppRoutes.review('x'));
+    try {
+      await _pumpRouter(tester, router);
+      final screen = tester.widget<ReviewScreen>(find.byType(ReviewScreen));
+      expect(screen.topicId, 'x');
+      expect(screen.title, isNull);
+      expect(
+        tester.widget<QuestionView>(find.byType(QuestionView)).title,
+        'Review',
+      );
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      router.dispose();
+    }
+  });
+
+  testWidgets('LRN-04: review title comes from a string extra only', (
+    tester,
+  ) async {
+    _viewport(tester, 1280);
+    final router = createRouter();
+    try {
+      await _pumpRouter(tester, router);
+      router.go(AppRoutes.review('x'), extra: 'Linear equations');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ReviewScreen>(find.byType(ReviewScreen)).title,
+        'Linear equations',
+      );
+      router.go(AppRoutes.review('y'), extra: 42);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ReviewScreen>(find.byType(ReviewScreen)).title,
+        isNull,
+      );
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       router.dispose();

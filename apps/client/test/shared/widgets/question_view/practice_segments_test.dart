@@ -22,7 +22,8 @@ const _question = QuestionData(
 Future<BuildContext> _pump(
   WidgetTester t, {
   required int rep,
-  List<RepOutcome> outcomes = const [],
+  List<RepOutcome?> outcomes = const [],
+  String? progressLabel,
 }) async {
   t.view.physicalSize = const Size(360, 800);
   t.view.devicePixelRatio = 1;
@@ -39,6 +40,7 @@ Future<BuildContext> _pump(
             rep: rep,
             repTarget: 6,
             outcomes: outcomes,
+            progressLabel: progressLabel,
           ),
           answer: const AnswerState(),
         ),
@@ -121,6 +123,62 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Rep 4 of 6 \u2014 Quiz unlocks at 6'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets(
+    'LRN-04: earlier answers keep their slot, also after the current',
+    (
+      t,
+    ) async {
+      final context = await _pump(
+        t,
+        rep: 2,
+        outcomes: const [
+          RepOutcome.answeredEarlier,
+          null,
+          RepOutcome.answeredEarlier,
+          null,
+          null,
+          null,
+        ],
+      );
+      final scheme = Theme.of(context).colorScheme;
+
+      expect(_deco(t, 0).color, scheme.primary);
+      expect(_deco(t, 1).color, scheme.primaryContainer);
+      expect(_deco(t, 1).border, isNotNull);
+      expect(_deco(t, 2).color, scheme.primary);
+      expect(_deco(t, 3).color, scheme.outlineVariant);
+    },
+  );
+
+  testWidgets('LRN-04: the label counts earlier answers and a custom line', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    await _pump(
+      t,
+      rep: 2,
+      outcomes: const [
+        RepOutcome.answeredEarlier,
+        null,
+        RepOutcome.answeredEarlier,
+        null,
+        null,
+        null,
+      ],
+      progressLabel: 'Question 2 of 6',
+    );
+
+    expect(
+      find.bySemanticsLabel(
+        '0 of 6 reps correct on the first try, 2 answered earlier',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Question 2 of 6'), findsOneWidget);
+    expect(find.textContaining('Quiz unlocks'), findsNothing);
     semantics.dispose();
   });
 }

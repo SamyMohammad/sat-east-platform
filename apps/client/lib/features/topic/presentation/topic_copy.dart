@@ -133,6 +133,10 @@ abstract final class TopicCopy {
   static const startQuiz = 'Start quiz';
   static const resumeQuiz = 'Resume quiz';
   static const retakeQuiz = 'Retake quiz';
+  static const startReview = 'Start review';
+  static const continueReview = 'Continue review';
+  static String reviewProgress(int answered, int total) =>
+      '$answered of $total questions answered';
   static const quizLead =
       'Pass the quiz to finish this topic. '
       'It is timed, and the clock starts when you open it.';

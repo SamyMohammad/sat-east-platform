@@ -73,6 +73,10 @@ Future<(_Cubit, GoRouter)> _pump(
         builder: (_, _) => const Scaffold(body: Text('Practice destination')),
       ),
       GoRoute(
+        path: '/courses/topics/t1/review',
+        builder: (_, _) => const Scaffold(body: Text('Review destination')),
+      ),
+      GoRoute(
         path: '/courses/topics/t1/quiz',
         builder: (_, _) => const Scaffold(body: Text('Quiz destination')),
       ),
@@ -235,6 +239,27 @@ void main() {
     // A waiting quiz offers no start button; the lock line says why.
     expect(_button('Start quiz'), findsNothing);
   });
+
+  for (final (quiz, label) in <(QuizStatus, String)>[
+    (const QuizReviewNeeded(), 'Start review'),
+    (
+      const QuizReviewNeeded(started: true, answered: 2, total: 4),
+      'Continue review',
+    ),
+  ]) {
+    testWidgets('LRN-04: $label opens the review with the topic title', (
+      tester,
+    ) async {
+      await _pump(tester, _loaded(quiz, practice: 10));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(find.text('Review destination'), findsOneWidget);
+      expect(
+        GoRouterState.of(tester.element(find.text('Review destination'))).extra,
+        'Linear equations',
+      );
+    });
+  }
 
   for (final (quiz, label) in <(QuizStatus, String)>[
     (const QuizAvailable(), 'Start quiz'),

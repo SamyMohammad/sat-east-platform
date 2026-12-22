@@ -29,6 +29,7 @@ class TopicContent extends StatelessWidget {
     required this.onPractice,
     required this.onQuiz,
     super.key,
+    this.onReview,
     this.title,
     this.onNotes,
     this.onVideo,
@@ -42,6 +43,7 @@ class TopicContent extends StatelessWidget {
   final String? title;
   final VoidCallback onPractice;
   final VoidCallback onQuiz;
+  final VoidCallback? onReview;
   final ValueChanged<TopicNote>? onNotes;
   final ValueChanged<TopicVideo>? onVideo;
   final VoidCallback? onHomework;
@@ -154,6 +156,7 @@ class TopicContent extends StatelessWidget {
       passMark: topic.passMark,
       current: current,
       onQuiz: onQuiz,
+      onReview: onReview,
     ),
   };
 }

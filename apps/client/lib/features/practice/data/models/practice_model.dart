@@ -8,6 +8,10 @@ PracticeSet practiceSetFromJson(Map<String, Object?> json) => PracticeSet(
     for (final question in _list(json, 'questions'))
       _question(_asMap(question, 'questions[]')),
   ],
+  answered: {
+    for (final id in _optList(json, 'answered'))
+      id is String ? id : throw const FormatException('answered[]'),
+  },
 );
 
 /// Parses server feedback; malformed responses throw [FormatException].
@@ -69,6 +73,9 @@ List<Object?> _list(Map<String, Object?> json, String field) {
   final value = json[field];
   return value is List ? value.cast<Object?>() : throw FormatException(field);
 }
+
+List<Object?> _optList(Map<String, Object?> json, String field) =>
+    json[field] == null ? const [] : _list(json, field);
 
 String _str(Map<String, Object?> json, String field) {
   final value = json[field];

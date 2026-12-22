@@ -16,6 +16,8 @@ final class PracticeMode extends QuestionViewMode {
     required this.repTarget,
     this.noteAuthor,
     this.outcomes = const [],
+    this.progressLabel,
+    this.modeLabel = 'Practice',
   });
 
   final PracticeFeedback feedback;
@@ -24,7 +26,14 @@ final class PracticeMode extends QuestionViewMode {
 
   /// Outcome i belongs to rep i. Shorter than the reps done when a set was
   /// resumed: those earlier reps are drawn as plain progress.
-  final List<RepOutcome> outcomes;
+  final List<RepOutcome?> outcomes;
+
+  /// Replaces the default practice progress line (the review has no quiz
+  /// unlock to mention).
+  final String? progressLabel;
+
+  /// Names the activity under the title.
+  final String modeLabel;
   final String? noteAuthor;
 }
 

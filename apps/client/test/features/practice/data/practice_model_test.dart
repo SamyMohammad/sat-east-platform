@@ -57,6 +57,33 @@ void main() {
       expect(result.questions.single.choices, isEmpty);
     });
 
+    test('LRN-04: answered defaults to empty when absent or null', () {
+      expect(practiceSetFromJson(_set()).answered, isEmpty);
+      expect(
+        practiceSetFromJson(_set()..['answered'] = null).answered,
+        isEmpty,
+      );
+    });
+
+    test('LRN-04: parses the final question ids as a set', () {
+      final set = practiceSetFromJson(_set()..['answered'] = ['q1', 'q1']);
+
+      expect(set.answered, {'q1'});
+    });
+
+    for (final value in <Object?>[
+      'q1',
+      [1],
+      [null],
+    ]) {
+      test('LRN-04: invalid answered=$value throws FormatException', () {
+        expect(
+          () => practiceSetFromJson(_set()..['answered'] = value),
+          throwsFormatException,
+        );
+      });
+    }
+
     for (final field in ['attempt_id', 'rep_target', 'questions']) {
       test('PRC-01: missing $field throws FormatException', () {
         final json = _set()..remove(field);

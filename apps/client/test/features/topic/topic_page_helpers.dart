@@ -107,6 +107,7 @@ Future<TopicCalls> pumpTopic(
               topic: topic,
               onPractice: () => log.log.add('practice'),
               onQuiz: () => log.log.add('quiz'),
+              onReview: () => log.log.add('review'),
               onVideo: (v) => log.log.add('video:${v.assetId}'),
               onNotes: (n) => log.log.add('notes:${n.assetId}'),
               onHomework: () => log.log.add('homework'),

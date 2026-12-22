@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -57,6 +59,13 @@ void main() {
         );
       });
     }
+    test('LRN-04: review_needed is a server code with quiz copy', () {
+      expect(ErrorCodes.isServerCode(ErrorCodes.reviewNeeded), isTrue);
+      expect(
+        QuizCopy.errorBody(ErrorCodes.reviewNeeded),
+        isNot(LearningCopy.genericBody),
+      );
+    });
     test('recognizes video server codes', () {
       expect(ErrorCodes.isServerCode('video_needed'), isTrue);
       expect(ErrorCodes.isServerCode('quota_exceeded'), isTrue);

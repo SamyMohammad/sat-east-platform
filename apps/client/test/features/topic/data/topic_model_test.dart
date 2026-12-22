@@ -231,6 +231,63 @@ void main() {
     expect(quiz.passed, isFalse);
   });
 
+  Map<String, Object?> reviewPayload(Object? review) {
+    final payload = topicPayload();
+    payload['quiz'] = <String, Object?>{
+      'state': 'review_needed',
+      'passed': false,
+      'review': ?review,
+      'practice_min': 10,
+      'best_score_pct': 0.0,
+      'practice_count': 10,
+    };
+    return payload;
+  }
+
+  QuizReviewNeeded parseReview(Object? review) =>
+      topicDetailFromJson(reviewPayload(review)).quiz as QuizReviewNeeded;
+
+  test('LRN-04: a missing review object means not started', () {
+    final quiz = parseReview(null);
+    expect(quiz.started, isFalse);
+    expect(quiz.answered, 0);
+    expect(quiz.total, 0);
+  });
+
+  test('LRN-04: a review without an attempt means not started', () {
+    final quiz = parseReview({
+      'required': true,
+      'attempt_id': null,
+      'answered': 0,
+      'total': 0,
+    });
+    expect(quiz.started, isFalse);
+  });
+
+  test('LRN-04: a started review carries its progress', () {
+    final quiz = parseReview({
+      'required': true,
+      'attempt_id': 'r1',
+      'answered': 3,
+      'total': 10,
+    });
+    expect(quiz.started, isTrue);
+    expect(quiz.answered, 3);
+    expect(quiz.total, 10);
+  });
+
+  for (final (name, review) in <(String, Object?)>[
+    ('answered above total', {'attempt_id': 'r1', 'answered': 5, 'total': 4}),
+    ('empty set', {'attempt_id': 'r1', 'answered': 0, 'total': 0}),
+    ('missing answered', {'attempt_id': 'r1', 'total': 4}),
+    ('negative total', {'attempt_id': 'r1', 'answered': 0, 'total': -1}),
+    ('non-string attempt', {'attempt_id': 7, 'answered': 0, 'total': 4}),
+  ]) {
+    test('LRN-04: $name in a started review throws FormatException', () {
+      expect(() => parseReview(review), throwsFormatException);
+    });
+  }
+
   test('LRN-01: parses review_needed with available_at', () {
     final payload = topicPayload();
     payload['quiz'] = <String, Object?>{

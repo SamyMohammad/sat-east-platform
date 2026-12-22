@@ -43,8 +43,9 @@ final class PracticeInProgress extends PracticeState {
   final String? firstTry;
   final AppError? checkError;
 
-  /// Outcome i belongs to rep i, for the reps answered in this session.
-  final List<RepOutcome> outcomes;
+  /// Outcome i belongs to rep i, for the reps answered in this session. A
+  /// resumed review lists every rep, with null for those still to do.
+  final List<RepOutcome?> outcomes;
 
   @override
   List<Object?> get props => [

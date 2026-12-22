@@ -228,11 +228,20 @@ class QuestionView extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, AppLayout layout) => switch (mode) {
-    PracticeMode(:final rep, :final repTarget, :final outcomes) =>
+    PracticeMode(
+      :final rep,
+      :final repTarget,
+      :final outcomes,
+      :final progressLabel,
+      :final modeLabel,
+    ) =>
       QuestionHeader(
         title: title,
-        modeLabel: 'Practice',
-        progressLabel: 'Rep $rep of $repTarget — Quiz unlocks at $repTarget',
+        modeLabel: modeLabel,
+        practice: true,
+        progressLabel:
+            progressLabel ??
+            'Rep $rep of $repTarget — Quiz unlocks at $repTarget',
         done: rep - 1,
         total: repTarget,
         current: rep - 1,

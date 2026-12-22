@@ -1,7 +1,7 @@
 -- LRN-04 / L-7: targeted review after a failed quiz. From templates/test.sql.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(54);
 
 select tests.create_supabase_user(u) from unnest(array[
   'review_main', 'review_cap', 'review_short', 'review_empty', 'review_blank',
@@ -186,6 +186,44 @@ select is((select (v ->> 'rep_target')::int from review_ctx where k = 'untagged'
 select tests.clear_authentication();
 reset role;
 insert into public.question_skills (question_id, skill_id) values (pg_temp.q(101), pg_temp.skill(1)), (pg_temp.q(102), pg_temp.skill(2));
+-- A question retired mid-review would block the set forever: it is abandoned and redrawn.
+select tests.authenticate_as('review_blank');
+select public.check_practice_answer(pg_temp.att('blank'), (v #>> '{questions,0,id}')::uuid, 'B', 1) from review_ctx where k = 'blank';
+select tests.clear_authentication();
+reset role;
+update public.questions set status = 'retired'
+where id = (select (v #>> '{questions,0,id}')::uuid from review_ctx where k = 'blank');
+select tests.authenticate_as('review_blank');
+select is(public.start_review('00000000-0000-0000-0000-0000000021d1') ->> 'attempt_id', pg_temp.att('blank')::text,
+  'LRN-04: retiring an already final question keeps the review attempt');
+select tests.clear_authentication();
+reset role;
+update public.questions set status = 'published'
+where id = (select (v #>> '{questions,0,id}')::uuid from review_ctx where k = 'blank');
+update public.questions set status = 'retired'
+where id = (select (v #>> '{questions,1,id}')::uuid from review_ctx where k = 'untagged');
+select tests.authenticate_as('review_untagged');
+insert into review_ctx values ('untagged2', public.start_review('00000000-0000-0000-0000-0000000021d1'));
+select tests.clear_authentication();
+reset role;
+select isnt(pg_temp.att('untagged2'), pg_temp.att('untagged'), 'LRN-04: retiring an unanswered question draws a new review attempt');
+select is((select status::text from public.attempts where id = pg_temp.att('untagged')), 'abandoned',
+  'LRN-04: the stale review attempt is abandoned');
+select is((select count(*)::int from public.attempt_questions where attempt_id = pg_temp.att('untagged2')
+  and question_id = (select (v #>> '{questions,1,id}')::uuid from review_ctx where k = 'untagged')), 0,
+  'LRN-04: the redrawn review excludes the retired question');
+select is((select v::text ~* '"(key|correct_answer|explanation_md|hint_md|misconception_md|is_correct)"' from review_ctx where k = 'untagged2'), false,
+  'LRN-04: the redrawn review exposes no grading content');
+select tests.authenticate_as('review_untagged');
+select public.check_practice_answer(pg_temp.att('untagged2'), (q ->> 'id')::uuid, 'B', 1)
+from review_ctx, jsonb_array_elements(v -> 'questions') q where k = 'untagged2';
+select isnt(public.get_topic('00000000-0000-0000-0000-0000000021d1') #>> '{quiz,state}', 'review_needed',
+  'LRN-04: finishing the redrawn review clears review_needed');
+select tests.clear_authentication();
+reset role;
+-- Restore it: the draw is random, so it may belong to another student's set below.
+update public.questions set status = 'published'
+where id = (select (v #>> '{questions,1,id}')::uuid from review_ctx where k = 'untagged');
 select tests.authenticate_as('review_never');
 select throws_ok($$ select public.start_review('00000000-0000-0000-0000-0000000021d1') $$,
   'P0001', 'invalid_input', 'LRN-04: never failed means review is not required');

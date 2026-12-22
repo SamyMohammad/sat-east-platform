@@ -36,6 +36,7 @@ import 'package:sat_east_client/features/notes/presentation/screens/notes_viewer
 import 'package:sat_east_client/features/payments/presentation/screens/checkout_screen.dart';
 import 'package:sat_east_client/features/payments/presentation/screens/orders_screen.dart';
 import 'package:sat_east_client/features/practice/presentation/screens/practice_screen.dart';
+import 'package:sat_east_client/features/practice/presentation/screens/review_screen.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
@@ -66,6 +67,7 @@ abstract final class AppRoutes {
   static String notes(String topicId, String assetId) =>
       '/courses/topics/$topicId/notes/$assetId';
   static String practice(String id) => '/courses/topics/$id/practice';
+  static String review(String id) => '/courses/topics/$id/review';
   static String homework(String id) => '/courses/topics/$id/homework';
   static String attemptReview(String id) => '/courses/attempts/$id/review';
   static String quiz(String id) => '/courses/topics/$id/quiz';
@@ -478,6 +480,20 @@ GoRouter createRouter({
                           context,
                           key: state.pageKey,
                           child: PracticeScreen(
+                            topicId: state.pathParameters['topicId']!,
+                            title: switch (state.extra) {
+                              final String t => t,
+                              _ => null,
+                            },
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'topics/:topicId/review',
+                        pageBuilder: (context, state) => sharedAxisPage(
+                          context,
+                          key: state.pageKey,
+                          child: ReviewScreen(
                             topicId: state.pathParameters['topicId']!,
                             title: switch (state.extra) {
                               final String t => t,

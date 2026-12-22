@@ -45,6 +45,48 @@ void main() {
     source = PracticeRemoteDataSource(rpc.call);
   });
 
+  group('LRN-04: PracticeRemoteDataSource.startReview', () {
+    test('LRN-04: calls start_review and parses answered', () async {
+      rpc.response = {
+        ..._set,
+        'answered': ['q2'],
+      };
+
+      final result = await source.startReview('t1');
+
+      expect(rpc.calls.single.$1, 'start_review');
+      expect(rpc.calls.single.$2, {'p_topic_id': 't1'});
+      expect((result as Success<PracticeSet>).value.answered, {'q2'});
+    });
+
+    for (final code in [
+      ErrorCodes.invalidInput,
+      ErrorCodes.poolExhausted,
+      ErrorCodes.topicLocked,
+      ErrorCodes.notEnrolled,
+      ErrorCodes.accessExpired,
+    ]) {
+      test('LRN-04: maps $code to a Failure', () async {
+        rpc.error = PostgrestException(message: code);
+
+        final result = await source.startReview('t1');
+
+        expect((result as Failure).error, AppError(code, code));
+      });
+    }
+
+    test('LRN-04: a malformed answered list is a malformed payload', () async {
+      rpc.response = {
+        ..._set,
+        'answered': [1],
+      };
+
+      final result = await source.startReview('t1');
+
+      expect((result as Failure).error.code, ErrorCodes.internal);
+    });
+  });
+
   group('PRC-01: PracticeRemoteDataSource.start', () {
     test('PRC-01: parses the set and sends p_topic_id', () async {
       final result = await source.start('t1');

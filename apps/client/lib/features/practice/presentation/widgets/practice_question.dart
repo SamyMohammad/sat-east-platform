@@ -24,10 +24,22 @@ class PracticeQuestionView extends StatelessWidget {
     required this.title,
     required this.progress,
     super.key,
+    this.onBack,
+    this.progressLabel,
+    this.modeLabel = PracticeCopy.title,
   });
 
   final String title;
   final practice.PracticeInProgress progress;
+
+  /// Leaves the screen. Practice goes back to the course map.
+  final VoidCallback? onBack;
+
+  /// Replaces the practice progress line (the review has no quiz to unlock).
+  final String? progressLabel;
+
+  /// Names the activity under the title.
+  final String modeLabel;
 
   Future<void> _report(BuildContext context, String questionId) async {
     final cubit = context.read<PracticeCubit>();
@@ -84,12 +96,14 @@ class PracticeQuestionView extends StatelessWidget {
               rep: progress.index + 1,
               repTarget: progress.set.repTarget,
               outcomes: progress.outcomes,
+              progressLabel: progressLabel,
+              modeLabel: modeLabel,
             ),
             answer: AnswerState(
               selected: progress.selected,
               sprText: progress.sprText,
             ),
-            onBack: () => context.go(AppRoutes.courses),
+            onBack: onBack ?? () => context.go(AppRoutes.courses),
             onSelect: cubit.select,
             onSprChanged: cubit.sprChanged,
             onCheck: () => unawaited(cubit.check()),
