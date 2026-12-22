@@ -221,6 +221,9 @@ select isnt(public.get_topic('00000000-0000-0000-0000-0000000021d1') #>> '{quiz,
   'LRN-04: finishing the redrawn review clears review_needed');
 select tests.clear_authentication();
 reset role;
+-- Restore it: the draw is random, so it may belong to another student's set below.
+update public.questions set status = 'published'
+where id = (select (v #>> '{questions,1,id}')::uuid from review_ctx where k = 'untagged');
 select tests.authenticate_as('review_never');
 select throws_ok($$ select public.start_review('00000000-0000-0000-0000-0000000021d1') $$,
   'P0001', 'invalid_input', 'LRN-04: never failed means review is not required');
