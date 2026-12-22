@@ -86,6 +86,20 @@ void main() {
     );
   });
 
+  test(
+    'PRC-02: a passed topic with submitted homework has no current step',
+    () {
+      final steps = topicStepsOf(
+        _topic(
+          homework: HomeworkState.submitted,
+          quiz: const QuizAvailable(passed: true),
+        ),
+      );
+      expect(steps.map((s) => s.kind), TopicStepKind.values);
+      expect(steps.map((s) => s.state), everyElement(TopicStepState.done));
+    },
+  );
+
   test('PRC-03: an available unpassed quiz is the current step', () {
     expect(_states(_topic()).last, TopicStepState.current);
   });

@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_link.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 
@@ -20,6 +21,8 @@ class TopicDetail extends Equatable {
     this.videos = const [],
     this.videoDone = true,
     this.staffPreview = false,
+    this.nextTopic,
+    this.passMark,
   });
 
   final String id;
@@ -38,6 +41,12 @@ class TopicDetail extends Equatable {
   /// A teacher's read-only preview: nothing is gated or recorded, and
   /// practice, homework and the quiz stay student-only.
   final bool staffPreview;
+
+  /// The topic after this one, when the student can open it.
+  final TopicLink? nextTopic;
+
+  /// The quiz pass mark in percent, from server settings.
+  final int? passMark;
 
   bool get notesLockedByVideo => videos.isNotEmpty && !videoDone;
   bool get practiceLockedByVideo => notesLockedByVideo;
@@ -61,6 +70,8 @@ class TopicDetail extends Equatable {
     videos,
     videoDone,
     staffPreview,
+    nextTopic,
+    passMark,
   ];
 }
 

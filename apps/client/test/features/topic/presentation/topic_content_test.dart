@@ -122,13 +122,15 @@ void main() {
       tester,
       topic(
         staffPreview: true,
+        done: true,
         homework: const TopicHomework(state: HomeworkState.available),
       ),
     );
     expect(find.text(TopicCopy.staffOnlyStudents), findsOneWidget);
     expect(find.text(TopicCopy.practice), findsNothing);
     expect(find.text(TopicCopy.startQuiz), findsNothing);
-    expect(find.text('Lesson'), findsOneWidget);
+    // Video is a done row; notes are the current card with their list.
+    expect(find.text('Video'), findsOneWidget);
     expect(find.text('Handout'), findsOneWidget);
   });
 
@@ -170,20 +172,17 @@ void main() {
       await pump(tester, topic(), open: () => opened = true);
       expect(find.text(TopicCopy.watchVideoFirst), findsNWidgets(2));
       expect(find.text(TopicCopy.openNotesFirst), findsNothing);
-      final note = tester.widget<ListTile>(
-        find.ancestor(
-          of: find.text('Handout'),
-          matching: find.byType(ListTile),
-        ),
-      );
-      expect(note.onTap, isNull);
-      expect(note.enabled, isFalse);
-      await tester.ensureVisible(find.text('Handout'));
-      await tester.tap(find.text('Handout'));
+      // Locked rows are one line: no list, no button, nothing to press.
+      expect(find.text('Handout'), findsNothing);
+      expect(find.byType(ListTile), findsOneWidget);
+      await tester.tap(find.text(TopicCopy.watchVideoFirst).first);
+      await tester.pump();
       expect(opened, isFalse);
-      // Locked practice shows the lock line instead of a button.
-      expect(find.widgetWithText(FilledButton, 'Practice'), findsNothing);
-      expect(find.widgetWithText(OutlinedButton, 'Practice'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Start practice'), findsNothing);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Start practice'),
+        findsNothing,
+      );
     },
   );
   testWidgets('LRN-02: completed video shows check and restores notes gate', (

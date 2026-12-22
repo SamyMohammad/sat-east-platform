@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:sat_east_client/features/topic/data/models/topic_model.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_link.dart';
 
 import '../topic_fixture.dart';
 
@@ -48,6 +49,81 @@ void main() {
     final topic = topicDetailFromJson(topicPayload());
     expect(topic.videos, isEmpty);
     expect(topic.videoDone, isTrue);
+  });
+  Map<String, Object?> rawVideo([Map<String, Object?> extra = const {}]) => {
+    'asset_id': 'v1',
+    'title': 'Lesson',
+    'duration_s': 600,
+    'provider': 'r2_hls',
+    'pct': 95,
+    'last_position_s': 120,
+    ...extra,
+  };
+  test('LRN-02: parses next_topic, pass_mark and videos[].done', () {
+    final topic = topicDetailFromJson(
+      topicPayload()
+        ..['next_topic'] = {
+          'id': 't2',
+          'title': 'Quadratics',
+          'sort_label': '1.2',
+        }
+        ..['pass_mark'] = 70
+        ..['videos'] = [
+          rawVideo({'done': true}),
+        ],
+    );
+    expect(
+      topic.nextTopic,
+      const TopicLink(id: 't2', title: 'Quadratics', sortLabel: '1.2'),
+    );
+    expect(topic.passMark, 70);
+    expect(topic.videos.single.done, isTrue);
+  });
+  test('LRN-02: payload without the new keys still parses', () {
+    final topic = topicDetailFromJson(
+      topicPayload()..['videos'] = [rawVideo()],
+    );
+    expect(topic.nextTopic, isNull);
+    expect(topic.passMark, isNull);
+    expect(topic.videos.single.done, isFalse);
+  });
+  test('LRN-02: next_topic null is the last topic', () {
+    expect(
+      topicDetailFromJson(topicPayload()..['next_topic'] = null).nextTopic,
+      isNull,
+    );
+  });
+  test('LRN-02: malformed new keys throw FormatException', () {
+    final bad = <String, Object?>{'next_topic': 'x', 'pass_mark': '70'};
+    for (final entry in bad.entries) {
+      expect(
+        () => topicDetailFromJson(topicPayload()..[entry.key] = entry.value),
+        throwsFormatException,
+        reason: entry.key,
+      );
+    }
+    for (final value in <Object?>[-1, 101, 70.5, null]) {
+      expect(
+        () => topicDetailFromJson(topicPayload()..['pass_mark'] = value),
+        throwsFormatException,
+        reason: 'pass_mark $value',
+      );
+    }
+    expect(
+      () => topicDetailFromJson(
+        topicPayload()..['next_topic'] = {'id': 't2', 'title': 'Q'},
+      ),
+      throwsFormatException,
+    );
+    expect(
+      () => topicDetailFromJson(
+        topicPayload()
+          ..['videos'] = [
+            rawVideo({'done': 'yes'}),
+          ],
+      ),
+      throwsFormatException,
+    );
   });
   for (final provider in ['youtube', 'unknown']) {
     test('LRN-02: rejects unsupported video provider $provider', () {

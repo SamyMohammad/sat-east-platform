@@ -6,13 +6,14 @@ import 'package:sat_east_client/features/topic/domain/entities/topic_homework.da
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 
-TopicVideo video(String id, int pct) => TopicVideo(
+TopicVideo video(String id, int pct, {bool done = false}) => TopicVideo(
   assetId: id,
   title: id,
   durationS: 100,
   provider: VideoProvider.r2Hls,
   pct: pct,
   lastPositionS: pct,
+  done: done,
 );
 
 TopicDetail topic({
@@ -93,6 +94,39 @@ void main() {
     expect(
       currentStepOf(
         topic(videos: [first, video('second', 100)], videoDone: false),
+      ),
+      VideoStep(first),
+    );
+  });
+  test('LRN-02: resume skips a video done at 92% for the unwatched one', () {
+    final second = video('second', 0);
+    expect(
+      currentStepOf(
+        topic(
+          videos: [video('first', 92, done: true), second],
+          videoDone: false,
+        ),
+      ),
+      VideoStep(second),
+    );
+  });
+  test('LRN-02: without the done flag a video at 92% is still resumed', () {
+    final first = video('first', 92);
+    expect(
+      currentStepOf(
+        topic(videos: [first, video('second', 0)], videoDone: false),
+      ),
+      VideoStep(first),
+    );
+  });
+  test('LRN-02: falls back to the first video when all are done', () {
+    final first = video('first', 92, done: true);
+    expect(
+      currentStepOf(
+        topic(
+          videos: [first, video('second', 95, done: true)],
+          videoDone: false,
+        ),
       ),
       VideoStep(first),
     );

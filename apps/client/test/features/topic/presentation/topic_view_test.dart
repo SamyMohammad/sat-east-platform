@@ -12,6 +12,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_link.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_cubit.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
@@ -21,15 +22,21 @@ import 'package:sat_east_client/shared/widgets/icon_tile.dart';
 
 class _Cubit extends MockCubit<TopicState> implements TopicCubit {}
 
-TopicLoaded _loaded(QuizStatus quiz) => TopicLoaded(
+TopicLoaded _loaded(
+  QuizStatus quiz, {
+  int practice = 4,
+  TopicLink? next,
+}) => TopicLoaded(
   TopicDetail(
     id: 't1',
     title: 'Linear equations',
     sortLabel: '1.1',
     status: TopicStatus.open,
-    practiceCount: 4,
+    practiceCount: practice,
     practiceMin: 10,
     quiz: quiz,
+    nextTopic: next,
+    passMark: 75,
   ),
 );
 
@@ -68,6 +75,10 @@ Future<(_Cubit, GoRouter)> _pump(
       GoRoute(
         path: '/courses/topics/t1/quiz',
         builder: (_, _) => const Scaffold(body: Text('Quiz destination')),
+      ),
+      GoRoute(
+        path: '/courses/topics/t2',
+        builder: (_, _) => const Scaffold(body: Text('Next topic destination')),
       ),
       GoRoute(
         path: '/courses',
@@ -207,7 +218,7 @@ void main() {
       testWidgets('PRC-03: $name fits $width', (tester) async {
         await _pump(tester, _loaded(quiz), width: width);
         expect(find.textContaining('Linear equations'), findsWidgets);
-        expect(find.text('4 of 10 practice questions done'), findsOneWidget);
+        expect(find.text('4 of 10 questions answered'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -230,7 +241,7 @@ void main() {
     (const QuizInProgress(attemptId: 'a1'), 'Resume quiz'),
   ]) {
     testWidgets('PRC-03: $label navigates to quiz', (tester) async {
-      await _pump(tester, _loaded(quiz));
+      await _pump(tester, _loaded(quiz, practice: 10));
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       expect(find.text('Quiz destination'), findsOneWidget);
@@ -243,7 +254,7 @@ void main() {
 
   testWidgets('PRC-03: practice button navigates to practice', (tester) async {
     await _pump(tester, _loaded(const QuizAvailable()));
-    await tester.tap(_button('Practice'));
+    await tester.tap(_button('Continue practice'));
     await tester.pumpAndSettle();
     expect(find.text('Practice destination'), findsOneWidget);
   });
@@ -253,9 +264,10 @@ void main() {
   ) async {
     await _pump(tester, _loaded(const QuizPracticeNeeded(count: 4, min: 10)));
     expect(
-      find.text('Answer 6 more practice questions to unlock the quiz.'),
+      find.text('Answer 6 more questions to finish this step.'),
       findsOneWidget,
     );
+    expect(find.text('Finish practice first'), findsOneWidget);
     expect(_button('Start quiz'), findsNothing);
   });
 
@@ -263,7 +275,10 @@ void main() {
     tester,
   ) async {
     final local = DateTime.utc(2026, 10, 18, 12, 30).toLocal();
-    await _pump(tester, _loaded(QuizCooldown(availableAt: local)));
+    await _pump(
+      tester,
+      _loaded(QuizCooldown(availableAt: local), practice: 10),
+    );
     final context = tester.element(find.byType(TopicView));
     final l10n = MaterialLocalizations.of(context);
     final date = l10n.formatMediumDate(local);
@@ -281,14 +296,58 @@ void main() {
   ) async {
     await _pump(
       tester,
-      _loaded(const QuizAvailable(bestScorePct: 83.33, passed: true)),
+      _loaded(
+        const QuizAvailable(bestScorePct: 83.33, passed: true),
+        practice: 10,
+      ),
     );
-    expect(find.text('Best score 83%'), findsOneWidget);
-    expect(find.text('Passed'), findsOneWidget);
+    expect(find.text('Topic passed'), findsOneWidget);
+    expect(find.text('Best score 83%'), findsWidgets);
+    await tester.tap(find.text('Best score 83%').last);
+    await tester.pumpAndSettle();
     expect(
-      tester.widget<ButtonStyleButton>(_button('Start quiz')).onPressed,
+      tester.widget<ButtonStyleButton>(_button('Retake quiz')).onPressed,
       isNotNull,
     );
+  });
+
+  testWidgets('LRN-02: Go to next topic opens it with its title', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _loaded(
+        const QuizAvailable(bestScorePct: 100, passed: true),
+        practice: 10,
+        next: const TopicLink(
+          id: 't2',
+          title: 'Systems of equations',
+          sortLabel: '1.2',
+        ),
+      ),
+    );
+    await tester.tap(find.text('Go to next topic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next topic destination'), findsOneWidget);
+    expect(
+      GoRouterState.of(
+        tester.element(find.text('Next topic destination')),
+      ).extra,
+      'Systems of equations',
+    );
+  });
+
+  testWidgets('LRN-02: Back to course goes to the course map', (tester) async {
+    await _pump(
+      tester,
+      _loaded(
+        const QuizAvailable(bestScorePct: 100, passed: true),
+        practice: 10,
+      ),
+    );
+    await tester.tap(find.text('Back to course'));
+    await tester.pumpAndSettle();
+    expect(find.text('Course destination'), findsOneWidget);
   });
 
   for (final (code, copy) in [

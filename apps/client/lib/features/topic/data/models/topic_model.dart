@@ -2,6 +2,7 @@ import 'package:sat_east_client/core/attempts/attempt_json.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_link.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 
@@ -34,7 +35,30 @@ TopicDetail topicDetailFromJson(Map<String, Object?> json) {
     videos: json.containsKey('videos') ? _videos(json['videos']) : const [],
     videoDone: videoDone,
     staffPreview: preview,
+    nextTopic: _nextTopic(json),
+    passMark: _passMark(json),
   );
+}
+
+TopicLink? _nextTopic(Map<String, Object?> json) {
+  if (!json.containsKey('next_topic') || json['next_topic'] == null) {
+    return null;
+  }
+  final next = _map(json['next_topic']);
+  return TopicLink(
+    id: _string(next, 'id'),
+    title: _string(next, 'title'),
+    sortLabel: _string(next, 'sort_label'),
+  );
+}
+
+int? _passMark(Map<String, Object?> json) {
+  if (!json.containsKey('pass_mark')) return null;
+  final value = json['pass_mark'];
+  if (value is! int || value < 0 || value > 100) {
+    throw const FormatException('pass_mark');
+  }
+  return value;
 }
 
 QuizStatus _quiz(Map<String, Object?> json) {
@@ -134,6 +158,8 @@ List<TopicVideo> _videos(Object? raw) {
       final duration = _count(json, 'duration_s');
       final pct = _count(json, 'pct');
       if (duration == 0 || pct > 100) throw const FormatException('video');
+      final done = json.containsKey('done') ? json['done'] : false;
+      if (done is! bool) throw const FormatException('done');
       return TopicVideo(
         assetId: _string(json, 'asset_id'),
         title: _string(json, 'title'),
@@ -144,6 +170,7 @@ List<TopicVideo> _videos(Object? raw) {
         provider: VideoProvider.fromWire(_string(json, 'provider')),
         pct: pct,
         lastPositionS: _count(json, 'last_position_s'),
+        done: done,
       );
     }),
   );

@@ -72,6 +72,19 @@ import 'fake_topic_cubit.dart';
 
 part 'fake_quiz_cubit.dart';
 
+/// Opens the finished practice row of the topic fixture, then presses
+/// Practice more.
+Future<void> _openPractice(WidgetTester tester) async {
+  await tester.tap(find.text('10 questions answered'));
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.ancestor(
+      of: find.text('Practice more'),
+      matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    ),
+  );
+}
+
 void main() {
   // Teacher, mock, notes and video routes are deferred (ADR-011). A deferred
   // load can't reliably complete inside the tester's fake async zone, so
@@ -715,12 +728,7 @@ void main() {
     final router = createRouter(initialLocation: AppRoutes.topic('t1'));
     addTearDown(router.dispose);
     await _pumpRouter(tester, router);
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Practice'),
-        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-      ),
-    );
+    await _openPractice(tester);
     await tester.pumpAndSettle();
     expect(
       tester.widget<QuestionView>(find.byType(QuestionView)).title,
@@ -738,12 +746,7 @@ void main() {
     await _pumpRouter(tester, router);
     router.go(AppRoutes.topic('x'), extra: 'Linear equations');
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Practice'),
-        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-      ),
-    );
+    await _openPractice(tester);
     await tester.pumpAndSettle();
     expect(
       tester.widget<QuestionView>(find.byType(QuestionView)).title,
@@ -1206,11 +1209,7 @@ void main() {
       addTearDown(router.dispose);
       await _pumpRouter(tester, router);
       expect(loads, 1);
-      final practiceButton = find.ancestor(
-        of: find.text('Practice'),
-        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-      );
-      await tester.tap(practiceButton);
+      await _openPractice(tester);
       await tester.pumpAndSettle();
       expect(find.byType(PracticeScreen), findsOneWidget);
       if (back == 'pop') {

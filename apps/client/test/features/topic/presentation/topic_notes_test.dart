@@ -76,8 +76,9 @@ void main() {
           MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Open the notes first.'), findsOneWidget);
-        Finder practice() => find.widgetWithText(LoadingButton, 'Practice');
+        expect(find.text('Open the notes first'), findsOneWidget);
+        Finder practice() =>
+            find.widgetWithText(LoadingButton, 'Start practice');
         // Locked practice shows its lock line, not a button.
         expect(practice(), findsNothing);
         expect(
@@ -94,7 +95,7 @@ void main() {
           tester.widget<LoadingButton>(practice()).onPressed,
           isNotNull,
         );
-        expect(find.text('Open the notes first.'), findsNothing);
+        expect(find.text('Open the notes first'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
