@@ -190,6 +190,19 @@ void main() {
       });
     }
 
+    test('SEC-12: mapFunctionException keeps notes_invalid_pdf', () {
+      final error = mapFunctionException(
+        const FunctionException(
+          status: 400,
+          details: {
+            'error': {'code': 'notes_invalid_pdf', 'message': 'x'},
+          },
+        ),
+      );
+      expect(error.code, ErrorCodes.notesInvalidPdf);
+      expect(ErrorCodes.isServerCode('notes_invalid_pdf'), isTrue);
+    });
+
     for (final code in ['not_enrolled', 'access_expired', 'topic_locked']) {
       test('L-1: mapPostgrestException keeps $code', () {
         expect(

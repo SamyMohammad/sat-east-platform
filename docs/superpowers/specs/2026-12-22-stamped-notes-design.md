@@ -1,6 +1,6 @@
 # Student identity stamped into notes PDFs (SEC-12)
 
-**Date:** 2026-12-22 · **Status:** Stamp style A approved by the owner (2026-12-22); not implemented yet · **Related:** SEC-02, [PDF spike](../../spikes/2026-10-08-pdf-viewer.md), [notes design](2026-10-24-p1-l3-notes-design.md), `docs/07` §1.2 and §8
+**Date:** 2026-12-22 · **Status:** Stamp style A approved by the owner (2026-12-22); implemented: server in #184, client and closed Storage read in PR 2 (staging check after PR 2 still open) · **Related:** SEC-02, [PDF spike](../../spikes/2026-10-08-pdf-viewer.md), [notes design](2026-10-24-p1-l3-notes-design.md), `docs/07` §1.2 and §8
 
 ## Goal
 
@@ -43,8 +43,13 @@ Edge Function limits: 2 s CPU per request, 256 MB memory. The upload limit is `n
 | Synthetic scan, 150 pages, 19.6 MB | 0.19–0.42 s | 143 MB |
 
 One request fits. Several large files at once in one worker may not, and hosted CPU can be slower.
-**First implementation step:** deploy the function to staging and run a 20 MB file alone, then three
-at once. If it does not fit, lower `notes_max_mb` before building the rest.
+
+**Staging (hosted), 19 MB files:** about 0.46 s CPU per call; 150-160 MB for one or two calls at
+once; 249.5 MB (limit 256 MB) when three dense files of 18.8 MB with 12k objects landed in one
+worker. Every call passed with 1, 3 and 6 at once, but one more would have killed the worker, so the
+function runs the heavy part (read the object and stamp it) one request at a time per worker, in a
+small in-worker queue; auth and the grant stay outside it. More than 8 requests waiting get
+`rate_limited` at once. `notes_max_mb` stays 20.
 
 Egress stays at about one download per note per device, because the stamped copy is cached.
 

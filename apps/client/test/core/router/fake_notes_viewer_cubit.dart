@@ -14,7 +14,7 @@ NotesViewerCubit fakeNotesViewerCubit() {
     const Stream<NotesViewerState>.empty(),
     initialState: const NotesViewerFailed(AppError('network')),
   );
-  when(() => cubit.load(any(), any())).thenAnswer((_) async {});
+  when(() => cubit.load(any())).thenAnswer((_) async {});
   when(cubit.close).thenAnswer((_) async {});
   return cubit;
 }

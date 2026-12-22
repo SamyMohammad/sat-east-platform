@@ -64,13 +64,18 @@ select is(private.notes_object_readable('bad/bad.pdf'),false,'SEC-02: malformed 
 select is(private.notes_object_readable(pg_temp.n(11)||'/'||pg_temp.n(31)||'.pdf/extra'),false,'SEC-02: extra path segments rejected');
 
 select tests.authenticate_as('notes_student');
-select is((select count(*)::int from storage.objects where bucket_id='notes'),2,'SEC-02: only ready notes in open topic readable');
+-- SEC-12: the student has no direct Storage read at all, even for a ready note in an open topic.
+-- The access rules these lines used to prove through Storage are kept through notes_access (and
+-- the path checks on private.notes_object_readable above); the notes_file_grant detail is in 82_stamped_notes.
+select is((select count(*)::int from storage.objects where bucket_id='notes'),0,'SEC-12: student cannot read any notes object directly');
+select is((select count(*)::int from storage.objects where bucket_id='notes' and name=pg_temp.n(11)||'/'||pg_temp.n(31)||'.pdf'),0,
+ 'SEC-12: student cannot read an open ready note directly');
 select is((select count(*)::int from public.topic_assets where id=pg_temp.n(34)),0,'SEC-02: pending metadata hidden');
-select is((select count(*)::int from storage.objects where bucket_id='notes' and name=blocked),0,
- 'SEC-02: blocked object '||blocked)
-from unnest(array[pg_temp.n(12)||'/'||pg_temp.n(33)||'.pdf',
- pg_temp.n(14)||'/'||pg_temp.n(34)||'.pdf', pg_temp.n(12)||'/'||pg_temp.n(31)||'.pdf',
- pg_temp.n(11)||'/'||pg_temp.n(36)||'.pdf','not-a-uuid/bad.pdf']) blocked;
+select is(public.notes_access(pg_temp.n(31)),true,'SEC-02: ready note in open topic is accessible');
+select is(public.notes_access(pg_temp.n(32)),true,'SEC-02: second ready note in open topic is accessible');
+select is(public.notes_access(blocked),false,'SEC-02: blocked asset '||blocked)
+from unnest(array[pg_temp.n(33),pg_temp.n(34),pg_temp.n(36)]) blocked;
+select is(public.notes_access(pg_temp.n(99)),false,'SEC-02: unknown asset is not accessible');
 
 select throws_ok($$insert into storage.objects(bucket_id,name,owner) values('notes',pg_temp.n(11)||'/'||pg_temp.n(99)||'.pdf',auth.uid())$$,'42501',null,'SEC-02: student cannot upload');
 select is_empty($$update storage.objects set metadata='{}' where bucket_id='notes' returning name$$,'SEC-02: student cannot update');
@@ -111,14 +116,16 @@ select tests.authenticate_as('notes_student');
 select is((public.mark_notes_opened(pg_temp.n(32))->>'notes_opened_at')::timestamptz,
  '2001-01-01 00:00:00+00'::timestamptz,'L-3: first timestamp preserved');
 select tests.authenticate_as('notes_outsider');
-select is((select count(*)::int from storage.objects where bucket_id='notes'),0,'SEC-02: no enrollment denies reads');
+select is((select count(*)::int from storage.objects where bucket_id='notes'),0,'SEC-12: no direct Storage read without enrollment');
+select is(public.notes_access(pg_temp.n(31)),false,'SEC-02: no enrollment denies access');
 select throws_ok($$select public.mark_notes_opened(pg_temp.n(31))$$,'P0001','not_enrolled','L-3: no enrollment denies mark');
 select tests.clear_authentication();
 reset role;
 insert into public.enrollments(user_id,course_id,status,starts_at,expires_at)
 values(tests.get_supabase_uid('notes_outsider'),pg_temp.n(1),'active',now()-interval '2 days',now()-interval '1 day');
 select tests.authenticate_as('notes_outsider');
-select is((select count(*)::int from storage.objects where bucket_id='notes'),0,'SEC-02: expired access denies reads');
+select is((select count(*)::int from storage.objects where bucket_id='notes'),0,'SEC-12: no direct Storage read with expired access');
+select is(public.notes_access(pg_temp.n(31)),false,'SEC-02: expired access denies access');
 select throws_ok($$select public.mark_notes_opened(pg_temp.n(31))$$,'P0001','access_expired','L-3: expired access denies mark');
 
 

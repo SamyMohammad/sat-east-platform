@@ -71,6 +71,8 @@ class FakeTeacherNotesRepository implements TeacherNotesRepository {
   Future<Result<void>> upload(String path, Uint8List bytes) =>
       _run('upload', path);
   @override
+  Future<Result<void>> check(String assetId) => _run('check', assetId);
+  @override
   Future<Result<void>> confirm(String id) => _run('confirm', id);
   @override
   Future<Result<void>> remove(String path) => _run('remove', path);

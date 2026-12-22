@@ -1,51 +1,31 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
-import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
-import 'package:sat_east_client/features/notes/domain/entities/notes_watermark.dart';
 import 'package:sat_east_client/features/notes/domain/repositories/notes_repository.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_state.dart';
 
 class NotesViewerCubit extends Cubit<NotesViewerState> {
-  NotesViewerCubit(this._repository, this._auth, this._now)
-    : super(const NotesViewerLoading());
+  NotesViewerCubit(this._repository) : super(const NotesViewerLoading());
   final NotesRepository _repository;
-  final AuthRepository _auth;
-  final DateTime Function() _now;
   final Set<String> _marked = {};
-  String? _path;
+  String? _assetId;
   int _generation = 0;
   bool _loading = false;
 
-  Future<void> load(String topicId, String assetId) async {
+  Future<void> load(String assetId) async {
     if (isClosed) return;
-    final path = '$topicId/$assetId.pdf';
-    if (_path == path && (_loading || state is NotesViewerReady)) return;
-    _path = path;
+    if (_assetId == assetId && (_loading || state is NotesViewerReady)) return;
+    _assetId = assetId;
     _loading = true;
     final generation = ++_generation;
     emit(const NotesViewerLoading());
-    final profile = await _auth.getMyProfile();
-    if (isClosed || generation != _generation) return;
-    if (profile case Failure(:final error)) {
-      _loading = false;
-      emit(NotesViewerFailed(error));
-      return;
-    }
-    final result = await _repository.download(path);
+    final result = await _repository.download(assetId);
     if (isClosed || generation != _generation) return;
     _loading = false;
     switch (result) {
       case Failure(:final error):
         emit(NotesViewerFailed(error));
       case Success(:final value):
-        final info = (profile as Success<MyProfile>).value;
-        final watermark = NotesWatermark(
-          fullName: info.fullName,
-          email: info.email,
-          date: _now(),
-        ).text;
-        emit(NotesViewerReady(bytes: value, watermark: watermark));
+        emit(NotesViewerReady(bytes: value));
         if (!_marked.add(assetId)) return;
         return _markOpened(assetId, generation);
     }
@@ -56,13 +36,7 @@ class NotesViewerCubit extends Cubit<NotesViewerState> {
     if (isClosed || generation != _generation) return;
     final current = state;
     if (marked case Failure(:final error) when current is NotesViewerReady) {
-      emit(
-        NotesViewerReady(
-          bytes: current.bytes,
-          watermark: current.watermark,
-          markError: error,
-        ),
-      );
+      emit(NotesViewerReady(bytes: current.bytes, markError: error));
     }
   }
 
@@ -71,7 +45,7 @@ class NotesViewerCubit extends Cubit<NotesViewerState> {
     if (!isClosed) {
       ++_generation;
       _marked.clear();
-      _path = null;
+      _assetId = null;
       emit(const NotesViewerLoading());
     }
     return super.close();

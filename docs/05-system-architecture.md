@@ -42,7 +42,7 @@ question JSON → imported via the teacher area. See 09.
 | Calculator | Desmos API, commercial plan, loaded in WebView/iframe | ADR-004 |
 | AI tutor | LLM via Edge Function, grounded on stored solutions | ADR-005 |
 | Math rendering | LaTeX via `flutter_math_fork` (inline + block) | — |
-| PDF viewing | `pdfrx` 2.4.x: download once via a signed URL, open from memory (`PdfViewer.data`, never `.uri`, which caches the file on mobile), per-page watermark overlay | [spike](spikes/2026-10-08-pdf-viewer.md) |
+| PDF viewing | `pdfrx` 2.4.x: download once through the `notes` Edge Function (stamped with the student's identity), open from memory (`PdfViewer.data`, never `.uri`, which caches the file on mobile); device cache boxes `notes_pdf_v2`, access re-checked with `notes_access` | [spike](spikes/2026-10-08-pdf-viewer.md) |
 | Email | Resend (or Postmark) | — |
 | Push | Firebase Cloud Messaging | — |
 | Errors / analytics | Sentry · PostHog; Firebase only for FCM + App Check | ADR-008 |

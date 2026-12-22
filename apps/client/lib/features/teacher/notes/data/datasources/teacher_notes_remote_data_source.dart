@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/errors/supabase_error_mapper.dart';
+import 'package:sat_east_client/core/supabase/edge_caller.dart';
 import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/features/teacher/notes/domain/entities/teacher_note.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,12 +18,16 @@ class TeacherNotesRemoteDataSource {
     required this._rpc,
     required this._readNotes,
     required this._readLimit,
+    required this._edge,
     required this._uploadBytes,
     required this._removeObject,
   });
   final RpcCaller _rpc;
   final ReadNotes _readNotes;
   final ReadNotesLimit _readLimit;
+
+  /// The `notes` Edge Function (see [check]).
+  final EdgeCaller _edge;
   final UploadNotesBytes _uploadBytes;
   final RemoveNotesObject _removeObject;
 
@@ -84,6 +89,16 @@ class TeacherNotesRemoteDataSource {
       }
     }
   });
+
+  /// Asks the server for a trial stamp of the uploaded file (`notes/check`,
+  /// teachers only). Succeeds only on `{ok: true}`; `notes_invalid_pdf` and any
+  /// other failure, including a platform error with no JSON body, fail.
+  Future<Result<void>> check(String assetId) => _call(() async {
+    final answer = await _edge('check', {'asset_id': assetId});
+    if (answer is! Map || answer['ok'] != true) {
+      throw const FormatException('check');
+    }
+  });
   Future<Result<void>> confirm(String id) =>
       _write('teacher_confirm_notes_asset', {'p_asset_id': id});
   Future<Result<void>> delete(String id) =>
@@ -105,6 +120,8 @@ class TeacherNotesRemoteDataSource {
   Future<Result<T>> _call<T>(Future<T> Function() action) async {
     try {
       return Success(await action());
+    } on FunctionException catch (e) {
+      return Failure(mapFunctionException(e));
     } on PostgrestException catch (e) {
       return Failure(mapPostgrestException(e));
     } on StorageException catch (e) {

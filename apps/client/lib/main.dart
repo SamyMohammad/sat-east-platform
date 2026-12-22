@@ -14,6 +14,7 @@ import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cu
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_id_store.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:sat_east_client/features/notes/data/datasources/notes_cache_boxes.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -48,6 +49,8 @@ Future<void> _start(ErrorReporter errorReporter) async {
   final deviceBox = await Hive.openBox<String>('device');
   final settingsBox = await _openSettingsBox();
   final pendingAnswersBox = await _openPendingAnswersBox();
+  // The first notes cache held clean copies: remove it first.
+  await deleteLegacyNotesBoxes(errorReporter);
   final notesCacheBoxes = await _openNotesCacheBoxes(errorReporter);
   // The install id is read from the same box DI uses, so it equals the
   // fingerprint register-device stores. The server checks it (docs/07 §8).
@@ -120,17 +123,17 @@ Future<({LazyBox<Uint8List> bytes, Box<String> index})?> _openNotesCacheBoxes(
     // Evicted PDFs are large, so compact the file after any deletion rather
     // than Hive's default count threshold (no-op on web, IndexedDB).
     bytes: await Hive.openLazyBox<Uint8List>(
-      'notes_pdf',
+      notesPdfBoxName,
       compactionStrategy: (entries, deleted) => deleted > 0,
     ),
-    index: await Hive.openBox<String>('notes_pdf_index'),
+    index: await Hive.openBox<String>(notesPdfIndexBoxName),
   );
   try {
     return await open();
   } on Object {
     try {
-      await Hive.deleteBoxFromDisk('notes_pdf');
-      await Hive.deleteBoxFromDisk('notes_pdf_index');
+      await Hive.deleteBoxFromDisk(notesPdfBoxName);
+      await Hive.deleteBoxFromDisk(notesPdfIndexBoxName);
       return await open();
     } on Object catch (error, stack) {
       await reporter.captureError(error, stack, hint: 'Open notes cache');

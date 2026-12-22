@@ -10,15 +10,13 @@ import 'package:sat_east_client/core/theme/app_type.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 
 typedef NotesDocumentBuilder =
-    Widget Function(
-      BuildContext context,
-      Uint8List bytes,
-      Widget Function() pageOverlay,
-    );
+    Widget Function(BuildContext context, Uint8List bytes);
+
+/// The student's identity is stamped into the PDF by the server (SEC-12), so
+/// nothing is drawn over the pages here except the page number.
 Widget buildNotesDocument(
   BuildContext context,
-  Uint8List bytes,
-  Widget Function() pageOverlay, {
+  Uint8List bytes, {
   required String sourceName,
 }) => PdfViewer.data(
   bytes,
@@ -55,7 +53,6 @@ Widget buildNotesDocument(
     ),
     textSelectionParams: const PdfTextSelectionParams(enabled: false),
     pageOverlaysBuilder: (context, pageRect, page) => [
-      Positioned.fill(child: pageOverlay()),
       Positioned(
         right: AppSpace.s3,
         bottom: AppSpace.s3,
