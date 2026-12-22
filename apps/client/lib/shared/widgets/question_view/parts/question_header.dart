@@ -31,8 +31,8 @@ class QuestionHeader extends StatelessWidget {
   final int total;
   final int? current;
 
-  /// Practice only: outcome i belongs to segment i.
-  final List<RepOutcome> outcomes;
+  /// Practice only: outcome i belongs to segment i; null is not done yet.
+  final List<RepOutcome?> outcomes;
   final VoidCallback? onBack;
   final Widget? trailing;
 
@@ -163,7 +163,11 @@ class QuestionHeader extends StatelessWidget {
 
   String _outcomeLabel() {
     final firstTry = outcomes.where((o) => o == RepOutcome.firstTry).length;
-    return '$firstTry of $total reps correct on the first try';
+    final earlier = outcomes
+        .where((o) => o == RepOutcome.answeredEarlier)
+        .length;
+    final label = '$firstTry of $total reps correct on the first try';
+    return earlier == 0 ? label : '$label, $earlier answered earlier';
   }
 
   Widget _practice(BuildContext context, double width) {
@@ -342,7 +346,7 @@ class _Segments extends StatelessWidget {
   final int done;
   final int total;
   final int? current;
-  final List<RepOutcome> outcomes;
+  final List<RepOutcome?> outcomes;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -352,6 +356,8 @@ class _Segments extends StatelessWidget {
         : switch (outcomes[i]) {
             RepOutcome.firstTry => colors.correct,
             RepOutcome.missed => colors.incorrect,
+            RepOutcome.answeredEarlier => scheme.primary,
+            null => null,
           };
     return Row(
       children: [
@@ -372,7 +378,10 @@ class _Segments extends StatelessWidget {
                         : i == current
                         ? scheme.primaryContainer
                         : scheme.outlineVariant),
-                border: i >= done && i >= outcomes.length && i == current
+                border:
+                    i >= done &&
+                        (i >= outcomes.length || outcomes[i] == null) &&
+                        i == current
                     ? Border.all(
                         color: scheme.primary,
                         // Explicit: keeps the 1 px border.

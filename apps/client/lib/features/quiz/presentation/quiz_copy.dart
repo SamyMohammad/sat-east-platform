@@ -53,6 +53,8 @@ abstract final class QuizCopy {
 
   static String errorBody(String code) => switch (code) {
     ErrorCodes.homeworkNeeded => 'Submit the homework first.',
+    ErrorCodes.reviewNeeded =>
+      'Finish the review on the topic page before retaking this quiz.',
     ErrorCodes.practiceNeeded =>
       'Complete more practice before starting this quiz.',
     ErrorCodes.cooldownActive =>

@@ -87,6 +87,12 @@ class TopicView extends StatelessWidget {
                   onNextTopic: (next) =>
                       context.go(AppRoutes.topic(next.id), extra: next.title),
                   onBackToCourse: () => context.go(AppRoutes.courses),
+                  onReview: () => unawaited(
+                    context.push<void>(
+                      AppRoutes.review(topicId),
+                      extra: title ?? topic.title,
+                    ),
+                  ),
                   onQuiz: () => unawaited(
                     context.push<void>(
                       AppRoutes.quiz(topicId),

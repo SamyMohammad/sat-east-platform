@@ -40,6 +40,20 @@ void main() {
     expect((result as Success<PracticeSet>).value.attemptId, 'a1');
   });
 
+  test('LRN-04: repository delegates startReview', () async {
+    rpc.response = {
+      'attempt_id': 'a1',
+      'rep_target': 1,
+      'questions': <Object?>[],
+      'answered': <Object?>[],
+    };
+
+    final result = await repository.startReview('topic');
+
+    expect(rpc.calls.single.$1, 'start_review');
+    expect((result as Success<PracticeSet>).value.attemptId, 'a1');
+  });
+
   test('PRC-01: repository preserves start failures', () async {
     rpc.error = const PostgrestException(message: ErrorCodes.poolExhausted);
 

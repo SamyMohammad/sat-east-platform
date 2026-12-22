@@ -93,13 +93,7 @@ QuizStatus _quiz(Map<String, Object?> json) {
       bestScorePct: score,
       passed: passed,
     ),
-    'review_needed' => QuizReviewNeeded(
-      availableAt: json['available_at'] == null
-          ? null
-          : _instant(json, 'available_at'),
-      bestScorePct: score,
-      passed: passed,
-    ),
+    'review_needed' => _reviewNeeded(json, score, passed),
     'cooldown' => QuizCooldown(
       availableAt: _instant(json, 'available_at'),
       bestScorePct: score,
@@ -107,6 +101,35 @@ QuizStatus _quiz(Map<String, Object?> json) {
     ),
     _ => throw const FormatException('quiz state'),
   };
+}
+
+QuizReviewNeeded _reviewNeeded(
+  Map<String, Object?> json,
+  double? score,
+  bool passed,
+) {
+  final review = json['review'];
+  // No review object, or no attempt yet, means the set is not started.
+  final started =
+      review is Map<String, Object?> && review['attempt_id'] != null;
+  var answered = 0;
+  var total = 0;
+  if (started) {
+    answered = _count(review, 'answered');
+    total = _count(review, 'total');
+    if (total == 0 || answered > total) throw const FormatException('review');
+    _string(review, 'attempt_id');
+  }
+  return QuizReviewNeeded(
+    availableAt: json['available_at'] == null
+        ? null
+        : _instant(json, 'available_at'),
+    started: started,
+    answered: answered,
+    total: total,
+    bestScorePct: score,
+    passed: passed,
+  );
 }
 
 Map<String, Object?> _map(Object? value) => value is Map<String, Object?>

@@ -12,6 +12,10 @@ class PracticeRepositoryImpl implements PracticeRepository {
   Future<Result<PracticeSet>> start(String topicId) => _remote.start(topicId);
 
   @override
+  Future<Result<PracticeSet>> startReview(String topicId) =>
+      _remote.startReview(topicId);
+
+  @override
   Future<Result<void>> report(String questionId, String reason, String? note) =>
       _remote.report(questionId, reason, note);
 

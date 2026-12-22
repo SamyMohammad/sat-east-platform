@@ -137,10 +137,28 @@ final class QuizHomeworkNeeded extends QuizStatus {
 }
 
 final class QuizReviewNeeded extends QuizStatus {
-  const QuizReviewNeeded({this.availableAt, super.bestScorePct, super.passed});
+  const QuizReviewNeeded({
+    this.availableAt,
+    this.started = false,
+    this.answered = 0,
+    this.total = 0,
+    super.bestScorePct,
+    super.passed,
+  });
 
   final DateTime? availableAt;
 
+  /// A review set has been drawn; [answered] of [total] questions are final.
+  final bool started;
+  final int answered;
+  final int total;
+
   @override
-  List<Object?> get props => [...super.props, availableAt];
+  List<Object?> get props => [
+    ...super.props,
+    availableAt,
+    started,
+    answered,
+    total,
+  ];
 }

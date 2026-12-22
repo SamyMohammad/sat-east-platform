@@ -61,7 +61,7 @@ PracticeInProgress _progress({
   PracticeStep feedback = const Answering(),
   String? firstTry,
   AppError? checkError,
-  List<RepOutcome> outcomes = const [],
+  List<RepOutcome?> outcomes = const [],
 }) => PracticeInProgress(
   set: _set,
   index: index,
@@ -900,5 +900,199 @@ void main() {
     reply.complete(const Failure(AppError('network')));
     await reporting;
     expect(c.state, same(initial));
+  });
+
+  group('LRN-04: review', () {
+    PracticeQuestion q(String id) => PracticeQuestion(
+      id: id,
+      kind: PracticeKind.mcq,
+      difficulty: 'E',
+      stemMd: 'Solve $id.',
+      choices: const [PracticeChoice('A', 'One'), PracticeChoice('B', 'Two')],
+    );
+
+    PracticeSet reviewSet(Set<String> answered) => PracticeSet(
+      attemptId: 'a1',
+      repTarget: 4,
+      questions: [q('r1'), q('r2'), q('r3'), q('r4')],
+      answered: answered,
+    );
+
+    void review(Set<String> answered) => when(
+      () => repo.startReview(any()),
+    ).thenAnswer((_) async => Success(reviewSet(answered)));
+
+    Future<PracticeCubit> started(Set<String> answered) async {
+      review(answered);
+      final c = build();
+      addTearDown(c.close);
+      await c.startReview('topic');
+      return c;
+    }
+
+    Future<void> answer(PracticeCubit c) async {
+      c.select('A');
+      await c.check();
+    }
+
+    PracticeInProgress progress(PracticeCubit c) =>
+        c.state as PracticeInProgress;
+
+    test('LRN-04: a new review starts at the first question', () async {
+      final c = await started({});
+
+      expect(progress(c).index, 0);
+      expect(progress(c).outcomes, [null, null, null, null]);
+      verifyNever(() => repo.start(any()));
+    });
+
+    test('LRN-04: resume starts at the first unanswered question', () async {
+      final c = await started({'r1', 'r2'});
+
+      expect(progress(c).index, 2);
+      expect(progress(c).outcomes, [
+        RepOutcome.answeredEarlier,
+        RepOutcome.answeredEarlier,
+        null,
+        null,
+      ]);
+    });
+
+    test(
+      'LRN-04: next skips answered questions that are not contiguous',
+      () async {
+        checks([const Success(_correct), const Success(_revealed)]);
+        final c = await started({'r2', 'r4'});
+        expect(progress(c).index, 0);
+
+        await answer(c);
+        c.next();
+        expect(progress(c).index, 2);
+        expect(progress(c).outcomes, [
+          RepOutcome.firstTry,
+          RepOutcome.answeredEarlier,
+          null,
+          RepOutcome.answeredEarlier,
+        ]);
+
+        await answer(c);
+        expect(progress(c).outcomes, [
+          RepOutcome.firstTry,
+          RepOutcome.answeredEarlier,
+          RepOutcome.missed,
+          RepOutcome.answeredEarlier,
+        ]);
+        c.next();
+        expect(c.state, const PracticeSummary(correctFirstTry: 1, total: 4));
+      },
+    );
+
+    test('LRN-04: finishing the last open question after answered ones '
+        'goes to the summary', () async {
+      checks([const Success(_correct)]);
+      final c = await started({'r1', 'r2', 'r3'});
+      expect(progress(c).index, 3);
+
+      await answer(c);
+      c.next();
+
+      expect(c.state, isA<PracticeSummary>());
+    });
+
+    test('LRN-04: a question missed once before leaving is graded as try 2 '
+        'on resume', () async {
+      checks([const Success(_revealed)]);
+      final c = await started({'r1'});
+      expect(progress(c).index, 1);
+
+      await answer(c);
+
+      final state = progress(c);
+      expect(state.feedback, const Done(_revealed));
+      expect(state.outcomes[1], RepOutcome.missed);
+      expect(state.firstTry, isNull);
+      checked('A', questionId: 'r2').called(1);
+    });
+
+    test('LRN-04: invalid_input from check reloads the review', () async {
+      checks([const Failure(AppError(ErrorCodes.invalidInput))]);
+      final c = await started({});
+      review({'r1'});
+
+      await answer(c);
+
+      verify(() => repo.startReview('topic')).called(2);
+      expect(progress(c).index, 1);
+      expect(progress(c).checkError, isNull);
+    });
+
+    test('LRN-04: invalid_input from the reload shows the failure', () async {
+      checks([const Failure(AppError(ErrorCodes.invalidInput))]);
+      final c = await started({});
+      when(() => repo.startReview(any())).thenAnswer(
+        (_) async => const Failure(AppError(ErrorCodes.invalidInput)),
+      );
+
+      await answer(c);
+
+      expect(c.state, const PracticeFailed(AppError(ErrorCodes.invalidInput)));
+    });
+
+    test('LRN-04: practice keeps its banner on invalid_input', () async {
+      checks([const Failure(AppError(ErrorCodes.invalidInput))]);
+      final c = build();
+      addTearDown(c.close);
+      await c.start('topic');
+      c.select('A');
+
+      await c.check();
+
+      expect(
+        progress(c).checkError,
+        const AppError(ErrorCodes.invalidInput),
+      );
+      verifyNever(() => repo.startReview(any()));
+      verify(() => repo.start('topic')).called(1);
+    });
+
+    for (final code in [ErrorCodes.invalidInput, ErrorCodes.poolExhausted]) {
+      test('LRN-04: startReview failure $code is shown', () async {
+        when(() => repo.startReview(any())).thenAnswer(
+          (_) async => Failure(AppError(code)),
+        );
+        final c = build();
+        addTearDown(c.close);
+
+        await c.startReview('topic');
+
+        expect(c.state, PracticeFailed(AppError(code)));
+      });
+    }
+
+    test('LRN-04: an empty review set is pool_exhausted', () async {
+      when(() => repo.startReview(any())).thenAnswer(
+        (_) async => const Success(
+          PracticeSet(attemptId: 'a1', repTarget: 0, questions: []),
+        ),
+      );
+      final c = build();
+      addTearDown(c.close);
+
+      await c.startReview('topic');
+
+      expect(
+        c.state,
+        const PracticeFailed(AppError(ErrorCodes.poolExhausted)),
+      );
+    });
+
+    test(
+      'LRN-04: a set with every question final goes to the summary',
+      () async {
+        final c = await started({'r1', 'r2', 'r3', 'r4'});
+
+        expect(c.state, const PracticeSummary(correctFirstTry: 0, total: 4));
+      },
+    );
   });
 }

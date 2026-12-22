@@ -68,7 +68,7 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | S-20 | Homework player | Navigator, autosave, submit confirm |
 | S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
 | S-22 | Quiz player | Timer, no feedback, spiral questions |
-| S-23 | Quiz failed → review set | Missed skills, cooldown countdown |
+| S-23 | Quiz failed → review set | Opened from the topic's Quiz step (Start / Continue review): the practice question flow on the missed skills, resumes at the first unanswered question, ends with a link back to the topic, which shows when the retake opens |
 | S-24 | Skills / analytics | Mastery bars, weak skills, trend |
 | S-25 | Mistake notebook | Filter by topic/skill, re-attempt |
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |

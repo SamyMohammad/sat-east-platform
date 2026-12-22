@@ -207,15 +207,41 @@ void main() {
       expect(primaryButtons(tester), 0);
     });
 
-    testWidgets('LRN-04 review needed explains and has no button', (
+    testWidgets('LRN-04 review needed explains and offers Start review', (
       tester,
     ) async {
-      await pumpTopic(tester, buildTopic(quiz: const QuizReviewNeeded()));
+      final calls = await pumpTopic(
+        tester,
+        buildTopic(quiz: const QuizReviewNeeded()),
+      );
       expect(
         find.text('Review your missed skills before retaking the quiz.'),
         findsOneWidget,
       );
-      expect(find.byType(LoadingButton), findsNothing);
+      expect(find.byType(LoadingButton), findsOneWidget);
+      expect(
+        buttonWith(tester, 'Start review').variant,
+        AppButtonVariant.primary,
+      );
+      expect(find.textContaining('of 10 questions answered'), findsNothing);
+      expect(find.text('Start quiz'), findsNothing);
+      await tester.tap(loadingButton('Start review'));
+      expect(calls.log, ['review']);
+    });
+
+    testWidgets('LRN-04 a started review continues and shows progress', (
+      tester,
+    ) async {
+      final calls = await pumpTopic(
+        tester,
+        buildTopic(
+          quiz: const QuizReviewNeeded(started: true, answered: 3, total: 10),
+        ),
+      );
+      expect(find.text('3 of 10 questions answered'), findsOneWidget);
+      expect(find.text('Start review'), findsNothing);
+      await tester.tap(loadingButton('Continue review'));
+      expect(calls.log, ['review']);
     });
   });
 
@@ -532,6 +558,9 @@ void main() {
         ),
         buildTopic(quiz: QuizCooldown(availableAt: DateTime.utc(2026, 10, 18))),
         buildTopic(quiz: const QuizReviewNeeded()),
+        buildTopic(
+          quiz: const QuizReviewNeeded(started: true, answered: 3, total: 10),
+        ),
       ]) {
         await pumpTopic(tester, topic, scale: 2);
         expect(tester.takeException(), isNull);

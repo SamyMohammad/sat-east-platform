@@ -38,6 +38,7 @@ Future<void> registerFakePracticeCubit({PracticeState? state}) async {
           ),
     );
     when(() => cubit.start(any())).thenAnswer((_) async {});
+    when(() => cubit.startReview(any())).thenAnswer((_) async {});
     when(cubit.close).thenAnswer((_) async {});
     return cubit;
   });

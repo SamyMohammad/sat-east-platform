@@ -15,15 +15,24 @@ class PracticeCubit extends Cubit<PracticeState> {
   DateTime? _shownAt;
   int _correctFirstTry = 0;
   int _generation = 0;
+  bool _review = false;
 
-  Future<void> start(String topicId) async {
+  Future<void> start(String topicId) => _load(topicId, review: false);
+
+  /// Starts or resumes the review the server requires after a failed quiz.
+  Future<void> startReview(String topicId) => _load(topicId, review: true);
+
+  Future<void> _load(String topicId, {required bool review}) async {
     if (isClosed) return;
     final generation = ++_generation;
     _topicId = topicId;
+    _review = review;
     _correctFirstTry = 0;
     _shownAt = null;
     emit(const PracticeLoading());
-    final result = await _repository.start(topicId);
+    final result = await (review
+        ? _repository.startReview(topicId)
+        : _repository.start(topicId));
     if (isClosed || generation != _generation) return;
     switch (result) {
       case Success(:final value):
@@ -31,8 +40,21 @@ class PracticeCubit extends Cubit<PracticeState> {
           emit(const PracticeFailed(AppError(ErrorCodes.poolExhausted)));
           return;
         }
+        final first = _nextIndex(value, -1);
+        if (first == null) {
+          emit(
+            PracticeSummary(correctFirstTry: 0, total: value.questions.length),
+          );
+          return;
+        }
         _shownAt = _now();
-        emit(PracticeInProgress(set: value, index: 0));
+        emit(
+          PracticeInProgress(
+            set: value,
+            index: first,
+            outcomes: review ? _earlierOutcomes(value) : const [],
+          ),
+        );
       case Failure(:final error):
         emit(PracticeFailed(error));
     }
@@ -98,6 +120,12 @@ class PracticeCubit extends Cubit<PracticeState> {
             _ => _updated(current, checkError: error),
           },
         );
+        // The server redraws a review whose question was retired.
+        if (_review &&
+            error.code == ErrorCodes.invalidInput &&
+            _topicId != null) {
+          await startReview(_topicId!);
+        }
       case Success(:final value):
         _shownAt = checkedAt;
         switch (value) {
@@ -142,8 +170,8 @@ class PracticeCubit extends Cubit<PracticeState> {
         current.feedback is! Done) {
       return;
     }
-    final index = current.index + 1;
-    if (index == current.set.questions.length) {
+    final index = _nextIndex(current.set, current.index);
+    if (index == null) {
       emit(
         PracticeSummary(
           correctFirstTry: _correctFirstTry,
@@ -171,6 +199,20 @@ class PracticeCubit extends Cubit<PracticeState> {
     }
     return _repository.report(questionId, reason, note);
   }
+
+  /// The first question after [after] that is not already final, if any.
+  int? _nextIndex(PracticeSet set, int after) {
+    for (var i = after + 1; i < set.questions.length; i++) {
+      if (!set.answered.contains(set.questions[i].id)) return i;
+    }
+    return null;
+  }
+
+  /// One slot per question: earlier answers are marked, the rest are open.
+  List<RepOutcome?> _earlierOutcomes(PracticeSet set) => [
+    for (final question in set.questions)
+      set.answered.contains(question.id) ? RepOutcome.answeredEarlier : null,
+  ];
 
   Future<void> practiceMore() {
     final topicId = _topicId;
@@ -203,7 +245,12 @@ PracticeInProgress _updated(
   feedback: feedback ?? current.feedback,
   firstTry: firstTry ?? current.firstTry,
   checkError: checkError,
-  outcomes: outcome == null || current.outcomes.length > current.index
-      ? current.outcomes
-      : [...current.outcomes, outcome],
+  outcomes: outcome == null ? current.outcomes : _withOutcome(current, outcome),
 );
+
+List<RepOutcome?> _withOutcome(PracticeInProgress current, RepOutcome outcome) {
+  final outcomes = current.outcomes;
+  if (current.index >= outcomes.length) return [...outcomes, outcome];
+  if (outcomes[current.index] != null) return outcomes;
+  return [...outcomes]..[current.index] = outcome;
+}

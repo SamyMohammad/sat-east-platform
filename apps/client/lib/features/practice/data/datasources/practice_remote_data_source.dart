@@ -13,9 +13,15 @@ class PracticeRemoteDataSource {
 
   final RpcCaller _rpc;
 
-  Future<Result<PracticeSet>> start(String topicId) async {
+  Future<Result<PracticeSet>> start(String topicId) =>
+      _load('get_practice_questions', topicId);
+
+  Future<Result<PracticeSet>> startReview(String topicId) =>
+      _load('start_review', topicId);
+
+  Future<Result<PracticeSet>> _load(String rpc, String topicId) async {
     try {
-      final raw = await _rpc('get_practice_questions', {'p_topic_id': topicId});
+      final raw = await _rpc(rpc, {'p_topic_id': topicId});
       if (raw is! Map) return const Failure(_malformed);
       return Success(practiceSetFromJson(raw.cast<String, Object?>()));
     } on PostgrestException catch (e) {

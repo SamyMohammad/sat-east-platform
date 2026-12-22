@@ -36,14 +36,19 @@ class PracticeSet extends Equatable {
     required this.attemptId,
     required this.repTarget,
     required this.questions,
+    this.answered = const {},
   });
 
   final String attemptId;
   final int repTarget;
   final List<PracticeQuestion> questions;
 
+  /// Ids of questions already final in this attempt. Only a resumed review
+  /// has any; the server does not say which of them were correct.
+  final Set<String> answered;
+
   @override
-  List<Object?> get props => [attemptId, repTarget, questions];
+  List<Object?> get props => [attemptId, repTarget, questions, answered];
 }
 
 sealed class AnswerReveal extends Equatable {
