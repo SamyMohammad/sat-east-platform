@@ -99,10 +99,11 @@ select throws_ok('select public.video_playback_grant(pg_temp.v(99))','P0001','fo
 select is((select count(*)::int from public.topic_assets where id=current_setting('test.video_b')::uuid),0,'SEC-01: RLS hides unready video');
 select is(public.video_playback_grant(current_setting('test.video_y')::uuid)->>'provider','r2_hls','SEC-01: second video grant is r2_hls');
 select is((public.video_playback_grant(current_setting('test.video_y')::uuid)) ? 'youtube_id',false,'SEC-01: grant carries no youtube_id');
-select is(public.video_playback_grant(current_setting('test.video_a')::uuid),jsonb_build_object(
+select is(public.video_playback_grant(current_setting('test.video_a')::uuid)-'session_id',jsonb_build_object(
  'ok',true,'provider','r2_hls','asset_id',current_setting('test.video_a')::uuid,'user_id',auth.uid(),
  'watermark',jsonb_build_object('name','Video Student','short_id',upper(left(replace(auth.uid()::text,'-',''),6))),
  'key_ttl_s',300,'playlist_ttl_s',14400,'resume_s',0),'SEC-01: protected grant shape');
+select matches(public.video_playback_grant(current_setting('test.video_a')::uuid)->>'session_id','^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$','SEC-11: protected grant carries a session id');
 select set_config('request.headers','{"x-device-id":"revoked_video_device"}',true);
 select throws_ok('select public.video_playback_grant(current_setting(''test.video_a'')::uuid)','P0001','forbidden','SEC-01: revoked device refused');
 select set_config('request.headers','{}',true);

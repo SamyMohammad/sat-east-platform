@@ -1,6 +1,9 @@
 // Ported from the HLS spike. Only playback tokens are accepted in production.
 export type TokenPayload = {
-  k: 'p'; a: string; u: string; t: number; e: number;
+  k: 'p'; a: string; u: string;
+  /** Stream session (SEC-11). Null only for staff, who are exempt from the one-video rule. */
+  s: string | null;
+  t: number; e: number;
   key_ttl_s: number; playlist_ttl_s: number;
 };
 
@@ -33,7 +36,9 @@ export async function verifyToken(token: string, secret: string, now: number): P
   try {
     if (!await crypto.subtle.verify('HMAC', await hmacKey(secret), fromB64url(sig), enc.encode(body))) return null;
     const p = JSON.parse(new TextDecoder().decode(fromB64url(body)));
+    // `s` must be present: a token minted before SEC-11 has none, so its player asks for a new grant.
     if (p?.k !== 'p' || typeof p.a !== 'string' || !uuid.test(p.a) || typeof p.u !== 'string' || !p.u
+      || !('s' in p) || (p.s !== null && (typeof p.s !== 'string' || !uuid.test(p.s)))
       || !Number.isSafeInteger(p.t) || !Number.isSafeInteger(p.e)
       || !Number.isSafeInteger(p.key_ttl_s) || p.key_ttl_s <= 0
       || !Number.isSafeInteger(p.playlist_ttl_s) || p.playlist_ttl_s <= 0

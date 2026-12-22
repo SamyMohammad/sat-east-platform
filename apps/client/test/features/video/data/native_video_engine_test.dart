@@ -89,6 +89,7 @@ HlsPlayback _playback({int resumeS = 0}) => HlsPlayback(
   watermarkName: 'Sara Ali',
   watermarkShortId: '3FA2C1',
   resumeS: resumeS,
+  sessionId: null,
 );
 
 void main() {
@@ -334,6 +335,7 @@ void main() {
         watermarkName: 'Sara Ali',
         watermarkShortId: '3FA2C1',
         resumeS: 0,
+        sessionId: null,
       ),
     );
     expect((result as Failure<void>).error.code, ErrorCodes.internal);

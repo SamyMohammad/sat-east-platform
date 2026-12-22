@@ -22,26 +22,33 @@ class VideoRemoteDataSource {
   final RpcCaller _rpc;
   final VideoSettingsReader _readSettings;
 
-  Future<Result<VideoPlayback>> requestPlayback(String assetId) =>
-      _call(() async {
-        final json = _map(await _edge('video-otp', {'asset_id': assetId}));
-        final resume = _integer(json['resume_s']);
-        return switch (VideoProvider.fromWire(_string(json['provider']))) {
-          VideoProvider.r2Hls => _hls(json, resume),
-        };
-      });
+  Future<Result<VideoPlayback>> requestPlayback(
+    String assetId, {
+    String? sessionId,
+  }) => _call(() async {
+    final json = _map(
+      await _edge('video-otp', {'asset_id': assetId, 'session_id': ?sessionId}),
+    );
+    final resume = _integer(json['resume_s']);
+    final session = _session(json);
+    return switch (VideoProvider.fromWire(_string(json['provider']))) {
+      VideoProvider.r2Hls => _hls(json, resume, session),
+    };
+  });
 
   Future<Result<({int pct, bool done})>> saveProgress(
     String assetId,
     WatchedSpan span,
-    int positionS,
-  ) => _call(() async {
+    int positionS, {
+    String? sessionId,
+  }) => _call(() async {
     final json = _map(
       await _rpc('save_video_progress', {
         'p_asset_id': assetId,
         'p_from_s': span.fromS,
         'p_to_s': span.toS,
         'p_position_s': positionS,
+        'p_session_id': ?sessionId,
       }),
     );
     final pct = _integer(json['pct']);
@@ -71,7 +78,7 @@ class VideoRemoteDataSource {
     return VideoSettings(progressIntervalS: interval, watermarkMoveS: move);
   });
 
-  HlsPlayback _hls(Map<String, Object?> json, int resume) {
+  HlsPlayback _hls(Map<String, Object?> json, int resume, String? session) {
     final url = _string(json['hls_url']);
     final uri = Uri.tryParse(url);
     if (uri == null ||
@@ -93,7 +100,20 @@ class VideoRemoteDataSource {
       watermarkName: name as String? ?? '',
       watermarkShortId: _string(watermark['short_id']),
       resumeS: resume,
+      sessionId: session,
     );
+  }
+
+  /// `session_id` is always present: a uuid for students, null for staff.
+  /// A missing key must not read as null, or a renewal would take over.
+  String? _session(Map<String, Object?> json) {
+    if (!json.containsKey('session_id')) {
+      throw const FormatException('session_id');
+    }
+    final value = json['session_id'];
+    if (value == null) return null;
+    if (value is String && _uuid.hasMatch(value)) return value;
+    throw const FormatException('session_id');
   }
 
   Future<Result<T>> _call<T>(Future<T> Function() action) async {
@@ -113,6 +133,11 @@ class VideoRemoteDataSource {
     }
   }
 }
+
+final _uuid = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
 
 Map<String, Object?> _map(Object? value) => value is Map<String, Object?>
     ? value

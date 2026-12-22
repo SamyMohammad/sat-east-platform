@@ -68,6 +68,7 @@ void main() {
     });
     test('recognizes video server codes', () {
       expect(ErrorCodes.isServerCode('video_needed'), isTrue);
+      expect(ErrorCodes.isServerCode('playback_superseded'), isTrue);
       expect(ErrorCodes.isServerCode('quota_exceeded'), isTrue);
       expect(ErrorCodes.isServerCode(ErrorCodes.unsupported), isFalse);
     });

@@ -20,6 +20,9 @@ abstract final class ErrorCodes {
   static const attemptNotSubmitted = 'attempt_not_submitted';
   static const notesNeeded = 'notes_needed';
   static const videoNeeded = 'video_needed';
+
+  /// Another player took this account's single video stream (SEC-11).
+  static const playbackSuperseded = 'playback_superseded';
   static const quotaExceeded = 'quota_exceeded';
   static const cooldownActive = 'cooldown_active';
   static const deadlinePassed = 'deadline_passed';
@@ -115,6 +118,7 @@ abstract final class ErrorCodes {
     attemptNotSubmitted,
     notesNeeded,
     videoNeeded,
+    playbackSuperseded,
     quotaExceeded,
     cooldownActive,
     deadlinePassed,

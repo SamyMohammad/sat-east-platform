@@ -1,7 +1,11 @@
 sealed class VideoPlayback {
-  const VideoPlayback({required this.resumeS});
+  const VideoPlayback({required this.resumeS, required this.sessionId});
 
   final int resumeS;
+
+  /// The stream session this grant belongs to (SEC-11). Null only for staff,
+  /// who are exempt from the one-video rule.
+  final String? sessionId;
 }
 
 final class HlsPlayback extends VideoPlayback {
@@ -11,6 +15,7 @@ final class HlsPlayback extends VideoPlayback {
     required this.watermarkName,
     required this.watermarkShortId,
     required super.resumeS,
+    required super.sessionId,
   });
 
   final String hlsUrl;

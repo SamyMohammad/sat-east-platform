@@ -16,6 +16,7 @@ const ERROR_CODES = [
   'not_authenticated', 'forbidden', 'invalid_input', 'not_enrolled', 'access_expired',
   'topic_locked', 'attempt_closed', 'deadline_passed', 'device_limit', 'device_revoked',
   'homework_needed', 'cooldown_active', 'pool_exhausted', 'rate_limited', 'payment_invalid', 'internal', 'video_needed',
+  'playback_superseded',
 ] as const;
 type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -27,6 +28,7 @@ function fail(c: Context, code: ErrorCode, message: string) {
   const status = code === 'not_authenticated' ? 401
     : code === 'forbidden' ? 403
     : code === 'internal' ? 500
+    : code === 'playback_superseded' ? 409
     : 400;
   return c.json({ error: { code, message } }, status);
 }
@@ -69,6 +71,11 @@ export type Deps = {
     secret: string;
     supabaseUrl: string;
     storage: VideoStorage;
+    /**
+     * SEC-11 service-role check: is this session the user's current stream for the asset? Throws on
+     * a database error; the routes then fail closed.
+     */
+    streamCurrent: (userId: string, assetId: string, sessionId: string) => Promise<boolean>;
     serviceKey: (assetId: string) => Promise<{ key: Uint8Array<ArrayBuffer>; prefix: string } | null>;
     now: () => number;
   };
@@ -83,6 +90,11 @@ const HLS = { 'content-type': 'application/vnd.apple.mpegurl', 'cache-control': 
 async function assetId(c: Context): Promise<string | null> {
   const body = await c.req.json().catch(() => null);
   return typeof body?.asset_id === 'string' && UUID.test(body.asset_id) ? body.asset_id.toLowerCase() : null;
+}
+
+/** Staff tokens carry no session and skip the check; students must hold the current stream. */
+async function streamHeld(video: NonNullable<Deps['video']>, p: { u: string; a: string; s: string | null }) {
+  return p.s === null || await video.streamCurrent(p.u, p.a, p.s);
 }
 
 function rpcFailure(c: Context, error: { message: string }) {
@@ -154,9 +166,16 @@ export function createApp(deps: Deps) {
     if (!gate.allow) return fail(c, 'forbidden', 'App verification failed.');
     const video = deps.video;
     if (!video) return fail(c, 'internal', 'Video is unavailable.');
-    const id = await assetId(c);
+    const body = await c.req.json().catch(() => null);
+    const id = typeof body?.asset_id === 'string' && UUID.test(body.asset_id) ? body.asset_id.toLowerCase() : null;
     if (!id) return fail(c, 'invalid_input', 'asset_id is required.');
-    const { data, error } = await caller.rpc('video_playback_grant', { p_asset_id: id });
+    // Absent session_id takes the stream over; a uuid renews it. Anything else is rejected.
+    const rawSession: unknown = body.session_id;
+    if (rawSession !== undefined && !(typeof rawSession === 'string' && UUID.test(rawSession))) {
+      return fail(c, 'invalid_input', 'session_id must be a uuid.');
+    }
+    const sessionId = typeof rawSession === 'string' ? rawSession.toLowerCase() : null;
+    const { data, error } = await caller.rpc('video_playback_grant', { p_asset_id: id, p_session_id: sessionId });
     if (error) return rpcFailure(c, error);
     if (!data || typeof data !== 'object') throw new Error('Invalid grant.');
     const grant = data as Record<string, unknown>;
@@ -168,15 +187,20 @@ export function createApp(deps: Deps) {
     if (grant.provider !== 'r2_hls' || grant.asset_id !== id || typeof grant.user_id !== 'string' || grant.user_id !== caller.userId
       || !Number.isSafeInteger(grant.key_ttl_s) || (grant.key_ttl_s as number) <= 0
       || !Number.isSafeInteger(grant.playlist_ttl_s) || (grant.playlist_ttl_s as number) <= 0) throw new Error('Invalid grant.');
+    // Present on every grant: a uuid for students, null for staff (never missing).
+    const session = grant.session_id;
+    if (!('session_id' in grant) || (session !== null && !(typeof session === 'string' && UUID.test(session)))
+      || (sessionId !== null && session !== null && session !== sessionId)) throw new Error('Invalid grant.');
     const watermark = grant.watermark as { name?: unknown; short_id?: unknown } | null;
     if (!watermark || (watermark.name !== null && typeof watermark.name !== 'string') || typeof watermark.short_id !== 'string') throw new Error('Invalid grant.');
     const t = video.now();
     const e = t + (grant.playlist_ttl_s as number);
-    const token = await signToken({ k: 'p', a: id, u: grant.user_id, t, e,
+    const token = await signToken({ k: 'p', a: id, u: grant.user_id, s: session as string | null, t, e,
       key_ttl_s: grant.key_ttl_s as number, playlist_ttl_s: grant.playlist_ttl_s as number }, video.secret);
     return c.json({ provider: 'r2_hls',
       hls_url: `${video.supabaseUrl.replace(/\/$/, '')}/functions/v1/api/v/${token}/master.m3u8`,
-      expires_at: e, watermark: { name: watermark.name, short_id: watermark.short_id }, resume_s: grant.resume_s });
+      expires_at: e, watermark: { name: watermark.name, short_id: watermark.short_id }, resume_s: grant.resume_s,
+      session_id: session });
   }));
 
   app.get('/v/:token/key', videoRoute('video-key', async (c) => {
@@ -185,6 +209,7 @@ export function createApp(deps: Deps) {
     const now = video.now();
     const p = await verifyToken(c.req.param('token') ?? '', video.secret, now);
     if (!p || now - p.t > p.key_ttl_s) return fail(c, 'forbidden', 'Playback expired.');
+    if (!await streamHeld(video, p)) return fail(c, 'playback_superseded', 'Playing somewhere else.');
     const result = await video.serviceKey(p.a);
     if (!result) return fail(c, 'forbidden', 'Playback unavailable.');
     if (result.key.length !== 16 || result.prefix !== `videos/${p.a}`) throw new Error('Invalid key data.');
@@ -198,6 +223,7 @@ export function createApp(deps: Deps) {
     if (!video) return fail(c, 'internal', 'Video is unavailable.');
     const p = await verifyToken(c.req.param('token') ?? '', video.secret, video.now());
     if (!p) return fail(c, 'forbidden', 'Playback expired.');
+    if (!await streamHeld(video, p)) return fail(c, 'playback_superseded', 'Playing somewhere else.');
     const prefix = `videos/${p.a}`;
     const text = await video.storage.getText(prefix, file);
     if (text === null) return c.notFound();

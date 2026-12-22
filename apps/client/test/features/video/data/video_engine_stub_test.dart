@@ -18,6 +18,7 @@ void main() {
             watermarkName: 'Sara Ali',
             watermarkShortId: '3FA2C1',
             resumeS: 0,
+            sessionId: null,
           ),
         );
         expect((result as Failure<void>).error.code, ErrorCodes.unsupported);

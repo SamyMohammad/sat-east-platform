@@ -158,6 +158,7 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | SEC-08 | Device integrity on Android: Play Integrity through App Check; video and notes refuse rooted, emulated or re-signed builds once enforced (H5). | P2 |
 | SEC-09 | Teacher capture log (per-student counts by kind and platform) and a one-time student warning after a logged capture event; no automatic penalty in beta (H4). | P1 |
 | SEC-10 | Web video key fetches are capped per playback token (`settings.video_key_fetch_limit`); refusals are logged (H3). | P1 |
+| SEC-11 | One video at a time per student account: starting a video takes the stream, the player that had it stops at its next heartbeat and offers "Play here"; switching to a different registered device while a stream is live is logged for the teacher (view in SEC-09). Teachers are exempt ([spec](superpowers/specs/2026-12-22-single-video-stream-design.md)). | P1 |
 
 ## Module NTF — Notifications
 

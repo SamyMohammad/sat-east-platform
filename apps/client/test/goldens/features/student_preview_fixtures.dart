@@ -96,6 +96,7 @@ Widget studentPreview(String screen, {bool failed = false}) {
                   watermarkName: 'Sara Ali',
                   watermarkShortId: '3FA2C1',
                   resumeS: 0,
+                  sessionId: null,
                 ),
                 status: EngineStatus.paused,
                 positionS: 65,

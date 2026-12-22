@@ -156,6 +156,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                   child: ErrorRetry(
                     title: VideoCopy.error(code),
                     message: '',
+                    retryLabel: VideoCopy.retryLabel(code),
                     onRetry: () =>
                         unawaited(context.read<VideoPlayerCubit>().retry()),
                   ),

@@ -3,6 +3,7 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 abstract final class VideoCopy {
   static const title = 'Video';
   static const retry = 'Retry';
+  static const playHere = 'Play here';
   static const play = 'Play';
   static const pause = 'Pause';
   static const speed = 'Playback speed';
@@ -18,16 +19,17 @@ abstract final class VideoCopy {
   ];
 
   static String speedLabel(double rate) => speeds
-      .firstWhere(
-        (entry) => entry.$1 == rate,
-        orElse: () => speeds.first,
-      )
+      .firstWhere((entry) => entry.$1 == rate, orElse: () => speeds.first)
       .$2;
 
   static String time(double seconds) {
     final s = seconds.isFinite && seconds > 0 ? seconds.floor() : 0;
     return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
   }
+
+  /// The action on the error screen: taking the stream back is not a retry.
+  static String retryLabel(String code) =>
+      code == ErrorCodes.playbackSuperseded ? playHere : retry;
 
   static String error(String code) => switch (code) {
     ErrorCodes.videoNeeded ||
@@ -37,6 +39,9 @@ abstract final class VideoCopy {
     ErrorCodes.deviceRevoked => 'This device was signed out. Sign in again.',
     ErrorCodes.rateLimited => 'Too many tries. Wait a minute and retry.',
     ErrorCodes.unsupported => 'Video plays in the web app for now.',
+    ErrorCodes.playbackSuperseded =>
+      'This video is playing somewhere else. '
+          'Only one video can play at a time.',
     _ => "Couldn't load the video. Try again.",
   };
 }
