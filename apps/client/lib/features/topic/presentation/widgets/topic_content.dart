@@ -113,6 +113,10 @@ class TopicContent extends StatelessWidget {
       state: step.state,
       line: topicStepLine(context, topic, step),
       last: last,
+      status: currentStatusOf(topic, step.kind),
+      strongLine:
+          current &&
+          currentStatusOf(topic, step.kind) != TopicCurrentStatus.upNext,
       children: locked ? const [] : [_body(step.kind, current: current)],
     );
   }
@@ -120,6 +124,7 @@ class TopicContent extends StatelessWidget {
   Widget _body(TopicStepKind kind, {required bool current}) => switch (kind) {
     TopicStepKind.video => TopicVideoStep(
       videos: topic.videos,
+      topicTitle: topic.title,
       onOpen: onVideo,
       resume: switch (currentStepOf(topic)) {
         VideoStep(:final video) when current => video,
@@ -128,6 +133,7 @@ class TopicContent extends StatelessWidget {
     ),
     TopicStepKind.notes => TopicNotesStep(
       notes: topic.notes,
+      topicTitle: topic.title,
       onOpen: onNotes,
       current: current,
     ),

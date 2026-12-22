@@ -25,6 +25,7 @@ class TopicHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.appColors;
+    final wide = MediaQuery.sizeOf(context).width >= AppSize.pageHeadSplit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -32,7 +33,10 @@ class TopicHeader extends StatelessWidget {
           header: true,
           child: Text(
             title,
-            style: AppType.pageTitle.copyWith(color: colors.ink),
+            style: (wide ? AppType.pageTitleDesktop : AppType.pageTitle)
+                .copyWith(
+                  color: colors.ink,
+                ),
             textDirection: TextDirection.ltr,
           ),
         ),

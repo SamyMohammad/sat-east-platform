@@ -80,7 +80,7 @@ class TopicPassedCard extends StatelessWidget {
               label: next == null
                   ? TopicCopy.backToCourse
                   : TopicCopy.nextTopic,
-              icon: AppIcons.forward,
+              icon: next == null ? AppIcons.back : AppIcons.forward,
               onPressed: next == null
                   ? onBackToCourse
                   : onNextTopic == null

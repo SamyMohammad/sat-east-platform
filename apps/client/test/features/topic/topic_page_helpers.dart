@@ -15,9 +15,11 @@ TopicVideo testVideo(
   int pct = 100,
   bool done = true,
   int durationS = 600,
+  String? subtopic,
 }) => TopicVideo(
   assetId: 'v$i',
   title: 'Lesson $i',
+  subtopicTitle: subtopic,
   durationS: durationS,
   provider: VideoProvider.r2Hls,
   pct: pct,
@@ -83,6 +85,7 @@ Future<TopicCalls> pumpTopic(
   TopicDetail topic, {
   double width = 360,
   double scale = 1,
+  bool reduceMotion = false,
   TopicCalls? calls,
 }) async {
   tester.view.physicalSize = Size(width, 1800);
@@ -97,6 +100,7 @@ Future<TopicCalls> pumpTopic(
           data: MediaQueryData(
             size: Size(width, 1800),
             textScaler: TextScaler.linear(scale),
+            disableAnimations: reduceMotion,
           ),
           child: SingleChildScrollView(
             child: TopicContent(

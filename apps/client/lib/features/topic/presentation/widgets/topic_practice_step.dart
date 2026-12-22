@@ -26,7 +26,7 @@ class TopicPracticeStep extends StatelessWidget {
     final complete = count >= min;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s3,
+      spacing: AppSpace.s4,
       children: [
         if (!complete)
           AppProgress(

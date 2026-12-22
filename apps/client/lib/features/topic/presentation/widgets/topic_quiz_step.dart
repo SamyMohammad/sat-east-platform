@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/presentation/topic_copy.dart';
@@ -25,7 +26,9 @@ class TopicQuizStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium;
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: context.appColors.inkSecondary,
+    );
     final best = quiz.bestScorePct;
     final mark = passMark;
     // The tile's line already carries what a current quiz waits on.
@@ -36,15 +39,18 @@ class TopicQuizStep extends StatelessWidget {
         quiz.passed ? TopicCopy.retakeQuiz : TopicCopy.startQuiz,
       _ => null,
     };
+    final details = [
+      if (current && best != null)
+        Text(TopicCopy.bestScore(best), style: style),
+      if (mark != null) Text(TopicCopy.passMarkLine(mark), style: style),
+      if (wait != null) Text(wait, style: style),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s2,
       children: [
-        if (current && best != null)
-          Text(TopicCopy.bestScore(best), style: style),
-        if (mark != null) Text(TopicCopy.passMarkLine(mark), style: style),
-        if (wait != null) Text(wait, style: style),
-        if (label != null)
+        ...details,
+        if (label != null) ...[
+          if (details.isNotEmpty) const SizedBox(height: AppSpace.s4),
           LoadingButton(
             label: label,
             variant: current
@@ -52,6 +58,7 @@ class TopicQuizStep extends StatelessWidget {
                 : AppButtonVariant.secondary,
             onPressed: onQuiz,
           ),
+        ],
       ],
     );
   }

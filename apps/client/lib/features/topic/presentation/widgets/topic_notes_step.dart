@@ -11,12 +11,14 @@ import 'package:sat_east_client/shared/widgets/loading_button.dart';
 class TopicNotesStep extends StatelessWidget {
   const TopicNotesStep({
     required this.notes,
+    required this.topicTitle,
     super.key,
     this.onOpen,
     this.current = false,
   });
 
   final List<TopicNote> notes;
+  final String topicTitle;
   final ValueChanged<TopicNote>? onOpen;
   final bool current;
 
@@ -26,6 +28,13 @@ class TopicNotesStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (current && onOpen != null && notes.isNotEmpty) ...[
+          LoadingButton(
+            label: TopicCopy.openNotes,
+            onPressed: () => onOpen!(notes.first),
+          ),
+          const SizedBox(height: AppSpace.s2),
+        ],
         for (final note in notes)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -36,19 +45,13 @@ class TopicNotesStep extends StatelessWidget {
               color: colors.inkSecondary,
             ),
             title: Text(note.title, textDirection: TextDirection.ltr),
-            subtitle: note.subtopicTitle == null && note.pageCount == null
-                ? null
-                : Text(TopicCopy.noteMeta(note)),
+            subtitle: switch (TopicCopy.noteMeta(note, topicTitle)) {
+              final meta? => Text(meta),
+              null => null,
+            },
             trailing: const Icon(AppIcons.next),
             onTap: onOpen == null ? null : () => onOpen!(note),
           ),
-        if (current && onOpen != null && notes.isNotEmpty) ...[
-          const SizedBox(height: AppSpace.s2),
-          LoadingButton(
-            label: TopicCopy.openNotes,
-            onPressed: () => onOpen!(notes.first),
-          ),
-        ],
       ],
     );
   }

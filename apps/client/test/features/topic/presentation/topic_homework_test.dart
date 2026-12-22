@@ -67,7 +67,7 @@ void main() {
             expect(find.text('Homework'), findsNothing);
             expect(find.text('Submit the homework first.'), findsOneWidget);
           case HomeworkState.lockedByPractice:
-            expect(find.text('Finish practice first'), findsOneWidget);
+            expect(find.text('Finish practice first.'), findsOneWidget);
             expect(find.text('Start homework'), findsNothing);
         }
         expect(tester.takeException(), isNull);

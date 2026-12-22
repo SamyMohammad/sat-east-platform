@@ -31,12 +31,16 @@ abstract final class TopicCopy {
   static const stepDone = 'Done';
   static const stepCurrent = 'Up next';
   static const stepLocked = 'Locked';
+  static const stepOpensLater = 'Opens later';
+  static const stepReviewNeeded = 'Review needed';
+  static const stepWaiting = 'Waiting';
 
   // What unlocks a locked step.
   static const watchVideoFirst = 'Watch the video first';
   static const openNotesFirst = 'Open the notes first';
   static const finishPracticeFirst = 'Finish practice first';
   static const finishHomeworkFirst = 'Finish homework first';
+  static const finishPracticeFirstSentence = 'Finish practice first.';
 
   // Video.
   static const watchVideo = 'Watch video';
@@ -51,10 +55,11 @@ abstract final class TopicCopy {
     return video.pct <= 0 ? notWatched : '${video.pct}% watched';
   }
 
-  static String videoMeta(TopicVideo video) {
+  /// Subtopic (unless it repeats the topic's title), length and status.
+  static String videoMeta(TopicVideo video, String topicTitle) {
     final seconds = (video.durationS % 60).toString().padLeft(2, '0');
     return [
-      ?video.subtopicTitle,
+      if (video.subtopicTitle != topicTitle) ?video.subtopicTitle,
       '${video.durationS ~/ 60}:$seconds',
       videoStatus(video),
     ].join(' \u00b7 ');
@@ -91,10 +96,14 @@ abstract final class TopicCopy {
   static String notesLead({required bool staff}) =>
       staff ? 'Read the notes.' : 'Open the notes to unlock practice.';
 
-  static String noteMeta(TopicNote note) => [
-    ?note.subtopicTitle,
-    if (note.pageCount case final pages?) _count(pages, 'page'),
-  ].join(' \u00b7 ');
+  /// Subtopic (unless it repeats the topic's title) and page count, or null.
+  static String? noteMeta(TopicNote note, String topicTitle) {
+    final parts = [
+      if (note.subtopicTitle != topicTitle) ?note.subtopicTitle,
+      if (note.pageCount case final pages?) _count(pages, 'page'),
+    ];
+    return parts.isEmpty ? null : parts.join(' \u00b7 ');
+  }
 
   static String notesSummary(List<TopicNote> notes) {
     final pages = notes.fold(0, (sum, n) => sum + (n.pageCount ?? 0));
@@ -107,7 +116,7 @@ abstract final class TopicCopy {
   static const practiceMore = 'Practice more';
 
   static String practiceLead(int remaining) =>
-      'Answer ${_count(remaining, 'more question')} to finish this step';
+      'Answer ${_count(remaining, 'more question')} to finish this step.';
   static String practiceProgress(int count, int min) =>
       '$count of $min questions answered';
   static String practiceAnswered(int count) =>
@@ -124,7 +133,14 @@ abstract final class TopicCopy {
   static const startQuiz = 'Start quiz';
   static const resumeQuiz = 'Resume quiz';
   static const retakeQuiz = 'Retake quiz';
-  static const quizLead = 'Pass the quiz to finish this topic.';
+  static const quizLead =
+      'Pass the quiz to finish this topic. '
+      'It is timed, and the clock starts when you open it.';
+  static const quizInProgressLead =
+      'Your quiz is in progress and the clock is running.';
+  static const retakeInProgress = 'Retake in progress';
+  static String retakeOpens(String localTime) =>
+      'The retake opens after $localTime.';
   static const quizNotTaken = 'Not taken yet';
   static const quizPassed = 'Passed';
   static const homeworkNeeded = 'Submit the homework first.';

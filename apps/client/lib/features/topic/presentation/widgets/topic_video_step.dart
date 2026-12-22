@@ -12,12 +12,14 @@ import 'package:sat_east_client/shared/widgets/loading_button.dart';
 class TopicVideoStep extends StatelessWidget {
   const TopicVideoStep({
     required this.videos,
+    required this.topicTitle,
     super.key,
     this.onOpen,
     this.resume,
   });
 
   final List<TopicVideo> videos;
+  final String topicTitle;
   final ValueChanged<TopicVideo>? onOpen;
   final TopicVideo? resume;
 
@@ -28,6 +30,16 @@ class TopicVideoStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (target != null && onOpen != null) ...[
+          LoadingButton(
+            label: target.pct > 0
+                ? TopicCopy.resumeVideo
+                : TopicCopy.watchVideo,
+            icon: AppIcons.play,
+            onPressed: () => onOpen!(target),
+          ),
+          const SizedBox(height: AppSpace.s2),
+        ],
         for (final video in videos)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -42,7 +54,7 @@ class TopicVideoStep extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.s1,
               children: [
-                Text(TopicCopy.videoMeta(video)),
+                Text(TopicCopy.videoMeta(video, topicTitle)),
                 if (!TopicCopy.isWatched(video) && video.pct > 0)
                   ExcludeSemantics(
                     child: LinearProgressIndicator(
@@ -60,16 +72,6 @@ class TopicVideoStep extends StatelessWidget {
             trailing: const Icon(AppIcons.next),
             onTap: onOpen == null ? null : () => onOpen!(video),
           ),
-        if (target != null && onOpen != null) ...[
-          const SizedBox(height: AppSpace.s2),
-          LoadingButton(
-            label: target.pct > 0
-                ? TopicCopy.resumeVideo
-                : TopicCopy.watchVideo,
-            icon: AppIcons.play,
-            onPressed: () => onOpen!(target),
-          ),
-        ],
       ],
     );
   }

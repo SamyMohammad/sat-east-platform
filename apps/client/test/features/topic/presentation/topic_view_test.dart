@@ -264,7 +264,7 @@ void main() {
   ) async {
     await _pump(tester, _loaded(const QuizPracticeNeeded(count: 4, min: 10)));
     expect(
-      find.text('Answer 6 more questions to finish this step'),
+      find.text('Answer 6 more questions to finish this step.'),
       findsOneWidget,
     );
     expect(find.text('Finish practice first'), findsOneWidget);
