@@ -21,16 +21,34 @@ join auth.users u on u.id = p.id
 where u.email like 'load-%@load.test' and p.role = 'student'
 on conflict (user_id, course_id) do nothing;
 
--- Verify (counts only, nothing secret): every load user needs a profile and an enrolment.
-select count(*) >= :n and count(p.id) = count(*) and count(e.user_id) = count(*) as ok,
-       count(*) as load_users, count(p.id) as profiles, count(e.user_id) as enrollments
+-- One registered device per load user: private.device_allowed() refuses a request with no
+-- x-device-id header (AUTH-04, docs/07 section 8), and the k6 flow sends this exact value
+-- (deviceByToken in load/k6/student_flow.js). Fingerprint 'load-device-' + the user's 12-digit n
+-- (24 chars, matches the '^[A-Za-z0-9_-]{16,128}$' check in private.register_device_for).
+-- n is taken from the load user's id, so it matches mint_tokens.mjs. Cleanup cascades from the profile.
+insert into public.devices (user_id, device_fingerprint, platform, label, last_seen_at)
+select p.id,
+       'load-device-' || right(p.id::text, 12),
+       'web', 'load test', now()
+from public.profiles p
+join auth.users u on u.id = p.id
+where u.email like 'load-%@load.test'
+on conflict (user_id, device_fingerprint) do nothing;
+
+-- Verify (counts only, nothing secret): every load user needs a profile, an enrolment and a device.
+select count(*) >= :n and count(p.id) = count(*) and count(e.user_id) = count(*)
+         and count(d.user_id) = count(*) as ok,
+       count(*) as load_users, count(p.id) as profiles, count(e.user_id) as enrollments,
+       count(d.user_id) as devices
 from auth.users u
 left join public.profiles p on p.id = u.id
 left join public.enrollments e
   on e.user_id = u.id and e.course_id = '00000000-0000-4000-8de0-000000000001'
+left join public.devices d
+  on d.user_id = u.id and d.device_fingerprint = 'load-device-' || right(u.id::text, 12)
 where u.email like 'load-%@load.test'
 \gset
-\echo load users :load_users, profiles :profiles, enrollments :enrollments
+\echo load users :load_users, profiles :profiles, enrollments :enrollments, devices :devices
 \if :ok
 \else
   \echo 'load user seed incomplete (is the demo seed applied?)'

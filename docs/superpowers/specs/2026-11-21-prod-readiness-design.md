@@ -53,7 +53,7 @@ User first: restore `sat-prod`, add prod + prod-backup secrets (`docs/setup/prod
 2. Turnstile captcha: Supabase auth captcha (prod + staging) + client widget on sign-up / login / reset (web JS interop, data layer passes token). Tests for the data source. Before enabling on staging, grep `scripts/`, `tools/`, k6/Postman for non-interactive password logins (k6 mints JWTs — expected fine).
 3. Auth settings: min password 8 + letters/digits, Brevo SMTP on prod, Site URL/redirects (`docs/setup/auth.md` §0). Mirror into `supabase/config.toml` where it applies locally.
 4. **Decided: option A (2026-11-25).** Revoke the blanket `authenticated` DML grant (`f2_rls_policies.sql:9`) in a new migration; the client writes no table directly, so there is no allow-list: `authenticated`/`anon` are read-only on `public`. pgTAP invariant in `supabase/tests/55_no_client_write_grants.test.sql`.
-5. Enforce `device_header_required` on prod settings (R0).
+5. Enforce `device_header_required` on prod settings (R0). Delivered by migration `20261223110000_auth04_require_device_header.sql`, so prod gets it on its first deploy.
 6. NFR-07 client test: assert practice/quiz/mock fetch payload models never contain key/explanation fields before submit.
 7. **(brainstorm)** Privacy + Terms static pages on landing (owner/lawyer reviews text), link from sign-up; `admin_delete_student` RPC (admin only, audit-logged, removes PII, keeps anonymised attempts) + pgTAP + teacher-area button.
 
