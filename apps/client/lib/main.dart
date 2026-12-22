@@ -12,6 +12,7 @@ import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/observability/sentry_error_reporter.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
+import 'package:sat_east_client/features/auth/data/datasources/device_id_store.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -48,9 +49,13 @@ Future<void> _start(ErrorReporter errorReporter) async {
   final settingsBox = await _openSettingsBox();
   final pendingAnswersBox = await _openPendingAnswersBox();
   final notesCacheBoxes = await _openNotesCacheBoxes(errorReporter);
+  // The install id is read from the same box DI uses, so it equals the
+  // fingerprint register-device stores. The server checks it (docs/07 §8).
+  final deviceHeaders = await DeviceIdStore(deviceBox).requestHeaders();
   await Supabase.initialize(
     url: Env.supabaseUrl,
     publishableKey: Env.supabasePublishableKey,
+    headers: deviceHeaders,
   );
   final analytics = await createAnalytics(
     projectToken: Env.posthogKey,

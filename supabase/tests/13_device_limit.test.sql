@@ -20,6 +20,14 @@ returns jsonb language sql security definer set search_path = '' as $$
 $$;
 grant execute on function tests.reg(text, text, text, text) to authenticated;
 
+-- Students cannot read device_fingerprint (column grant), so tests look up a device id through this
+-- owner-run helper instead of selecting the fingerprint as the signed-in user.
+create function tests.device_id(p_fingerprint text)
+returns uuid language sql security definer set search_path = '' as $$
+  select d.id from public.devices d where d.device_fingerprint = p_fingerprint
+$$;
+grant execute on function tests.device_id(text) to authenticated;
+
 -- Student A: two devices fit, the third hits the limit.
 select tests.authenticate_as('student_a');
 select is(tests.reg('student_a', 'device-aaaa-1111-phone', 'android', 'Phone') ->> 'status', 'ok',
@@ -44,7 +52,7 @@ select throws_ok($$ select tests.reg('student_a', 'device-aaaa-4444-xxxx', 'wind
 
 -- Remove one device, then the third registers.
 select lives_ok($$ select public.remove_device(
-                     (select id from public.devices where device_fingerprint = 'device-aaaa-1111-phone')) $$,
+                     tests.device_id('device-aaaa-1111-phone')) $$,
                 'AUTH-04: student removes an own device');
 select is(public.device_status('device-aaaa-1111-phone'), 'revoked',
           'AUTH-04: removed device reports revoked');
@@ -78,17 +86,17 @@ select is(public.has_access('00000000-0000-0000-0000-0000000000c1'), false,
 
 -- Second removal uses the last change; a third removal is blocked.
 select lives_ok($$ select public.remove_device(
-                     (select id from public.devices where device_fingerprint = 'device-aaaa-2222-laptop')) $$,
+                     tests.device_id('device-aaaa-2222-laptop')) $$,
                 'AUTH-04: second change allowed');
 select is(tests.reg('student_a', 'device-aaaa-5555-new', 'web') ->> 'status', 'ok',
           'AUTH-04: freed slot is usable');
 select throws_ok($$ select public.remove_device(
-                      (select id from public.devices where device_fingerprint = 'device-aaaa-3333-tablet')) $$,
+                      tests.device_id('device-aaaa-3333-tablet')) $$,
                  'P0001', 'device_limit', 'AUTH-04: change beyond the 30-day allowance is blocked');
 
 -- Student B cannot touch A's devices (the id is read while still signed in as A).
 select set_config('test.a_device',
-                  (select id::text from public.devices where device_fingerprint = 'device-aaaa-5555-new'), true);
+                  tests.device_id('device-aaaa-5555-new')::text, true);
 select tests.authenticate_as('student_b');
 select throws_ok(format('select public.remove_device(%L)', current_setting('test.a_device')),
                  'P0001', 'forbidden', 'AUTH-04: student cannot remove another student''s device');
@@ -104,7 +112,7 @@ select is(tests.reg('teacher', 'device-teach-0003-cc', 'web') ->> 'status', 'ok'
 select is((public.teacher_list_devices(tests.get_supabase_uid('student_a')) ->> 'changes_used_30d')::int, 2,
           'AUTH-05: teacher sees the changes used');
 select lives_ok(format('select public.teacher_revoke_device(%L)',
-                       (select id from public.devices where device_fingerprint = 'device-aaaa-5555-new')),
+                       tests.device_id('device-aaaa-5555-new')),
                 'AUTH-05: teacher revokes a device');
 select is((public.teacher_reset_devices(tests.get_supabase_uid('student_a')) ->> 'revoked')::int, 1,
           'AUTH-05: reset revokes the remaining active device');

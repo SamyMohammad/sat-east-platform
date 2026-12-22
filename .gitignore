@@ -26,3 +26,10 @@ out/
 .wrangler/
 .codex/
 .vscode/
+
+# Course content: the repo is public, so paid material must never be committed
+/content/
+*.pdf
+*.mp4
+*.mov
+*.mkv
