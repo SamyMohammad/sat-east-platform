@@ -121,7 +121,8 @@ select throws_ok(format('select public.teacher_update_settings(%L::jsonb)',
   jsonb_build_object('pass_mark',80,k,1)::text),'P0001','invalid_input',
   'ADM-06: teacher cannot edit hidden key ' || k)
 from (values ('currency_by_country'),('rate_start_per_min'),('device_header_required'),
-  ('practice_stale_h'),('save_grace_s'),('video_done_pct'),('video_stream_active_s'),('pool_split')) v(k);
+  ('practice_stale_h'),('save_grace_s'),('video_done_pct'),('video_stream_active_s'),('pool_split'),
+  ('rate_notes_file_per_min')) v(k);
 select is((select jsonb_object_agg(key,to_jsonb(s)) from public.settings s),
   current_setting('test.settings_before')::jsonb,'ADM-06: invalid patches change no values or timestamps');
 select is((select count(*)::text from public.audit_log),current_setting('test.settings_audits'),

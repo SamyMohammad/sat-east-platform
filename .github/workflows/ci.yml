@@ -185,6 +185,26 @@ jobs:
       - run: deno test -A supabase/functions/
       - run: deno test -A tools/
       - run: deno check supabase/functions/*/index.ts supabase/templates/edge-function.ts
+      # The hosted limit is 20 MB per function after bundling. One function over it fails the whole
+      # deploy step on main, so bundle here with the CLI's own runtime image and compare. The image
+      # tag is the one pinned by the supabase CLI version used in this file; update them together.
+      - name: Bundle each function and check its size
+        run: |
+          set -euo pipefail
+          mkdir -p bundle-out && chmod 777 bundle-out
+          failed=0
+          for entry in supabase/functions/*/index.ts; do
+            name=$(basename "$(dirname "$entry")")
+            docker run --rm -v "$PWD:/work" -w /work supabase/edge-runtime:v1.74.3 \
+              bundle --entrypoint "/work/$entry" --output "/work/bundle-out/$name.eszip"
+            raw=$(stat -c %s "bundle-out/$name.eszip")
+            packed=$(brotli -q 6 -c "bundle-out/$name.eszip" | wc -c)
+            echo "$name: bundle $((raw / 1048576)) MB, compressed $((packed / 1048576)) MB"
+            if (( packed > 20 * 1024 * 1024 )); then
+              echo "::error::$name is over the 20 MB Edge Function limit"; failed=1
+            fi
+          done
+          exit $failed
 
   # The single required check. Skipped jobs (path filter) are fine; failed or cancelled are not.
   ci-ok:
