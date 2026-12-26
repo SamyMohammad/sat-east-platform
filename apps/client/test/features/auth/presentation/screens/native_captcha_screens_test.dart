@@ -81,9 +81,12 @@ void main() {
       screen: c.screen,
       path: c.path,
       size: _phone,
-      captcha: const TurnstileWebViewCaptcha(
+      // Injected, so a Windows host never touches path_provider or WebView2.
+      captcha: TurnstileWebViewCaptcha(
         siteKey: '1x00000000000000000000AA',
         webAppUrl: 'https://sat-staging.pages.dev',
+        windowsDataFolder: () async => 'unused',
+        closeWindowsView: (_) async {},
       ),
     );
     await c.fill(tester);

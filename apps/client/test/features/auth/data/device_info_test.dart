@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_info.dart';
 
@@ -44,6 +45,37 @@ void main() {
 
     test('P1-2: keeps a short label unchanged', () {
       expect(truncateLabel('Chrome on Windows'), 'Chrome on Windows');
+    });
+  });
+
+  group('SEC-13 / AUTH-04: DeviceInfo by platform', () {
+    ({String platform, String label}) read(TargetPlatform p) {
+      debugDefaultTargetPlatformOverride = p;
+      try {
+        const info = DeviceInfo();
+        return (platform: info.platform, label: info.label);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    test('SEC-13: Windows sends windows and "Windows app"', () {
+      final r = read(TargetPlatform.windows);
+      expect(r.platform, 'windows');
+      expect(r.label, 'Windows app');
+    });
+
+    test('AUTH-04: Android and iOS keep their values', () {
+      expect(read(TargetPlatform.android).platform, 'android');
+      expect(read(TargetPlatform.android).label, 'Android app');
+      expect(read(TargetPlatform.iOS).platform, 'ios');
+      expect(read(TargetPlatform.iOS).label, 'iOS app');
+    });
+
+    test('AUTH-04: other native desktops still report web', () {
+      for (final p in [TargetPlatform.linux, TargetPlatform.macOS]) {
+        expect(read(p).platform, 'web', reason: '$p');
+      }
     });
   });
 }

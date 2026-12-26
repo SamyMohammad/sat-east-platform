@@ -1,10 +1,11 @@
 -- AUTH-04 / AUTH-05 — device limit (docs/07 §8). Settings: device_limit 2, device_changes_30d 2.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(40);
 
 select tests.create_supabase_user('student_a');
 select tests.create_supabase_user('student_b');
+select tests.create_supabase_user('student_w');
 select tests.create_supabase_user('teacher');
 update public.profiles set role = 'teacher' where id = tests.get_supabase_uid('teacher');
 
@@ -51,7 +52,7 @@ select is((select count(*)::int from public.devices), 2,
 
 select throws_ok($$ select tests.reg('student_a', 'short') $$, 'P0001', 'invalid_input',
                  'AUTH-04: malformed fingerprint is refused');
-select throws_ok($$ select tests.reg('student_a', 'device-aaaa-4444-xxxx', 'windows') $$, 'P0001', 'invalid_input',
+select throws_ok($$ select tests.reg('student_a', 'device-aaaa-4444-xxxx', 'linux') $$, 'P0001', 'invalid_input',
                  'AUTH-04: unknown platform is refused');
 
 -- Remove one device, then the third registers.
@@ -137,6 +138,22 @@ reset role;
 select hasnt_function('public', 'register_device', 'AUTH-04: the user-callable register_device is gone');
 select throws_ok($$ select public.service_register_device(null, 'device-null-0000-zz') $$,
                  'P0001', 'not_authenticated', 'AUTH-04: service call without a user id is refused');
+
+-- SEC-13: the Windows app registers as 'windows' and uses one of the same two places.
+select tests.authenticate_as('student_w');
+select is(tests.reg('student_w', 'device-wwww-1111-pc', 'windows', 'Windows app') ->> 'status', 'ok',
+          'SEC-13: the windows platform is accepted');
+select is((select d.platform from public.devices d where d.user_id = tests.get_supabase_uid('student_w')),
+          'windows', 'SEC-13: the windows platform is stored');
+select is(tests.reg('student_w', 'device-wwww-2222-web', 'web', 'Laptop') ->> 'status', 'ok',
+          'SEC-13: a second device fits next to the windows app');
+select is(tests.reg('student_w', 'device-wwww-3333-pc2', 'windows', 'Windows app') ->> 'status', 'limit_reached',
+          'SEC-13: a third device, windows or not, hits the same limit');
+select is(tests.reg('student_w', 'device-wwww-1111-pc', 'windows') ->> 'status', 'ok',
+          'SEC-13: a known windows device signs in again');
+select throws_ok($$ select tests.reg('student_w', 'device-wwww-4444-xx', 'Windows') $$, 'P0001', 'invalid_input',
+                 'SEC-13: the platform value is case-sensitive, other values are still refused');
+reset role;
 
 select * from finish();
 rollback;

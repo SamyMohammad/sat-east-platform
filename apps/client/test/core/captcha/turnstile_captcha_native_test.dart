@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/captcha/turnstile_captcha_native.dart';
+import 'package:sat_east_client/core/captcha/turnstile_windows.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:webview_flutter/webview_flutter.dart' show WebViewController;
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
+import 'package:webview_win_floating/webview_win_floating.dart';
 
 import 'fake_webview_platform.dart';
 
@@ -38,6 +43,8 @@ void main() {
   late _RecordingReporter reporter;
   late List<Uri> opened;
   late DateTime clock;
+  final closed = <WebViewController>[];
+  final shown = <bool>[];
 
   setUp(() {
     platform = FakeWebViewPlatform()..install();
@@ -45,6 +52,10 @@ void main() {
     reporter = _RecordingReporter();
     opened = [];
     clock = DateTime.utc(2026, 12, 12, 10);
+    closed.clear();
+    shown.clear();
+    // The same on a Windows machine and on Linux CI: tests pick the platform.
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
   });
 
   Future<void> pump(
@@ -52,6 +63,8 @@ void main() {
     String webAppUrl = _origin,
     Brightness brightness = Brightness.light,
     FakeWebViewPlatform? using,
+    Future<String> Function()? dataFolder,
+    WindowsWebViewCloser? closer,
   }) async {
     if (using != null) {
       platform = using..install();
@@ -65,6 +78,9 @@ void main() {
         return true;
       },
       now: () => clock,
+      windowsDataFolder: dataFolder ?? () async => r'C:\data\webview2',
+      closeWindowsView: closer ?? (web) async => closed.add(web),
+      windowsVisibility: (web, {required visible}) async => shown.add(visible),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -81,6 +97,21 @@ void main() {
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+    // The binding checks its debug variables right after the test body.
+    debugDefaultTargetPlatformOverride = null;
+  }
+
+  Future<NavigationDecision> go(
+    WidgetTester tester,
+    String url, {
+    bool mainFrame = true,
+  }) async {
+    final decision = await platform.controller.navigate(
+      url,
+      mainFrame: mainFrame,
+    );
+    await tester.pump();
+    return decision;
   }
 
   Finder failed() => find.text(_failedCopy);
@@ -92,7 +123,7 @@ void main() {
       try {
         return createCaptcha(key, webAppUrl: _origin);
       } finally {
-        debugDefaultTargetPlatformOverride = null;
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
       }
     }
 
@@ -101,11 +132,21 @@ void main() {
     });
 
     test('A4: a platform without a WebView turns the captcha off', () {
-      expect(forPlatform(TargetPlatform.windows), isA<NoCaptcha>());
+      for (final p in [
+        TargetPlatform.linux,
+        TargetPlatform.macOS,
+        TargetPlatform.fuchsia,
+      ]) {
+        expect(forPlatform(p), isA<NoCaptcha>(), reason: '$p');
+      }
     });
 
-    test('A4: Android and iOS with a key are enabled', () {
-      for (final p in [TargetPlatform.android, TargetPlatform.iOS]) {
+    test('SEC-13: Android, iOS and Windows with a key are enabled', () {
+      for (final p in [
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.windows,
+      ]) {
         final captcha = forPlatform(p);
         expect(captcha.enabled, isTrue, reason: '$p');
         expect(captcha, isA<TurnstileWebViewCaptcha>());
@@ -529,19 +570,6 @@ void main() {
   });
 
   group('A4: navigation rule', () {
-    Future<NavigationDecision> go(
-      WidgetTester tester,
-      String url, {
-      bool mainFrame = true,
-    }) async {
-      final decision = await platform.controller.navigate(
-        url,
-        mainFrame: mainFrame,
-      );
-      await tester.pump();
-      return decision;
-    }
-
     testWidgets('A4: the page itself and about:blank are allowed', (
       tester,
     ) async {
@@ -652,6 +680,227 @@ void main() {
       expect(reporter.errors, isEmpty);
       await unmount(tester);
     });
+  });
+
+  group('SEC-13: Windows (WebView2)', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.windows);
+
+    testWidgets('SEC-13: the profile goes in the injected data folder', (
+      tester,
+    ) async {
+      await pump(tester, dataFolder: () async => r'C:\app\support\webview2');
+
+      final params = platform.controller.params;
+      expect(params, isA<WindowsWebViewControllerCreationParams>());
+      expect(
+        (params as WindowsWebViewControllerCreationParams).userDataFolder,
+        r'C:\app\support\webview2',
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('SEC-13: the WebView gets an opaque surface colour, not 0', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      final color = platform.controller.backgrounds.single;
+      expect(color.a, 1.0);
+      expect(color, AppTheme.light().colorScheme.surface.withValues(alpha: 1));
+      await unmount(tester);
+    });
+
+    testWidgets('SEC-13: Android keeps the transparent background', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await pump(tester);
+
+      expect(platform.controller.backgrounds.single, Colors.transparent);
+      expect(
+        platform.controller.params,
+        isNot(isA<WindowsWebViewControllerCreationParams>()),
+      );
+      await unmount(tester);
+    });
+
+    testWidgets(
+      'SEC-13: a page-finished callback is set so HTTP errors arrive',
+      (
+        tester,
+      ) async {
+        await pump(tester);
+        expect(platform.controller.delegate!.onPageFinished, isNotNull);
+        await unmount(tester);
+
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        await pump(tester);
+        expect(platform.controller.delegate!.onPageFinished, isNull);
+        await unmount(tester);
+      },
+    );
+
+    testWidgets('SEC-13: the page signals ready and a token on Windows', (
+      tester,
+    ) async {
+      await pump(tester);
+      platform.controller
+        ..ready()
+        ..token('tok-1');
+      await tester.pump();
+
+      expect(controller.token, 'tok-1');
+      expect(failed(), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('SEC-13: a new-window request never loads in the view', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      // webview_win_floating reports target=_blank as not the main frame.
+      expect(
+        await go(
+          tester,
+          'https://www.cloudflare.com/privacypolicy/',
+          mainFrame: false,
+        ),
+        NavigationDecision.prevent,
+      );
+      expect(opened.map((u) => u.host), ['www.cloudflare.com']);
+      expect(
+        await go(tester, 'about:blank', mainFrame: false),
+        NavigationDecision.prevent,
+      );
+      expect(
+        await go(tester, '$_origin/app-captcha/', mainFrame: false),
+        NavigationDecision.prevent,
+      );
+      expect(
+        await go(tester, 'https://example.com/', mainFrame: false),
+        NavigationDecision.prevent,
+      );
+      expect(opened, hasLength(1));
+      // The main frame rule is unchanged.
+      expect(
+        await go(tester, 'about:blank'),
+        NavigationDecision.navigate,
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('SEC-13: a dialog over the page hides the native WebView', (
+      tester,
+    ) async {
+      await pump(tester);
+      platform.controller.ready();
+      await tester.pump();
+      final context = tester.element(find.byType(Scaffold));
+
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (_) => const AlertDialog(title: Text('Over it')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(shown, [false]);
+
+      Navigator.of(context).pop();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown, [false, true]);
+      await unmount(tester);
+    });
+
+    testWidgets('SEC-13: leaving the screen closes the native WebView', (
+      tester,
+    ) async {
+      await pump(tester);
+      final web = platform.controller;
+      platform.controller.ready();
+      await tester.pump();
+
+      await unmount(tester);
+
+      expect(closed, hasLength(1));
+      expect(web.loads, hasLength(1), reason: 'no about:blank load needed');
+    });
+
+    testWidgets(
+      'SEC-13: Try again after a setup failure closes the old WebView',
+      (
+        tester,
+      ) async {
+        await pump(tester, using: FakeWebViewPlatform(failSetup: true));
+        await tester.pump();
+        expect(failed(), findsOneWidget);
+        final first = platform.controllers.first;
+        expect(closed, isEmpty);
+
+        await tester.tap(find.text('Try again'));
+        await tester.pump();
+        await tester.pump();
+
+        expect(closed, hasLength(1));
+        expect(platform.controllers, hasLength(2));
+        expect(platform.controllers.first, same(first));
+        await unmount(tester);
+        expect(closed, hasLength(2));
+      },
+    );
+
+    testWidgets('SEC-13: a data folder error shows the failed state', (
+      tester,
+    ) async {
+      await pump(tester, dataFolder: () async => throw StateError('no folder'));
+      await tester.pump();
+
+      expect(failed(), findsOneWidget);
+      expect(platform.controllers, isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets(
+      'SEC-13: no WebView2 runtime shows the failed state after 20 s',
+      (
+        tester,
+      ) async {
+        // The plugin never answers its create call when the runtime is missing.
+        await pump(tester, using: FakeWebViewPlatform(hangSetup: true));
+        expect(failed(), findsNothing);
+
+        await tester.pump(const Duration(seconds: 19));
+        expect(failed(), findsNothing);
+        await tester.pump(const Duration(seconds: 2));
+
+        expect(failed(), findsOneWidget);
+        expect(controller.hasToken, isFalse);
+        expect(platform.controller.loads, isEmpty);
+        await unmount(tester);
+      },
+    );
+
+    testWidgets(
+      'SEC-13: unmounting while the folder resolves closes the new WebView',
+      (
+        tester,
+      ) async {
+        final folder = Completer<String>();
+        await pump(tester, dataFolder: () => folder.future);
+        await tester.pumpWidget(const SizedBox());
+
+        folder.complete(r'C:\data');
+        await tester.pump();
+        debugDefaultTargetPlatformOverride = null;
+
+        expect(closed, hasLength(1));
+        expect(platform.controller.loads, isEmpty);
+      },
+    );
   });
 
   group('A4: dispose', () {

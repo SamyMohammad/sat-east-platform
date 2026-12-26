@@ -138,7 +138,9 @@ submit_attempt(attempt_id) → grade server-side → write results → update ma
 Secrets only in Supabase Edge Function secrets / CI secrets — never in the Flutter bundle
 (except Supabase anon key and public Desmos/analytics keys, which are designed to be public:
 `SENTRY_DSN`, `POSTHOG_KEY`, `POSTHOG_HOST`, `TURNSTILE_SITE_KEY` and `WEB_APP_URL` (the web app origin the
-mobile captcha loads its page from) in `env/<flavor>.json`; empty = service off).
+mobile and Windows captcha loads its page from) in `env/<flavor>.json`; empty = service off).
+
+Captcha on Windows (SEC-13, AUTH-04): the same `TurnstileWebViewCaptcha` runs in a WebView2 window through `webview_win_floating` (windows-only dependency; its `fullscreen_window` dependency is vendored windows-only in `third_party/` so no plugin reaches Android, iOS or web). It loads the same hosted `/app-captcha/` page. WebView2 keeps its profile in the app support folder (`%APPDATA%\Elmenshawy\Elmenshawy Math\webview2`), never next to the exe. The WebView is a native child window above the Flutter widgets: it is closed when the form goes away, and with a site key set the captcha is never replaced by `NoCaptcha`. If the WebView2 runtime is missing the form shows "The security check didn't load." with Try again and sign-in stays blocked by the server.
 
 ## 7. Capacity estimate (year 1)
 

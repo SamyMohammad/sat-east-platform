@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/captcha/captcha_load_failed.dart';
 import 'package:sat_east_client/core/captcha/turnstile_page.dart';
+import 'package:sat_east_client/core/captcha/turnstile_windows.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/links/external_link_launcher.dart';
@@ -15,7 +16,8 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 /// Empty site key, or a platform without the WebView plugin → captcha off.
 /// Otherwise the Turnstile challenge runs in a WebView on the page hosted by
 /// the web app (`<webAppUrl>/app-captcha/`), so Turnstile sees the web app's
-/// own hostname.
+/// own hostname. Windows uses WebView2 through `webview_win_floating`; with a
+/// site key set it is never replaced by [NoCaptcha] (SEC-13, AUTH-04).
 Captcha createCaptcha(
   String siteKey, {
   String webAppUrl = '',
@@ -24,7 +26,8 @@ Captcha createCaptcha(
 }) {
   final supported =
       defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.windows;
   if (siteKey.isEmpty || !supported) return const NoCaptcha();
   return TurnstileWebViewCaptcha(
     siteKey: siteKey,
@@ -41,6 +44,9 @@ class TurnstileWebViewCaptcha implements Captcha {
     this.reporter = const NoopErrorReporter(),
     this.openLink = launchExternalLink,
     this.now = DateTime.now,
+    this.windowsDataFolder = webView2DataFolder,
+    this.closeWindowsView = closeWindowsWebView,
+    this.windowsVisibility = setWindowsWebViewVisible,
   });
 
   final String siteKey;
@@ -48,6 +54,15 @@ class TurnstileWebViewCaptcha implements Captcha {
   final ErrorReporter reporter;
   final ExternalLinkLauncher openLink;
   final DateTime Function() now;
+
+  /// Where WebView2 keeps its profile on Windows.
+  final Future<String> Function() windowsDataFolder;
+
+  /// Frees the native WebView on Windows.
+  final WindowsWebViewCloser closeWindowsView;
+
+  /// Shows or hides the native WebView on Windows.
+  final WindowsWebViewVisibility windowsVisibility;
 
   @override
   bool get enabled => true;
@@ -89,6 +104,8 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
   DateTime? _tokenAt;
   Timer? _watchdogTimer;
 
+  bool get _isWindows => defaultTargetPlatform == TargetPlatform.windows;
+
   TurnstileWebViewCaptcha get _captcha => widget.captcha;
   CaptchaController get _controller => widget.controller;
 
@@ -123,12 +140,21 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
       return;
     }
     _pageUri = uri;
+    final background = _isWindows
+        ? windowsWebViewBackground(context)
+        : Colors.transparent;
     _armWatchdog();
     try {
-      final web = WebViewController();
+      final web = _isWindows
+          ? newWindowsController(await _captcha.windowsDataFolder())
+          : WebViewController();
+      if (!mounted) {
+        _discard(web);
+        return;
+      }
       _web = web;
       await web.setJavaScriptMode(JavaScriptMode.unrestricted);
-      await web.setBackgroundColor(Colors.transparent);
+      await web.setBackgroundColor(background);
       final platform = web.platform;
       if (platform is AndroidWebViewController) {
         // Cloudflare's mobile guide: the challenge needs third-party cookies.
@@ -139,6 +165,9 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
       await web.addJavaScriptChannel(_bridge, onMessageReceived: _onMessage);
       await web.setNavigationDelegate(
         NavigationDelegate(
+          // webview_win_floating only reports an HTTP error while a page
+          // finished callback is set.
+          onPageFinished: _isWindows ? (_) {} : null,
           onNavigationRequest: _onNavigationRequest,
           onWebResourceError: _onWebResourceError,
           onHttpError: _onHttpError,
@@ -150,6 +179,15 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     } on Object {
       if (mounted) _fail();
     }
+  }
+
+  /// Windows: the native WebView window goes with its controller.
+  Future<void> _closeNative(WebViewController web) =>
+      _captcha.closeWindowsView(web);
+
+  /// Lets go of a controller that will not be used again.
+  void _discard(WebViewController? web) {
+    if (web != null && _isWindows) unawaited(_closeNative(web));
   }
 
   void _armWatchdog() {
@@ -212,13 +250,19 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
   }
 
   FutureOr<NavigationDecision> _onNavigationRequest(NavigationRequest request) {
+    // On Windows an iframe never asks, and a request that is not the main
+    // frame is a new window (a link with target=_blank): never load it here.
+    final newWindow = _isWindows && !request.isMainFrame;
     // Turnstile's own iframes.
-    if (!request.isMainFrame) return NavigationDecision.navigate;
-    if (request.url == 'about:blank') return NavigationDecision.navigate;
+    if (!request.isMainFrame && !newWindow) return NavigationDecision.navigate;
+    if (!newWindow && request.url == 'about:blank') {
+      return NavigationDecision.navigate;
+    }
     final uri = Uri.tryParse(request.url);
     if (uri == null) return NavigationDecision.prevent;
     final page = _pageUri;
-    if (page != null &&
+    if (!newWindow &&
+        page != null &&
         uri.scheme == page.scheme &&
         uri.host == page.host &&
         uri.port == page.port &&
@@ -267,6 +311,7 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     if (_configured) {
       unawaited(_reload());
     } else {
+      _discard(_web);
       _web = null;
       _attempt++;
       setState(() => _load = _Load.loading);
@@ -309,7 +354,9 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     _controller.unbindView();
     // Stop the page refreshing tokens in the background.
     final web = _web;
-    if (web != null && _configured) {
+    if (web != null && _isWindows) {
+      _discard(web);
+    } else if (web != null && _configured) {
       unawaited(
         web.loadRequest(Uri.parse('about:blank')).onError((_, _) {
           // The WebView is already gone; nothing left to stop.
@@ -323,10 +370,17 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
   Widget build(BuildContext context) {
     if (_load == _Load.failed) return CaptchaLoadFailed(onRetry: _retry);
     final web = _web;
+    final view = web == null ? null : WebViewWidget(controller: web);
     return SizedBox(
       width: _width,
       height: _height,
-      child: web == null ? null : WebViewWidget(controller: web),
+      child: _isWindows && web != null && view != null
+          ? WindowsBoundsSync(
+              onVisibleChanged: (visible) =>
+                  unawaited(_captcha.windowsVisibility(web, visible: visible)),
+              child: view,
+            )
+          : view,
     );
   }
 }

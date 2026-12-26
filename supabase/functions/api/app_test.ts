@@ -57,6 +57,16 @@ Deno.test('AUTH-04 register-device: service RPC gets the verified user id and th
   assertEquals(s.userCalls, []);
 });
 
+Deno.test('SEC-13 register-device: the windows platform is passed on unchanged', async () => {
+  const s = setup();
+  const res = await s.post({ fingerprint: FP, platform: 'windows', label: 'Windows app' });
+  assertEquals(res.status, 200);
+  assertEquals(s.calls, [{
+    fn: 'service_register_device',
+    args: { p_user_id: 'user-1', p_fingerprint: FP, p_platform: 'windows', p_label: 'Windows app' },
+  }]);
+});
+
 Deno.test('AUTH-04 register-device: no service client → internal + report, no RPC', async () => {
   const s = setup({ noAdmin: true });
   const res = await s.post({ fingerprint: FP });

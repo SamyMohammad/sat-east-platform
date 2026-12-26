@@ -81,7 +81,7 @@ profiles(            -- 1:1 with auth.users
 devices(
   id uuid pk, user_id uuid fk profiles,
   device_fingerprint text not null,  -- app-generated install id, stored in secure storage
-  platform text, label text,
+  platform text, label text,   -- platform: web | android | ios | windows (SEC-13; check in register_device_for)
   last_seen_at timestamptz, revoked_at timestamptz,
   unique(user_id, device_fingerprint))
 
