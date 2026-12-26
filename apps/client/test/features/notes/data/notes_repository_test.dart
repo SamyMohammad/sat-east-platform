@@ -39,6 +39,25 @@ void main() {
     expect(calls.single.$1, 'mark_notes_opened');
     expect(calls.single.$2, {'p_asset_id': 'a1'});
   });
+  test(
+    'SEC-13: with no cache and a signed-in user, every open downloads',
+    () async {
+      var downloads = 0;
+      final repo = NotesRepositoryImpl(
+        NotesRemoteDataSource(
+          edge: (path, body) async {
+            downloads++;
+            return Uint8List.fromList([downloads]);
+          },
+          rpc: (fn, params) async => <String, Object?>{},
+        ),
+        userId: () => 'u1',
+      );
+      expect((await repo.download('a1') as Success<Uint8List>).value, [1]);
+      expect((await repo.download('a1') as Success<Uint8List>).value, [2]);
+      expect(downloads, 2);
+    },
+  );
   for (final code in [
     'topic_locked',
     'not_enrolled',

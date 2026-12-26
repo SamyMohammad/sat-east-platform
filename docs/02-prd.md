@@ -160,6 +160,7 @@ Each requirement has an ID used in the backlog (03) and tests (12).
 | SEC-10 | Web video key fetches are capped per playback token (`settings.video_key_fetch_limit`); refusals are logged (H3). | P1 |
 | SEC-11 | One video at a time per student account: starting a video takes the stream, the player that had it stops at its next heartbeat and offers "Play here"; switching to a different registered device while a stream is live is logged for the teacher (view in SEC-09). Teachers are exempt ([spec](superpowers/specs/2026-12-22-single-video-stream-design.md)). | P1 |
 | SEC-12 | Notes PDFs are stamped on the server with the student's name and short id on every page before they are sent; students cannot read the original file ([spec](superpowers/specs/2026-12-22-stamped-notes-design.md)). | P1 |
+| SEC-13 | Windows student app (Microsoft Store, access app like Android): a single-instance Flutter window that is allowed to block screen capture, with Hive data in the app support folder and no notes cache on disk ([spec](superpowers/specs/2026-12-23-windows-app-design.md)). Stories W1 to W6; capture protection arrives in W2. | P1 |
 
 ## Module NTF — Notifications
 

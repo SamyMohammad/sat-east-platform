@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:hive_ce_flutter/hive_ce_flutter.dart';
+import 'package:hive_ce/hive.dart';
 import 'package:sat_east_client/app.dart';
 import 'package:sat_east_client/core/analytics/analytics_factory.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
@@ -11,6 +11,7 @@ import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/observability/sentry_error_reporter.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
+import 'package:sat_east_client/core/storage/local_storage.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_id_store.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
@@ -45,13 +46,20 @@ Future<void> _start(ErrorReporter errorReporter) async {
     );
   }
 
-  await Hive.initFlutter();
+  await initLocalStorage();
   final deviceBox = await Hive.openBox<String>('device');
   final settingsBox = await _openSettingsBox();
   final pendingAnswersBox = await _openPendingAnswersBox();
-  // The first notes cache held clean copies: remove it first.
-  await deleteLegacyNotesBoxes(errorReporter);
-  final notesCacheBoxes = await _openNotesCacheBoxes(errorReporter);
+  // No notes cache on Windows (SEC-13): files there are easy to copy, and the
+  // app already runs without the cache.
+  final withNotesCache = usesNotesCache();
+  if (withNotesCache) {
+    // The first notes cache held clean copies: remove it first.
+    await deleteLegacyNotesBoxes(errorReporter);
+  }
+  final notesCacheBoxes = withNotesCache
+      ? await _openNotesCacheBoxes(errorReporter)
+      : null;
   // The install id is read from the same box DI uses, so it equals the
   // fingerprint register-device stores. The server checks it (docs/07 §8).
   final deviceHeaders = await DeviceIdStore(deviceBox).requestHeaders();

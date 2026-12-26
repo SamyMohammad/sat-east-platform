@@ -132,6 +132,33 @@ jobs:
           grep -q 'Content-Security-Policy' build/web/_headers
           grep -q 'Strict-Transport-Security' build/web/_headers
 
+  # Windows student app (SEC-13). Build only, with the same placeholder env as client-build.
+  client-windows:
+    if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.client == 'true') }}
+    needs: [changes]
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/client
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - run: flutter pub get
+      - name: Write placeholder env (PR builds never deploy)
+        run: |
+          cat > env/ci.json <<'EOF'
+          {"FLAVOR":"staging","SUPABASE_URL":"https://example.supabase.co","SUPABASE_PUBLISHABLE_KEY":"sb_publishable_ci"}
+          EOF
+      - run: flutter build windows --release --dart-define-from-file=env/ci.json
+      - name: Check the executable exists
+        run: test -s build/windows/x64/runner/Release/elmenshawy_math.exe
+
   db:
     if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.db == 'true') }}
     needs: [changes]
@@ -209,7 +236,7 @@ jobs:
   # The single required check. Skipped jobs (path filter) are fine; failed or cancelled are not.
   ci-ok:
     if: always()
-    needs: [changes, client-test, client-build, db, functions]
+    needs: [changes, client-test, client-build, client-windows, db, functions]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

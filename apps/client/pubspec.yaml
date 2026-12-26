@@ -44,6 +44,7 @@ dependencies:
   http: ^1.6.0
   lottie: ^3.7.0
   lucide_icons_flutter: ^4.0.5
+  path_provider: ^2.1.6
   pdfrx: 2.4.8
   posthog_flutter: ^5.53.0
   screen_protector: ^1.5.3
@@ -129,3 +130,8 @@ flutter_launcher_icons:
   min_sdk_android: 21
   adaptive_icon_background: "#102A43"
   adaptive_icon_foreground: assets/launcher/icon_foreground.png
+  # Windows runner icon (SEC-13), same source as the Android legacy icon.
+  windows:
+    generate: true
+    image_path: assets/launcher/icon_legacy.png
+    icon_size: 256
