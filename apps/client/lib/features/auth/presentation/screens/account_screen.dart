@@ -46,6 +46,7 @@ class AccountView extends StatelessWidget {
     this.now,
     this.enablePurchase = Env.enablePurchase,
     this.accessApp,
+    this.windowsApp,
     this.deletion,
   });
 
@@ -56,6 +57,9 @@ class AccountView extends StatelessWidget {
 
   /// Access app: no teacher area (null follows [Env.isAccessApp]).
   final bool? accessApp;
+
+  /// Shows the licences row (null follows [Env.isWindowsApp]).
+  final bool? windowsApp;
 
   /// Purchase UI is web-only (ADR-006); the orders link follows the flag
   /// and is always hidden in the access app.
@@ -156,6 +160,13 @@ class AccountView extends StatelessWidget {
               busy: state.busy,
               now: (now ?? DateTime.now)(),
             ),
+            if (windowsApp ?? Env.isWindowsApp)
+              ListTile(
+                leading: const Icon(AppIcons.info),
+                title: const Text('Open-source licences'),
+                trailing: const Icon(AppIcons.next),
+                onTap: () => context.go(AppRoutes.licenses),
+              ),
             if (deletion case final section?)
               BlocSelector<AuthCubit, AuthState, bool>(
                 selector: (state) =>

@@ -27,8 +27,12 @@ $requiredFiles = @(
     'mdk.dll',
     'fvp.dll'
 )
-# Licence files go here (they are Flutter assets under data/flutter_assets/).
-$licenceFiles = @()
+# Notices for the video libraries (Windows-only Flutter assets, SEC-13).
+$licenceFiles = @(
+    'data/flutter_assets/assets/licenses/ffmpeg-notice.txt',
+    'data/flutter_assets/assets/licenses/ffmpeg-lgpl-2.1.txt',
+    'data/flutter_assets/assets/licenses/libmdk.txt'
+)
 # File-name patterns that must not ship, in any folder.
 $forbiddenFiles = @(
     'mdk-braw*',

@@ -34,3 +34,6 @@ Accepted for Android: the Play app is a student access app with no purchase UI, 
 
 ## Update 2026-12-23 (Windows)
 Accepted for Windows: a student-only access app, like Android, distributed through the Microsoft Store as an MSIX package. A native window can block screen capture, which a web page cannot; the website keeps working as today. No prices, purchase or activation, and staff roles are sent to the website. No notes cache on disk on Windows. Plan and stories: [Windows student app](../superpowers/specs/2026-12-23-windows-app-design.md).
+
+## Update 2026-12-27 (Windows package)
+The Microsoft Store access app is an MSIX package built by `scripts/windows-package.ps1`. Microsoft signs the Store package, so no certificate is bought. Release packages are built on CI: a `windows-vX.Y.Z` tag gives the prod package, and a manual run on `main` gives an unsigned staging package. Prod release uses its own GitHub environment, `windows-release`. Setup and the first Store upload: [Windows app setup](../setup/windows.md). Store text: [Microsoft Store listing](../setup/microsoft-store-listing.md).

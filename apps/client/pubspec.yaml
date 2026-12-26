@@ -94,6 +94,10 @@ flutter:
     - assets/illustrations/
     - assets/brand/
     - assets/animations/
+    # Notices for the Windows-only video libraries (SEC-13).
+    - path: assets/licenses/
+      platforms:
+        - windows
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -70,6 +70,16 @@ if (-not (Test-Path -LiteralPath $EnvFile -PathType Leaf)) {
     throw "env file not found: $EnvFile"
 }
 $envPath = (Resolve-Path -LiteralPath $EnvFile).ProviderPath
+# The app takes its flavor from this file; it must match the package identity.
+try {
+    $envFlavor = (Get-Content -LiteralPath $envPath -Raw -Encoding UTF8 | ConvertFrom-Json).FLAVOR
+}
+catch {
+    throw "env file is not valid JSON: $EnvFile"
+}
+if ($envFlavor -cne $Flavor) {
+    throw "env file has FLAVOR '$envFlavor', but -Flavor is '$Flavor'"
+}
 
 $flutter = (Get-Command flutter -CommandType Application | Select-Object -First 1).Source
 # Flutter's own dart.exe: PATH may hold another SDK, and dart.bat would let cmd
@@ -124,6 +134,11 @@ finally {
     Pop-Location
 }
 
+# A cached Flutter build can skip writing these; without them crashes are unreadable.
+if (-not (Test-Path (Join-Path $output 'symbols\*')) -or
+    -not (Test-Path -LiteralPath (Join-Path $output 'obfuscation.json'))) {
+    throw "symbols or obfuscation map missing in $output; run 'flutter clean' and try again"
+}
 if (-not (Test-Path -LiteralPath $msix)) {
     throw "msix:create reported success but $msix is missing"
 }

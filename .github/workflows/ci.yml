@@ -36,7 +36,9 @@ jobs:
               - 'supabase/tests/**'
               - 'scripts/secret-grep.sh'
               - 'scripts/tests/**'
+              - 'scripts/windows-package*.ps1'
               - '.github/workflows/ci.yml'
+              - '.github/workflows/windows-release.yml'
             db:
               - 'supabase/**'
               - 'scripts/api-private-check.ps1'
@@ -134,16 +136,14 @@ jobs:
           grep -q 'Content-Security-Policy' build/web/_headers
           grep -q 'Strict-Transport-Security' build/web/_headers
 
-  # Windows student app (SEC-13). Build only, with the same placeholder env as client-build.
+  # Windows student app (SEC-13): build, pack and check the MSIX, with the same
+  # placeholder env as client-build. The video libraries need the Visual C++ runtime
+  # of Visual Studio 2026, hence this runner.
   client-windows:
     if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.client == 'true') }}
     needs: [changes]
-    runs-on: windows-2022
+    runs-on: windows-2025-vs2026
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-        working-directory: apps/client
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -152,28 +152,30 @@ jobs:
           flutter-version: 3.44.1
           cache: true
       - run: flutter pub get
+        working-directory: apps/client
       - name: Write placeholder env (PR builds never deploy)
+        shell: bash
+        working-directory: apps/client
         run: |
           cat > env/ci.json <<'EOF'
           {"FLAVOR":"staging","SUPABASE_URL":"https://example.supabase.co","SUPABASE_PUBLISHABLE_KEY":"sb_publishable_ci"}
           EOF
-      - run: flutter build windows --release --dart-define-from-file=env/ci.json
-      - name: Check the executable exists
-        run: test -s build/windows/x64/runner/Release/elmenshawy_math.exe
-      # Video (SEC-13, LRN-02): fvp needs mdk.dll next to the app. The libmdk camera-RAW
-      # and JPEG 2000 plugins (and their symbols) are cut in windows/CMakeLists.txt.
-      - name: Check the bundle has the video libraries and not the trimmed ones
-        run: |
-          rel=build/windows/x64/runner/Release
-          for f in mdk.dll fvp.dll; do
-            test -s "$rel/$f" || { echo "::error::$f is missing from the bundle"; exit 1; }
-          done
-          unwanted="$(find "$rel" -maxdepth 1 \( -name 'mdk-braw*' -o -name 'mdk-r3d*' -o -name 'mdk-nvjp2k*' -o -name 'mdk*.pdb' \))"
-          if [ -n "$unwanted" ]; then
-            echo "::error::files that must not ship are in the bundle:"
-            echo "$unwanted"
-            exit 1
-          fi
+      # One script per step: `exit 1` inside a called script does not stop the
+      # later lines of the same step.
+      - name: Build the MSIX (staging)
+        shell: pwsh
+        run: ./scripts/windows-package.ps1 -Flavor staging -Version 1.0.0 -EnvFile apps/client/env/ci.json
+      - name: Check the package
+        shell: pwsh
+        env:
+          PUBLISHER: CN=Elmenshawy, OID.2.25.311729368913984317654407730594956997722=1
+        run: >-
+          ./scripts/windows-package-check.ps1
+          -MsixPath apps/client/build/windows-package/elmenshawy-math-staging-1.0.0.0.msix
+          -IdentityName Elmenshawy.Math.Staging -Publisher $env:PUBLISHER -Version 1.0.0
+      - name: Test the package check
+        shell: pwsh
+        run: ./scripts/tests/windows-package-check.test.ps1
 
   db:
     if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.db == 'true') }}

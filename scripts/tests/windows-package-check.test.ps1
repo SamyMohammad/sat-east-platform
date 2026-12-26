@@ -51,6 +51,9 @@ function New-FakePackage([string]$Name, [hashtable]$Options) {
         foreach ($file in 'elmenshawy_math.exe', 'mdk.dll', 'fvp.dll') {
             $files[$file] = New-PeStub $linker
         }
+        foreach ($file in 'ffmpeg-notice.txt', 'ffmpeg-lgpl-2.1.txt', 'libmdk.txt') {
+            $files["data/flutter_assets/assets/licenses/$file"] = [byte[]](0x78)
+        }
         foreach ($file in $runtimeFiles) {
             $files[$file] = [System.IO.File]::ReadAllBytes((Join-Path $env:SystemRoot "System32\$file"))
         }
@@ -98,6 +101,8 @@ try {
     Test-Check 'wrong_min_windows' 1 'minimum Windows version is' @{ Min = '10.0.17763.0' }
     Test-Check 'missing_dll' 1 'required file is missing or empty: mdk.dll' @{ Remove = 'mdk.dll' }
     Test-Check 'missing_runtime' 1 'required file is missing or empty: msvcp140.dll' @{ Remove = 'msvcp140.dll' }
+    Test-Check 'missing_licence' 1 'required file is missing or empty: data/flutter_assets/assets/licenses/ffmpeg-lgpl-2.1.txt' `
+        @{ Remove = 'data/flutter_assets/assets/licenses/ffmpeg-lgpl-2.1.txt' }
     Test-Check 'trimmed_dll' 1 'file must not ship: mdk-braw.dll' @{ Add = 'mdk-braw.dll' }
     Test-Check 'libass_dll' 1 'file must not ship: libass.dll' @{ Add = 'libass.dll' }
     Test-Check 'old_runtime' 1 'runtime too old' @{ Linker = $newer }

@@ -78,6 +78,7 @@ abstract final class AppRoutes {
   static String mockRun(String groupId) =>
       '/mock-exams/run/${Uri.encodeComponent(groupId)}';
   static const profile = '/profile';
+  static const licenses = '$profile/licenses';
   static const gallery = '/gallery';
   static const signIn = '/sign-in';
   static const signUp = '/sign-up';
@@ -119,12 +120,14 @@ abstract final class AppRoutes {
 /// there is no guard. [accessApp] (default [Env.isAccessApp]) builds the
 /// store-compliant app: no activation, purchase or teacher routes, and staff
 /// are sent to [AppRoutes.webOnly]. [reporter] receives failed deferred
-/// loads (ADR-011).
+/// loads (ADR-011). [windowsApp] (default [Env.isWindowsApp]) adds the
+/// licences page.
 GoRouter createRouter({
   String? initialLocation,
   bool? includeGallery,
   bool? includePurchase,
   bool? accessApp,
+  bool? windowsApp,
   AuthCubit? auth,
   ErrorReporter reporter = const NoopErrorReporter(),
   Listenable? refresh,
@@ -134,6 +137,7 @@ GoRouter createRouter({
   final isAccessApp = accessApp ?? Env.isAccessApp;
   final purchaseEnabled =
       !isAccessApp && (includePurchase ?? Env.enablePurchase);
+  final licensesEnabled = windowsApp ?? Env.isWindowsApp;
   final videoKey = GlobalKey<_DeferredVideoPlayerState>();
   // The teacher area and the mock hub are deferred (ADR-011): their code
   // and DI load on first visit. One loader per router shares that load.
@@ -432,6 +436,18 @@ GoRouter createRouter({
                           context,
                           key: state.pageKey,
                           child: mockRoute(() => mock_routes.mockPreExam()),
+                        ),
+                      ),
+                    if (destination == AppShellDestination.profile &&
+                        licensesEnabled)
+                      GoRoute(
+                        path: 'licenses',
+                        pageBuilder: (context, state) => sharedAxisPage(
+                          context,
+                          key: state.pageKey,
+                          child: const LicensePage(
+                            applicationName: 'Elmenshawy Math',
+                          ),
                         ),
                       ),
                     if (destination == AppShellDestination.courses) ...[
