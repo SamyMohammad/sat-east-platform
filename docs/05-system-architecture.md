@@ -75,6 +75,7 @@ lib/
 - **Router:** `go_router` with role guards; teacher routes code-split/deferred on web.
 - **Question rendering:** one `QuestionView` widget (stem Markdown+LaTeX, images, MCQ/SPR input) reused by practice, homework, quiz, mock.
 - **Offline tolerance:** Outbox pattern — answers queued locally (`hive_ce`) with `client_seq` and flushed by `AttemptSyncService`; server is the source of truth (16 §3).
+- **Local data (Windows):** on Windows, Hive lives in the app support folder (`%APPDATA%\Elmenshawy\Elmenshawy Math`), not Documents, and the notes PDF cache is not opened at all, so notes download on each open and no PDF copy stays on disk. Web, Android and iOS are unchanged (`lib/core/storage/local_storage.dart`, SEC-13).
 - **Secure screen:** `lib/core/secure_screen` exposes our own `SecureScreen` interface (enable/disable + capture-event stream); a maintained package implements it on mobile (Android `FLAG_SECURE`; iOS secure-layer trick, `UIScreen.isCaptured` → blur while recording, screenshot notification → log), a `package:web` implementation gives web deterrents (blur on focus loss, block print/copy/context menu, PrintScreen detection). Enabled only while a student is signed in; events go to `log_capture_event` (SEC-03/05/06).
 
 ## 4. Backend architecture (Supabase)

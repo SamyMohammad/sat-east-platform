@@ -31,3 +31,6 @@ Native apps, however, give stronger content protection (screenshot blocking) and
 
 ## Update 2026-12-10 (Android)
 Accepted for Android: the Play app is a student access app with no purchase UI, no activation-code screen and no copy pointing to buying; staff roles are sent to the website. Plan and gaps: [Android on Google Play](../superpowers/specs/2026-12-10-android-play-store-design.md). iOS stays undecided.
+
+## Update 2026-12-23 (Windows)
+Accepted for Windows: a student-only access app, like Android, distributed through the Microsoft Store as an MSIX package. A native window can block screen capture, which a web page cannot; the website keeps working as today. No prices, purchase or activation, and staff roles are sent to the website. No notes cache on disk on Windows. Plan and stories: [Windows student app](../superpowers/specs/2026-12-23-windows-app-design.md).
