@@ -18,7 +18,7 @@ Sign In / Providers → Email (or Attack Protection / password settings). The cl
 for UX only; GoTrue re-validates and answers `weak_password`.
 
 ### Captcha (Cloudflare Turnstile)
-Sign-up, sign-in and password-reset requests carry a Turnstile token, on the web and in the Android app.
+Sign-up, sign-in and password-reset requests carry a Turnstile token, on the web and in the Android and Windows apps.
 The app runs the challenge in a WebView on `<web app URL>/app-captcha/`, a page the web build serves
 (`apps/client/web/app-captcha/`). It lives on the web app's own host, so the widget needs no extra
 hostname and web and app share one site key (Supabase holds one CAPTCHA secret per project).
@@ -35,7 +35,13 @@ hostname and web and app share one site key (Supabase holds one CAPTCHA secret p
    Android release workflow refuses to build that combination. The key must be the same as the
    web build's.
    **Deploy order:** the web deploy that contains `/app-captcha/` goes out before an app build
-   that uses it, and a web rollback past it breaks app sign-in.
+   that uses it, and a web rollback past it breaks app sign-in. The Windows app (WebView2) also
+   needs the page version whose `app-captcha.js` reads the channel as `window.CaptchaBridge` or the
+   global `CaptchaBridge` (the Windows plugin declares it as a global const): against the older page
+   the Windows form never gets `ready` and shows "The security check didn't load." The page is served
+   with `Cache-Control: no-cache` (`/app-captcha/*` in `web/_headers`), so a deploy takes effect at once.
+   Likewise the migration `20261226100000_sec13_device_platform_windows.sql` (device platform
+   `windows`) must be on the server before a Windows app is released against it.
 4. The CSP in `apps/client/web/_headers` already allows `https://challenges.cloudflare.com`.
    Local Supabase keeps captcha off (`[auth.captcha]` stays commented in `config.toml`).
 5. Do not remove the web hostname from the widget: the app page is served from it, so both web and

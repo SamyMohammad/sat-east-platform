@@ -32,6 +32,7 @@ jobs:
             client:
               - 'apps/client/**'
               - 'third_party/fvp/**'
+              - 'third_party/fullscreen_window/**'
               - 'supabase/tests/**'
               - 'scripts/secret-grep.sh'
               - 'scripts/tests/**'

@@ -7,10 +7,14 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 /// A WebView platform for widget tests: records what the app asks of the
 /// WebView and lets the test play the page and the network.
 class FakeWebViewPlatform extends WebViewPlatform {
-  FakeWebViewPlatform({this.failSetup = false});
+  FakeWebViewPlatform({this.failSetup = false, this.hangSetup = false});
 
   /// Makes `setJavaScriptMode` throw, as a broken plugin would.
   final bool failSetup;
+
+  /// Makes `setJavaScriptMode` never complete, as a plugin does when the
+  /// WebView2 runtime is missing (its create call never answers).
+  final bool hangSetup;
 
   final List<FakeWebViewController> controllers = [];
 
@@ -23,7 +27,11 @@ class FakeWebViewPlatform extends WebViewPlatform {
   PlatformWebViewController createPlatformWebViewController(
     PlatformWebViewControllerCreationParams params,
   ) {
-    final c = FakeWebViewController(params, failSetup: failSetup);
+    final c = FakeWebViewController(
+      params,
+      failSetup: failSetup,
+      hangSetup: hangSetup,
+    );
     controllers.add(c);
     return c;
   }
@@ -40,10 +48,17 @@ class FakeWebViewPlatform extends WebViewPlatform {
 }
 
 class FakeWebViewController extends PlatformWebViewController {
-  FakeWebViewController(super.params, {this.failSetup = false})
-    : super.implementation();
+  FakeWebViewController(
+    super.params, {
+    this.failSetup = false,
+    this.hangSetup = false,
+  }) : super.implementation();
 
   final bool failSetup;
+  final bool hangSetup;
+
+  /// The colours passed to `setBackgroundColor`.
+  final List<Color> backgrounds = [];
 
   /// Ordered record of setup and load calls.
   final List<String> log = [];
@@ -58,12 +73,14 @@ class FakeWebViewController extends PlatformWebViewController {
   @override
   Future<void> setJavaScriptMode(JavaScriptMode javaScriptMode) async {
     if (failSetup) throw StateError('webview unavailable');
+    if (hangSetup) return Completer<void>().future;
     log.add('javascript:${javaScriptMode.name}');
   }
 
   @override
   Future<void> setBackgroundColor(Color color) async {
     log.add('background');
+    backgrounds.add(color);
   }
 
   @override
@@ -134,6 +151,7 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
   FakeNavigationDelegate(super.params) : super.implementation();
 
   NavigationRequestCallback? onNavigationRequest;
+  PageEventCallback? onPageFinished;
   WebResourceErrorCallback? onWebResourceError;
   HttpResponseErrorCallback? onHttpError;
 
@@ -142,6 +160,11 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
     NavigationRequestCallback callback,
   ) async {
     onNavigationRequest = callback;
+  }
+
+  @override
+  Future<void> setOnPageFinished(PageEventCallback callback) async {
+    onPageFinished = callback;
   }
 
   @override

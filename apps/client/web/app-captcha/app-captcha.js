@@ -1,4 +1,4 @@
-// Turnstile host page for the mobile apps (docs/superpowers/plans/2026-12-12-android-turnstile.md).
+// Turnstile host page for the mobile and Windows apps (docs/superpowers/plans/2026-12-12-android-turnstile.md).
 // Loaded in a WebView from <web app URL>/app-captcha/?sitekey=..&theme=..&attempt=..
 // Talks to the app over the JavaScript channel `CaptchaBridge`; one JSON string per message.
 (function () {
@@ -7,10 +7,18 @@
   var WIDTH = 300;
   var widgetId = null;
 
+  // Android and iOS put the channel on window. The Windows WebView2 plugin declares
+  // it as a global const, which is not a window property, so it is read by name.
+  function bridge() {
+    if (window.CaptchaBridge) return window.CaptchaBridge;
+    return typeof CaptchaBridge !== 'undefined' ? CaptchaBridge : null;
+  }
+
   function post(message) {
     try {
-      if (window.CaptchaBridge && typeof window.CaptchaBridge.postMessage === 'function') {
-        window.CaptchaBridge.postMessage(JSON.stringify(message));
+      var channel = bridge();
+      if (channel && typeof channel.postMessage === 'function') {
+        channel.postMessage(JSON.stringify(message));
       }
     } catch (e) {
       // The app is gone; nothing to report to.

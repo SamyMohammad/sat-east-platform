@@ -62,6 +62,12 @@ void main() {
       expect(js, isNot(contains('console.')));
     });
 
+    test('SEC-13: the page finds the bridge as a window property or a global '
+        'const (WebView2 declares it as a const)', () {
+      expect(js, contains('window.CaptchaBridge'));
+      expect(js, contains("typeof CaptchaBridge !== 'undefined'"));
+    });
+
     test('A4: the page is a transparent, non-scrolling, noindex shell', () {
       expect(html, contains('lang="en"'));
       expect(html, contains('noindex'));

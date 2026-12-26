@@ -8,12 +8,13 @@ const _maxLabelLength = 80;
 class DeviceInfo {
   const DeviceInfo();
 
-  /// One of `web|android|ios`.
+  /// One of `web|android|ios|windows`.
   String get platform {
     if (kIsWeb) return 'web';
     return switch (defaultTargetPlatform) {
       TargetPlatform.android => 'android',
       TargetPlatform.iOS => 'ios',
+      TargetPlatform.windows => 'windows',
       _ => 'web',
     };
   }
@@ -24,6 +25,7 @@ class DeviceInfo {
         : switch (defaultTargetPlatform) {
             TargetPlatform.android => 'Android app',
             TargetPlatform.iOS => 'iOS app',
+            TargetPlatform.windows => 'Windows app',
             _ => 'Web browser',
           };
     return truncateLabel(raw);

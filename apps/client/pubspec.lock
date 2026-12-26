@@ -349,6 +349,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.0"
+  fullscreen_window:
+    dependency: "direct overridden"
+    description:
+      path: "../../third_party/fullscreen_window"
+      relative: true
+    source: path
+    version: "1.2.2"
   functions_client:
     dependency: transitive
     description:
@@ -1353,6 +1360,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.26.2"
+  webview_win_floating:
+    dependency: "direct main"
+    description:
+      name: webview_win_floating
+      sha256: a6f174d06c52100b5be4576dc3bb703197c19062c165ca22b96322f3a2570842
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.0.4"
   win32:
     dependency: transitive
     description:

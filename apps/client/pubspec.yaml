@@ -58,6 +58,14 @@ dependencies:
   web: ^1.1.1
   webview_flutter: 4.14.1
   webview_flutter_android: 4.14.1
+  # Windows only (WebView2): the captcha WebView, SEC-13 / AUTH-04. It declares
+  # windows and linux only; its fullscreen_window dependency is vendored below.
+  webview_win_floating: 3.0.4
+
+dependency_overrides:
+  # Vendored, Windows only: upstream also registers Android, iOS and web.
+  fullscreen_window:
+    path: ../../third_party/fullscreen_window
 
 dev_dependencies:
   bloc_test: ^10.0.1
