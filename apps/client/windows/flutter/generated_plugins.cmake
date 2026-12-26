@@ -4,6 +4,7 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   app_links
+  fvp
   sentry_flutter
   url_launcher_windows
 )

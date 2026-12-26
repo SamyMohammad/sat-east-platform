@@ -1,0 +1,76 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sat_east_client/core/window/windows_window.dart';
+
+const _channel = MethodChannel('sat/window');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late List<MethodCall> calls;
+  late Object? Function() reply;
+
+  setUp(() {
+    calls = [];
+    reply = () => true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, (call) async {
+          calls.add(call);
+          final value = reply();
+          if (value is PlatformException) throw value;
+          return value;
+        });
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, null);
+  });
+
+  test(
+    'SEC-13: setFullScreen sends the requested state to the runner',
+    () async {
+      await WindowsWindow().setFullScreen(enabled: true);
+      await WindowsWindow().setFullScreen(enabled: false);
+      expect(calls.map((c) => c.method), everyElement('setFullScreen'));
+      expect(calls.map((c) => c.arguments), [true, false]);
+    },
+  );
+
+  test(
+    'SEC-13: it returns the state the runner reports, not the request',
+    () async {
+      reply = () => false;
+      expect(await WindowsWindow().setFullScreen(enabled: true), isFalse);
+      reply = () => true;
+      expect(await WindowsWindow().setFullScreen(enabled: false), isTrue);
+    },
+  );
+
+  test(
+    'SEC-13: a runner error is passed on, never turned into a state',
+    () async {
+      reply = () => PlatformException(code: 'window_error');
+      await expectLater(
+        WindowsWindow().setFullScreen(enabled: true),
+        throwsA(isA<PlatformException>()),
+      );
+    },
+  );
+
+  test('SEC-13: an answer that is not a bool is an error', () async {
+    reply = () => null;
+    await expectLater(
+      WindowsWindow().setFullScreen(enabled: true),
+      throwsA(isA<WindowStateUnknown>()),
+    );
+  });
+
+  test('SEC-13: a missing runner handler is an error', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_channel, null);
+    await expectLater(
+      WindowsWindow().setFullScreen(enabled: true),
+      throwsA(isA<MissingPluginException>()),
+    );
+  });
+}

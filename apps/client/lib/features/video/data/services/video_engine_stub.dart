@@ -32,9 +32,9 @@ class VideoEngineStub implements VideoEngine {
   @override
   void setRate(double r) {}
   @override
-  Future<void> requestFullscreen() async {}
+  Future<bool> requestFullscreen() async => false;
   @override
-  Future<void> exitFullscreen() async {}
+  Future<bool> exitFullscreen() async => false;
   @override
   Future<void> dispose() async {}
 }

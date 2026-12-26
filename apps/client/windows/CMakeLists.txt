@@ -53,9 +53,26 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 add_subdirectory("runner")
 
 
+# Video on Windows (SEC-13, LRN-02): `fvp` (vendored in third_party/fvp) downloads
+# the libmdk SDK while it is configured. Upstream defaults to a moving "nightly"
+# folder; pin an exact release and its SHA-256 instead. Both must be set before
+# the plugins are added. fvp appends "/mdk-sdk-windows-x64.7z" to the URL, but the
+# release asset is named "mdk-sdk-windows-x64-vs2026.7z", so the URL ends in "#":
+# the appended name becomes a URL fragment, which the download ignores.
+# Update both values together (third_party/fvp/README.md).
+set(FVP_DEPS_URL
+  "https://github.com/wang-bin/mdk-sdk/releases/download/v0.41.0/mdk-sdk-windows-x64-vs2026.7z#")
+set(FVP_DEPS_SHA256
+  "423eb21a631ecbf563e30861b7af943c0e8238b09764fa27527f678b2a441254")
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+
+# The SDK also ships optional camera-RAW and JPEG 2000 decoder plugins (and debug
+# symbols). The course video is H.264 / AAC in HLS, so leave them out of the bundle.
+list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "[/\\\\]mdk-(braw|r3d|nvjp2k)[^/\\\\]*$")
+list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "[/\\\\]mdk[^/\\\\]*\\.pdb$")
 
 
 # === Installation ===

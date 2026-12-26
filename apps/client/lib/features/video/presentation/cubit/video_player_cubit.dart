@@ -245,14 +245,14 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     final current = state;
     if (!_active || current is! VideoPlayerReady) return;
     try {
-      if (current.fullscreen) {
-        await _engine?.exitFullscreen();
-      } else {
-        await _engine?.requestFullscreen();
-      }
+      // The engine says what state it reached; a refusal must not look like
+      // success.
+      final full = current.fullscreen
+          ? await _engine?.exitFullscreen()
+          : await _engine?.requestFullscreen();
       if (!_active) return;
       if (state case final VideoPlayerReady ready) {
-        emit(ready.copyWith(fullscreen: !current.fullscreen));
+        emit(ready.copyWith(fullscreen: full ?? !current.fullscreen));
       }
     } on Object {
       if (_active) _fail(ErrorCodes.internal);
@@ -400,8 +400,16 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       _supersededSession = _sessionId;
       _tracker = null;
     }
+    final wasFullscreen =
+        state is VideoPlayerReady && (state as VideoPlayerReady).fullscreen;
     emit(VideoPlayerError(code));
     _engine?.pause();
+    // A desktop window stays borderless otherwise, behind an error page.
+    if (wasFullscreen) {
+      if (_engine case final WindowFullscreenVideoEngine window) {
+        unawaited(window.restoreWindow());
+      }
+    }
   }
 
   void _stopTimers() {

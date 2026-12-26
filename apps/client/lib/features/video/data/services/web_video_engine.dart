@@ -59,15 +59,17 @@ abstract class WebVideoEngine implements VideoEngine, FullscreenVideoEngine {
   }
 
   @override
-  Future<void> requestFullscreen() async {
+  Future<bool> requestFullscreen() async {
     await web.document.documentElement!.requestFullscreen().toDart;
+    return true;
   }
 
   @override
-  Future<void> exitFullscreen() async {
+  Future<bool> exitFullscreen() async {
     if (web.document.fullscreenElement != null) {
       await web.document.exitFullscreen().toDart;
     }
+    return false;
   }
 
   Future<void> disposeBase() async {

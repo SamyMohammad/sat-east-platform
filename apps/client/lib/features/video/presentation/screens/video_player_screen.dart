@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -99,9 +101,29 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   final _portal = OverlayPortalController();
   final GlobalKey<State<StatefulWidget>> _surfaceKey = GlobalKey();
 
+  /// Full screen is a borderless window on Windows, where nothing else answers
+  /// Escape. A global handler, not a focus shortcut: a click on the video or a
+  /// control moves focus away, and Escape must still work. A browser handles
+  /// its own Escape, and phones have no such key.
+  static bool get _escapeLeavesFullscreen =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      final cubit = context.read<VideoPlayerCubit>();
+      if (cubit.state case VideoPlayerReady(fullscreen: true)) {
+        unawaited(cubit.toggleFullscreen());
+      }
+    }
+    // Never consumed: an open menu or dialog still gets its Escape.
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
+    if (_escapeLeavesFullscreen) HardwareKeyboard.instance.addHandler(_onKey);
     // Capture protection not confirmed yet (SEC-13): never start hidden.
     context.read<VideoPlayerCubit>().setContentHidden(
       hidden: SecureScreenScope.maybeOf(context)?.state.contentBlocked ?? false,
@@ -110,6 +132,12 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
       if (!mounted) return;
       _syncFullscreen(context.read<VideoPlayerCubit>().state);
     });
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
   }
 
   void _syncFullscreen(VideoPlayerState state) {

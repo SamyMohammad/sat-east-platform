@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -141,6 +142,141 @@ void main() {
       await states.close();
     },
   );
+  group('SEC-13: Escape leaves full screen on Windows', () {
+    Future<_Cubit> pump(
+      WidgetTester tester, {
+      required bool fullscreen,
+    }) async {
+      final cubit = _Cubit();
+      whenListen(
+        cubit,
+        const Stream<VideoPlayerState>.empty(),
+        initialState: VideoPlayerReady(
+          playback: HlsPlayback(
+            hlsUrl: 'https://example.test/master.m3u8',
+            expiresAt: DateTime.utc(2026, 10, 26),
+            watermarkName: 'Sara Ali',
+            watermarkShortId: '3FA2C1',
+            resumeS: 0,
+            sessionId: null,
+          ),
+          status: EngineStatus.paused,
+          positionS: 0,
+          durationS: 600,
+          rate: 1,
+          fullscreen: fullscreen,
+          done: false,
+          watermarkMoveS: 7,
+        ),
+      );
+      when(cubit.toggleFullscreen).thenAnswer((_) async {});
+      when(cubit.togglePlay).thenAnswer((_) async {});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: BlocProvider<VideoPlayerCubit>.value(
+            value: cubit,
+            child: VideoPlayerView(
+              topicId: 't',
+              random: Random(1),
+              surfaceBuilder: (_, _) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return cubit;
+    }
+
+    testWidgets(
+      'Escape in full screen exits it',
+      (tester) async {
+        final cubit = await pump(tester, fullscreen: true);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        verify(cubit.toggleFullscreen).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'Escape still works after a click on the video',
+      (
+        tester,
+      ) async {
+        final cubit = await pump(tester, fullscreen: true);
+        await tester.tapAt(tester.getCenter(find.byType(Scaffold).last));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        verify(cubit.toggleFullscreen).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'Escape outside full screen does nothing',
+      (tester) async {
+        final cubit = await pump(tester, fullscreen: false);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        verifyNever(cubit.toggleFullscreen);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'other keys do nothing in full screen',
+      (tester) async {
+        final cubit = await pump(tester, fullscreen: true);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        verifyNever(cubit.toggleFullscreen);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'a held Escape sends one request, not one per repeat',
+      (
+        tester,
+      ) async {
+        final cubit = await pump(tester, fullscreen: true);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyRepeatEvent(LogicalKeyboardKey.escape);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+        verify(cubit.toggleFullscreen).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets(
+      'phones keep their behaviour: Escape does nothing',
+      (
+        tester,
+      ) async {
+        final cubit = await pump(tester, fullscreen: true);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        verifyNever(cubit.toggleFullscreen);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'leaving the screen stops listening',
+      (tester) async {
+        final cubit = await pump(tester, fullscreen: true);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        verifyNever(cubit.toggleFullscreen);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  });
   for (final fullscreen in [false, true]) {
     testWidgets(
       'SEC-01: in fullscreen=$fullscreen state '

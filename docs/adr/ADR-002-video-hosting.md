@@ -57,6 +57,16 @@ Web is proven. Android, iOS and real R2 are still open. Changes to the design ab
   relative to it. `api` runs with `verify_jwt = false` and checks auth per route.
 - **Client:** a stall watchdog plus a fresh `video-otp` call resumes playback at the last position.
 
+## Windows player (2026-12-26, SEC-13)
+The Windows student app plays the same encrypted HLS with `video_player` on the `fvp` backend
+(libmdk), proven against a synthetic AES-128 stream. `fvp` is vendored under `third_party/fvp`
+with only its `windows` platform, so Android and iOS builds do not contain it; the libmdk SDK
+archive is pinned by URL and SHA-256. libmdk is free for Flutter apps, commercial use included, per
+its README (`third_party/fvp/LICENSE-libmdk.md`); it bundles FFmpeg and libass, whose notices the
+Windows package must carry (story W5). Playback URLs carry a token, so the native player's logs
+are switched off at start. Windows has no hls.js and no DRM: protection there is the watermark,
+the device limit and the window capture block (ADR-006).
+
 ## Action items
 1. [~] Spike (1 day): encrypted HLS from R2 playing on web (hls.js), Android and iOS, with the
        watermark overlay and a signed key URL from a local Edge Function. **Web done. Devices and
