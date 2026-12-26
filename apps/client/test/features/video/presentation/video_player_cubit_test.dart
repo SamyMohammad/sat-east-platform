@@ -282,6 +282,58 @@ void main() {
     await cubit.togglePlay();
     expect(engine.plays, 1);
   });
+  test('SEC-13: hiding content pauses a playing video and flushes', () async {
+    await load();
+    engine.statuses.add(EngineStatus.playing);
+    advance();
+
+    cubit.setContentHidden(hidden: true);
+    await _drain();
+
+    expect(engine.pauses, 1);
+    expect(repo.saves, hasLength(1));
+  });
+  test('SEC-13: a play whose status is still on its way is paused', () async {
+    await load();
+
+    cubit.setContentHidden(hidden: true);
+    engine.statuses.add(EngineStatus.playing);
+
+    expect(engine.pauses, 2);
+  });
+  test('SEC-13: hiding before the video is ready pauses nothing', () async {
+    cubit.setContentHidden(hidden: true);
+
+    expect(engine.pauses, 0);
+  });
+  test('SEC-13: play does not start while content is hidden', () async {
+    await load();
+    cubit.setContentHidden(hidden: true);
+
+    await cubit.togglePlay();
+
+    expect(engine.plays, 0);
+  });
+  test('SEC-13: play works again once content is shown', () async {
+    await load();
+    cubit
+      ..setContentHidden(hidden: true)
+      ..setContentHidden(hidden: false);
+
+    await cubit.togglePlay();
+
+    expect(engine.plays, 1);
+  });
+  test('SEC-13: a recovery does not resume playback while hidden', () async {
+    await load();
+    engine.statuses.add(EngineStatus.playing);
+    cubit.setContentHidden(hidden: true);
+    // The watchdog fires while the video was playing, as recovery starts.
+    engine.errors.add(const AppError('internal'));
+    await _drain();
+
+    expect(engine.plays, 0);
+  });
   test(
     'LRN-02: seek flushes old coverage and excludes skipped seconds',
     () async {

@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
@@ -24,6 +27,9 @@ class _SurfaceEngine extends Mock implements VideoEngine, SurfaceVideoEngine {
 }
 
 class _Cubit extends MockCubit<VideoPlayerState> implements VideoPlayerCubit {}
+
+class _SecureCubit extends MockCubit<SecureScreenState>
+    implements SecureScreenCubit {}
 
 void main() {
   testWidgets('SEC-01: fullscreen transition preserves the watermark', (
@@ -228,4 +234,60 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('SEC-13: the player pauses while protection is unconfirmed', (
+    tester,
+  ) async {
+    final cubit = _Cubit();
+    final secure = _SecureCubit();
+    final secureStates = StreamController<SecureScreenState>.broadcast(
+      sync: true,
+    );
+    const pending = SecureScreenState(
+      enabled: true,
+      protection: ProtectionStatus.pending,
+    );
+    whenListen(
+      cubit,
+      const Stream<VideoPlayerState>.empty(),
+      initialState: const VideoPlayerLoading(),
+    );
+    whenListen(secure, secureStates.stream, initialState: pending);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: SecureScreenScope(
+          cubit: secure,
+          child: BlocProvider<VideoPlayerCubit>.value(
+            value: cubit,
+            child: VideoPlayerView(
+              topicId: 't',
+              random: Random(1),
+              surfaceBuilder: (_, _) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    verify(() => cubit.setContentHidden(hidden: true)).called(1);
+
+    when(() => secure.state).thenReturn(
+      const SecureScreenState(
+        enabled: true,
+        protection: ProtectionStatus.confirmed,
+      ),
+    );
+    secureStates.add(
+      const SecureScreenState(
+        enabled: true,
+        protection: ProtectionStatus.confirmed,
+      ),
+    );
+    await tester.pump();
+
+    verify(() => cubit.setContentHidden(hidden: false)).called(1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await secureStates.close();
+  });
 }

@@ -44,6 +44,9 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
   int _generation = 0;
   bool _closing = false;
   bool _recovering = false;
+
+  /// Paid content is hidden by capture protection (SEC-13): nothing plays.
+  bool _contentHidden = false;
   Future<void> _saveQueue = Future.value();
   Future<void>? _closingFuture;
 
@@ -170,6 +173,10 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     if (!_active || _recovering) return;
     final current = state;
     if (current is! VideoPlayerReady) return;
+    if (status == EngineStatus.playing && _contentHidden) {
+      // Started behind the cover (SEC-13): stop it again.
+      _engine?.pause();
+    }
     if (status == EngineStatus.playing && current.status != status) {
       _lastMovement = now();
     }
@@ -187,8 +194,21 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       _engine?.pause();
       await _flush();
       if (!_active) return;
-    } else {
+    } else if (!_contentHidden) {
       _engine?.play();
+    }
+  }
+
+  /// Capture protection is unconfirmed or failed (SEC-13): a playing video
+  /// pauses, and nothing starts until the content is shown again.
+  void setContentHidden({required bool hidden}) {
+    if (!_active || hidden == _contentHidden) return;
+    _contentHidden = hidden;
+    final current = state;
+    if (hidden && current is VideoPlayerReady) {
+      // Also covers a play just requested whose status has not arrived yet.
+      _engine?.pause();
+      unawaited(_flush());
     }
   }
 
@@ -358,8 +378,9 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
         durationS: _engine!.durationS,
       ),
     );
-    if (current.status == EngineStatus.playing ||
-        current.status == EngineStatus.buffering) {
+    if (!_contentHidden &&
+        (current.status == EngineStatus.playing ||
+            current.status == EngineStatus.buffering)) {
       _engine!.play();
     }
   }

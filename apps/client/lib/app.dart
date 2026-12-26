@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -57,7 +59,12 @@ class _AppState extends State<App> {
     );
     // Revocation check when the app comes back to the foreground.
     _lifecycle = AppLifecycleListener(
-      onResume: () => widget.auth?.checkDevice(),
+      onResume: () {
+        unawaited(widget.auth?.checkDevice());
+        // Windows: the window regained focus, so confirm protection is
+        // still in force (SEC-13).
+        widget.secureScreen?.recheck();
+      },
     );
   }
 

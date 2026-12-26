@@ -17,6 +17,10 @@ typedef TimerFactory = Timer Function(Duration, void Function());
 /// Turns capture protection on while a student is signed in, off otherwise
 /// (teachers, signed-out screens), and logs capture attempts (SEC-03/05/06).
 ///
+/// On platforms whose [SecureScreen.requiresConfirmation] is true (Windows,
+/// SEC-13) it fails closed: paid content stays blocked until the first enable
+/// is read back as in force, and again whenever a later check fails.
+///
 /// Registered as a lazy singleton, like `AuthCubit`: it mirrors app-wide
 /// session state and every protected screen reads the same instance.
 class SecureScreenCubit extends Cubit<SecureScreenState> {
@@ -51,6 +55,11 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
   Timer? _flashTimer;
   Future<void> _platform = Future<void>.value();
   String? _userId;
+
+  /// Bumped whenever a new enable starts or the session ends, so a result
+  /// that belongs to an older one can be told apart and dropped.
+  int _epoch = 0;
+  bool _rechecking = false;
   bool _deviceObscured = false;
   bool _flashing = false;
 
@@ -84,21 +93,23 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
     if (_userId == user.id) return;
     _userId = user.id;
     final shortId = _shortId(user.id);
-    emit(SecureScreenState(enabled: true, watermark: shortId));
-    _queue(_screen.enable, 'enable');
+    emit(
+      SecureScreenState(
+        enabled: true,
+        watermark: shortId,
+        protection: _screen.requiresConfirmation
+            ? ProtectionStatus.pending
+            : ProtectionStatus.notRequired,
+      ),
+    );
+    unawaited(_confirm(++_epoch));
     final profile = await _auth.getMyProfile();
     if (isClosed || _userId != user.id) return;
     switch (profile) {
       case Success(:final value):
         final name = value.fullName.trim();
         if (name.isNotEmpty) {
-          emit(
-            SecureScreenState(
-              enabled: true,
-              obscured: state.obscured,
-              watermark: '$name · $shortId',
-            ),
-          );
+          emit(state.copyWith(watermark: '$name · $shortId'));
         }
       case Failure(:final error):
         // The short id alone still traces the account.
@@ -109,23 +120,79 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
   void _disable() {
     if (_userId == null) return;
     _userId = null;
+    _epoch++;
     _deviceObscured = false;
     _flashing = false;
     _flashTimer?.cancel();
     _flashTimer = null;
     emit(const SecureScreenState());
-    _queue(_screen.disable, 'disable');
+    unawaited(_queue(_screen.disable, 'disable'));
   }
 
-  /// Platform calls run in order, so a quick sign-out cannot overtake enable.
-  void _queue(Future<void> Function() op, String hint) {
-    _platform = _platform.then((_) async {
+  /// Platform calls run in order, so a quick sign-out cannot overtake enable
+  /// and several protected widgets retrying at once never overlap. Resolves
+  /// to whether the call succeeded; each failure is reported once.
+  Future<bool> _queue(Future<void> Function() op, String hint) {
+    final done = _platform.then((_) async {
       try {
         await op();
+        return true;
       } on Object catch (e, stack) {
-        await _reporter.captureError(e, stack, hint: 'secure screen $hint');
+        // Not awaited: a slow report must not delay hiding the content or
+        // the next queued call.
+        unawaited(
+          _reporter.captureError(e, stack, hint: 'secure screen $hint'),
+        );
+        return false;
       }
     });
+    _platform = done;
+    return done;
+  }
+
+  /// Enables protection and, where the platform must confirm it, records the
+  /// outcome. A result that belongs to an earlier [epoch] (sign-out, another
+  /// student, a newer retry) is dropped.
+  Future<void> _confirm(int epoch) async {
+    final ok = await _queue(_screen.enable, 'enable');
+    if (isClosed || epoch != _epoch || !_screen.requiresConfirmation) return;
+    emit(
+      state.copyWith(
+        protection: ok ? ProtectionStatus.confirmed : ProtectionStatus.failed,
+      ),
+    );
+  }
+
+  /// "Try again" on the cover. Only acts after a failure, so repeated taps
+  /// from several protected widgets make a single platform call.
+  void retry() {
+    if (isClosed || _userId == null || !_screen.requiresConfirmation) return;
+    if (state.protection != ProtectionStatus.failed) return;
+    emit(state.copyWith(protection: ProtectionStatus.pending));
+    unawaited(_confirm(++_epoch));
+  }
+
+  /// Re-applies protection when the window regains focus or the app resumes.
+  /// Content stays visible while the check runs and hides only if it fails.
+  void recheck() {
+    if (isClosed || _userId == null || !_screen.requiresConfirmation) return;
+    switch (state.protection) {
+      case ProtectionStatus.failed:
+        retry();
+      case ProtectionStatus.confirmed:
+        if (_rechecking) return;
+        _rechecking = true;
+        unawaited(_recheck(_epoch));
+      case ProtectionStatus.pending || ProtectionStatus.notRequired:
+        break;
+    }
+  }
+
+  Future<void> _recheck(int epoch) async {
+    final ok = await _queue(_screen.enable, 'enable');
+    _rechecking = false;
+    if (isClosed || epoch != _epoch || ok) return;
+    emit(state.copyWith(protection: ProtectionStatus.failed));
   }
 
   void _onDeviceObscured(bool obscured) {
@@ -153,13 +220,7 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
   void _emitObscured() {
     final value = _deviceObscured || _flashing;
     if (value == state.obscured || !state.enabled) return;
-    emit(
-      SecureScreenState(
-        enabled: true,
-        obscured: value,
-        watermark: state.watermark,
-      ),
-    );
+    emit(state.copyWith(obscured: value));
   }
 
   Future<void> _log(CaptureEvent event) async {
@@ -187,7 +248,8 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
     await _eventsSub?.cancel();
     if (_userId != null) {
       _userId = null;
-      _queue(_screen.disable, 'disable');
+      _epoch++;
+      unawaited(_queue(_screen.disable, 'disable'));
     }
     await _platform;
     return super.close();

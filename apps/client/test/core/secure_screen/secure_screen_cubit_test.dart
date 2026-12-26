@@ -25,8 +25,17 @@ class _MockReporter extends Mock implements ErrorReporter {}
 class _FakeScreen implements SecureScreen {
   final calls = <String>[];
   Object? enableError;
+
+  /// When true each enable waits for the test to finish it through [gates].
+  bool gated = false;
+  final gates = <Completer<void>>[];
+  int _running = 0;
+  int maxRunning = 0;
   final events = StreamController<CaptureEvent>.broadcast(sync: true);
   final obscuredController = StreamController<bool>.broadcast(sync: true);
+
+  @override
+  bool requiresConfirmation = false;
 
   @override
   CapturePlatform get platform => CapturePlatform.web;
@@ -34,9 +43,20 @@ class _FakeScreen implements SecureScreen {
   @override
   Future<void> enable() async {
     calls.add('enable');
-    // Tests inject arbitrary exception types.
-    // ignore: only_throw_errors
-    if (enableError != null) throw enableError!;
+    _running++;
+    if (_running > maxRunning) maxRunning = _running;
+    try {
+      if (gated) {
+        final gate = Completer<void>();
+        gates.add(gate);
+        await gate.future;
+      }
+      // Tests inject arbitrary exception types.
+      // ignore: only_throw_errors
+      if (enableError != null) throw enableError!;
+    } finally {
+      _running--;
+    }
   }
 
   @override
@@ -52,6 +72,10 @@ class _FakeScreen implements SecureScreen {
 const _student = AppUser(
   id: 'abcdef12-3456-7890-abcd-ef1234567890',
   email: 's@x.com',
+);
+const _other = AppUser(
+  id: '11111111-2222-3333-4444-555555555555',
+  email: 'o@x.com',
 );
 const _teacher = AppUser(
   id: 'teach-1',
@@ -83,9 +107,9 @@ void main() {
     authChanges = StreamController<AuthState>.broadcast();
     current = const AuthSignedOut();
     timers = [];
-    when(() => auth.getMyProfile()).thenAnswer(
-      (_) async => const Success(_profile),
-    );
+    when(
+      () => auth.getMyProfile(),
+    ).thenAnswer((_) async => const Success(_profile));
     when(
       () => events.log(any(), route: any(named: 'route')),
     ).thenAnswer((_) async => const Success(null));
@@ -108,6 +132,10 @@ void main() {
   });
 
   tearDown(() async {
+    // A test may leave an enable pending; close() waits for the platform.
+    for (final gate in screen.gates) {
+      if (!gate.isCompleted) gate.complete();
+    }
     await cubit.close();
     await authChanges.close();
   });
@@ -228,9 +256,9 @@ void main() {
   });
 
   test('SEC-05: watermark falls back to the short id alone', () async {
-    when(() => auth.getMyProfile()).thenAnswer(
-      (_) async => const Failure(AppError(ErrorCodes.network)),
-    );
+    when(
+      () => auth.getMyProfile(),
+    ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
     current = const AuthSignedIn(_student);
 
     cubit.start();
@@ -370,9 +398,9 @@ void main() {
   });
 
   test('SEC-06: a failed log is reported', () async {
-    when(() => events.log(any(), route: any(named: 'route'))).thenAnswer(
-      (_) async => const Failure(AppError(ErrorCodes.network)),
-    );
+    when(
+      () => events.log(any(), route: any(named: 'route')),
+    ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
     current = const AuthSignedIn(_student);
     cubit.start();
     await settle();
@@ -390,9 +418,9 @@ void main() {
   });
 
   test('SEC-06: rate_limited is expected and not reported', () async {
-    when(() => events.log(any(), route: any(named: 'route'))).thenAnswer(
-      (_) async => const Failure(AppError(ErrorCodes.rateLimited)),
-    );
+    when(
+      () => events.log(any(), route: any(named: 'route')),
+    ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.rateLimited)));
     current = const AuthSignedIn(_student);
     cubit.start();
     await settle();
@@ -431,9 +459,7 @@ void main() {
     screen.events.add(const CaptureEvent(CaptureKind.screenshot));
     await settle();
 
-    verify(
-      () => events.log(any(), route: '/quiz'),
-    ).called(1);
+    verify(() => events.log(any(), route: '/quiz')).called(1);
   });
 
   test('SEC-03: close disables protection and stops listening', () async {
@@ -457,5 +483,383 @@ void main() {
     await settle();
 
     expect(screen.calls, ['enable']);
+  });
+
+  group('SEC-13: fail closed where the platform must confirm', () {
+    setUp(() => screen.requiresConfirmation = true);
+
+    ProtectionStatus status() => cubit.state.protection;
+
+    test('content is pending until the first read-back', () async {
+      screen.gated = true;
+      current = const AuthSignedIn(_student);
+
+      cubit.start();
+      await settle();
+
+      expect(status(), ProtectionStatus.pending);
+      expect(cubit.state.contentBlocked, isTrue);
+
+      screen.gates.single.complete();
+      await settle();
+
+      expect(status(), ProtectionStatus.confirmed);
+      expect(cubit.state.contentBlocked, isFalse);
+    });
+
+    test(
+      'an enable that throws leaves content blocked and is reported',
+      () async {
+        screen.enableError = StateError('affinity');
+        current = const AuthSignedIn(_student);
+
+        cubit.start();
+        await settle();
+
+        expect(status(), ProtectionStatus.failed);
+        expect(cubit.state.contentBlocked, isTrue);
+        verify(
+          () => reporter.captureError(
+            any(that: isStateError),
+            any(),
+            hint: 'secure screen enable',
+          ),
+        ).called(1);
+      },
+    );
+
+    test('teachers and signed-out screens are never blocked', () async {
+      current = const AuthSignedIn(_teacher);
+      cubit.start();
+      await settle();
+
+      expect(cubit.state.contentBlocked, isFalse);
+      expect(status(), ProtectionStatus.notRequired);
+
+      authChanges.add(const AuthSignedOut());
+      await settle();
+
+      expect(cubit.state.contentBlocked, isFalse);
+    });
+
+    test('the profile name arriving keeps the protection status', () async {
+      screen.gated = true;
+      current = const AuthSignedIn(_student);
+
+      cubit.start();
+      await settle();
+
+      expect(cubit.state.watermark, 'Sara Ali · ABCDEF');
+      expect(status(), ProtectionStatus.pending);
+    });
+
+    test('retry after a failure confirms and unblocks', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.enableError = null;
+
+      cubit.retry();
+      expect(status(), ProtectionStatus.pending);
+      await settle();
+
+      expect(status(), ProtectionStatus.confirmed);
+      expect(screen.calls, ['enable', 'enable']);
+    });
+
+    test('a retry that fails again is reported again', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+
+      cubit.retry();
+      await settle();
+
+      expect(status(), ProtectionStatus.failed);
+      verify(
+        () => reporter.captureError(any(), any(), hint: 'secure screen enable'),
+      ).called(2);
+    });
+
+    test('repeated retry taps make one platform call at a time', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen
+        ..enableError = null
+        ..gated = true;
+
+      cubit
+        ..retry()
+        ..retry()
+        ..retry();
+      await settle();
+      screen.gates.single.complete();
+      await settle();
+
+      expect(screen.calls, ['enable', 'enable']);
+      expect(screen.maxRunning, 1);
+      expect(status(), ProtectionStatus.confirmed);
+    });
+
+    test('retry does nothing unless protection failed', () async {
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+
+      cubit.retry();
+      await settle();
+
+      expect(screen.calls, ['enable']);
+      expect(status(), ProtectionStatus.confirmed);
+    });
+
+    test('retry after sign-out does nothing', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      authChanges.add(const AuthSignedOut());
+      await settle();
+
+      cubit.retry();
+      await settle();
+
+      expect(screen.calls, ['enable', 'disable']);
+      expect(cubit.state, const SecureScreenState());
+    });
+
+    test('a late success after sign-out stays signed out', () async {
+      screen.gated = true;
+      cubit.start();
+      authChanges.add(const AuthSignedIn(_student));
+      await settle();
+      authChanges.add(const AuthSignedOut());
+      await settle();
+
+      screen.gates.single.complete();
+      await settle();
+
+      expect(cubit.state, const SecureScreenState());
+      expect(screen.calls, ['enable', 'disable']);
+    });
+
+    test(
+      'a late failure after sign-out is reported but changes nothing',
+      () async {
+        screen.gated = true;
+        cubit.start();
+        authChanges.add(const AuthSignedIn(_student));
+        await settle();
+        authChanges.add(const AuthSignedOut());
+        await settle();
+
+        screen.gates.single.completeError(StateError('late'));
+        await settle();
+
+        expect(cubit.state, const SecureScreenState());
+        verify(
+          () =>
+              reporter.captureError(any(), any(), hint: 'secure screen enable'),
+        ).called(1);
+      },
+    );
+
+    test('an old student result cannot unlock the new student', () async {
+      screen.gated = true;
+      cubit.start();
+      authChanges.add(const AuthSignedIn(_student));
+      await settle();
+      authChanges.add(const AuthSignedIn(_other));
+      await settle();
+
+      screen.gates[0].complete();
+      await settle();
+
+      expect(status(), ProtectionStatus.pending);
+      expect(cubit.state.contentBlocked, isTrue);
+
+      screen.gates[1].complete();
+      await settle();
+
+      expect(status(), ProtectionStatus.confirmed);
+    });
+
+    test('an old student failure cannot lock the new student', () async {
+      screen.gated = true;
+      cubit.start();
+      authChanges.add(const AuthSignedIn(_student));
+      await settle();
+      authChanges.add(const AuthSignedIn(_other));
+      await settle();
+
+      screen.gates[0].completeError(StateError('old'));
+      await settle();
+      screen.gates[1].complete();
+      await settle();
+
+      expect(status(), ProtectionStatus.confirmed);
+    });
+
+    test('close during a pending call does not emit afterwards', () async {
+      screen.gated = true;
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+
+      final closing = cubit.close();
+      screen.gates.single.complete();
+      await closing;
+
+      expect(cubit.isClosed, isTrue);
+    });
+
+    test('recheck re-applies protection and stays visible meanwhile', () async {
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.gated = true;
+
+      cubit.recheck();
+      await settle();
+
+      expect(screen.calls, ['enable', 'enable']);
+      expect(status(), ProtectionStatus.confirmed);
+      expect(cubit.state.contentBlocked, isFalse);
+
+      screen.gates.single.complete();
+      await settle();
+
+      expect(status(), ProtectionStatus.confirmed);
+    });
+
+    test('a failed recheck hides the content and is reported', () async {
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.enableError = StateError('lost');
+
+      cubit.recheck();
+      await settle();
+
+      expect(status(), ProtectionStatus.failed);
+      verify(
+        () => reporter.captureError(any(), any(), hint: 'secure screen enable'),
+      ).called(1);
+    });
+
+    test(
+      'a report that never finishes does not delay hiding or retry',
+      () async {
+        when(
+          () => reporter.captureError(any(), any(), hint: any(named: 'hint')),
+        ).thenAnswer((_) => Completer<void>().future);
+        screen.enableError = StateError('affinity');
+        current = const AuthSignedIn(_student);
+
+        cubit.start();
+        await settle();
+
+        expect(status(), ProtectionStatus.failed);
+        screen.enableError = null;
+        cubit.retry();
+        await settle();
+        expect(status(), ProtectionStatus.confirmed);
+      },
+    );
+
+    test('overlapping rechecks make one platform call', () async {
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.gated = true;
+
+      cubit
+        ..recheck()
+        ..recheck();
+      await settle();
+      screen.gates.single.complete();
+      await settle();
+
+      expect(screen.calls, ['enable', 'enable']);
+    });
+
+    test('recheck while failed behaves like retry', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.enableError = null;
+
+      cubit.recheck();
+      await settle();
+
+      expect(status(), ProtectionStatus.confirmed);
+    });
+
+    test('recheck while pending or signed out does nothing', () async {
+      screen.gated = true;
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+
+      cubit.recheck();
+      await settle();
+
+      expect(screen.calls, ['enable']);
+
+      authChanges.add(const AuthSignedOut());
+      screen.gates.single.complete();
+      await settle();
+      cubit.recheck();
+      await settle();
+
+      expect(screen.calls, ['enable', 'disable']);
+    });
+
+    test('a recheck result after sign-out changes nothing', () async {
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.gated = true;
+      cubit.recheck();
+      await settle();
+      authChanges.add(const AuthSignedOut());
+      await settle();
+
+      screen.gates.single.completeError(StateError('late'));
+      await settle();
+
+      expect(cubit.state, const SecureScreenState());
+    });
+  });
+
+  group('SEC-13: platforms that do not confirm are unchanged', () {
+    test('a failing enable never blocks content', () async {
+      screen.enableError = StateError('no plugin');
+      current = const AuthSignedIn(_student);
+
+      cubit.start();
+      await settle();
+
+      expect(cubit.state.protection, ProtectionStatus.notRequired);
+      expect(cubit.state.contentBlocked, isFalse);
+    });
+
+    test('recheck and retry make no platform calls', () async {
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+
+      cubit
+        ..recheck()
+        ..retry();
+      await settle();
+
+      expect(screen.calls, ['enable']);
+    });
   });
 }
