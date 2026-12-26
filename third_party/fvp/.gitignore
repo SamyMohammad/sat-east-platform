@@ -1,0 +1,9 @@
+# Written by windows/CMakeLists.txt and ../cmake/deps.cmake during a Windows build.
+# The SDK is downloaded, hash-checked and unpacked here; it is never committed.
+/windows/mdk-sdk/
+/windows/*.7z
+/windows/*.7z.part
+/windows/*.7z.md5
+/windows/fvp-deps.lock
+/windows/.fvp-mdk-extract/
+/windows/.fvp-mdk-backup/

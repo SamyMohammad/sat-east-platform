@@ -9,21 +9,29 @@ import 'package:sat_east_client/features/video/domain/entities/video_playback.da
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
 import 'package:video_player/video_player.dart';
 
-/// ExoPlayer / AVPlayer engine behind `video_player` for non-web builds.
-class NativeVideoEngine implements VideoEngine, SurfaceVideoEngine {
-  NativeVideoEngine({VideoPlayerController Function(Uri)? controllerFactory})
-    : _controllerFactory =
-          controllerFactory ??
-          ((uri) => VideoPlayerController.networkUrl(
-            uri,
-            formatHint: VideoFormat.hls,
-          )),
-      viewType = 'native-video-${_nextId++}';
+/// ExoPlayer / AVPlayer / `fvp` engine behind `video_player` for non-web builds.
+///
+/// Full screen is the phone's immersive landscape mode, unless a window
+/// callback is given: on Windows it asks the runner to make the window full
+/// screen instead and reports the state the runner reached.
+class NativeVideoEngine
+    implements VideoEngine, SurfaceVideoEngine, WindowFullscreenVideoEngine {
+  NativeVideoEngine({
+    VideoPlayerController Function(Uri)? controllerFactory,
+    this._setWindowFullScreen,
+  }) : _controllerFactory =
+           controllerFactory ??
+           ((uri) => VideoPlayerController.networkUrl(
+             uri,
+             formatHint: VideoFormat.hls,
+           )),
+       viewType = 'native-video-${_nextId++}';
 
   static int _nextId = 0;
   static const _initTimeout = Duration(seconds: 20);
 
   final VideoPlayerController Function(Uri) _controllerFactory;
+  final Future<bool> Function({required bool enabled})? _setWindowFullScreen;
   final _positions = StreamController<double>.broadcast();
   final _statuses = StreamController<EngineStatus>.broadcast();
   final _errors = StreamController<AppError>.broadcast();
@@ -179,20 +187,46 @@ class NativeVideoEngine implements VideoEngine, SurfaceVideoEngine {
   }
 
   @override
-  Future<void> requestFullscreen() async {
+  Future<bool> requestFullscreen() async {
+    final window = _setWindowFullScreen;
+    if (window != null) return _askWindow(window, enabled: true);
     _fullscreen = true;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     await SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
+    return true;
   }
 
   @override
-  Future<void> exitFullscreen() async {
+  Future<bool> exitFullscreen() async {
+    final window = _setWindowFullScreen;
+    if (window != null) return _askWindow(window, enabled: false);
     _fullscreen = false;
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     await SystemChrome.setPreferredOrientations(const []);
+    return false;
+  }
+
+  /// The window's own answer is the truth. When the runner cannot be asked,
+  /// the state stays what it was: playback must not fail over a window, and
+  /// the caller must not be told something that did not happen.
+  Future<bool> _askWindow(
+    Future<bool> Function({required bool enabled}) window, {
+    required bool enabled,
+  }) async {
+    try {
+      _fullscreen = await window(enabled: enabled);
+    } on Object {
+      // Unchanged on purpose: see above. The next request asks again.
+    }
+    return _fullscreen;
+  }
+
+  @override
+  Future<void> restoreWindow() async {
+    if (_setWindowFullScreen != null && _fullscreen) await exitFullscreen();
   }
 
   void _release() {
@@ -224,7 +258,14 @@ class NativeVideoEngine implements VideoEngine, SurfaceVideoEngine {
     ++_generation;
     _release();
     _surface.dispose();
-    if (_fullscreen) await exitFullscreen();
-    await Future.wait([_positions.close(), _statuses.close(), _errors.close()]);
+    try {
+      if (_fullscreen) await exitFullscreen();
+    } finally {
+      await Future.wait([
+        _positions.close(),
+        _statuses.close(),
+        _errors.close(),
+      ]);
+    }
   }
 }

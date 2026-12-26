@@ -49,6 +49,10 @@ class _Engine implements VideoEngine, FullscreenVideoEngine {
   int disposals = 0;
   bool fullscreen = false;
   bool fullscreenFails = false;
+
+  /// What the engine reports after a request or an exit; null means it
+  /// reaches the requested state.
+  bool? reportedFullscreen;
   Result<void> attachResult = const Success(null);
   Completer<Result<void>>? pendingAttach;
   @override
@@ -78,13 +82,14 @@ class _Engine implements VideoEngine, FullscreenVideoEngine {
   @override
   void setRate(double r) => rates.add(r);
   @override
-  Future<void> requestFullscreen() async {
+  Future<bool> requestFullscreen() async {
     if (fullscreenFails) throw StateError('Fullscreen refused');
-    fullscreen = true;
+    return fullscreen = reportedFullscreen ?? true;
   }
 
   @override
-  Future<void> exitFullscreen() async => fullscreen = false;
+  Future<bool> exitFullscreen() async =>
+      fullscreen = reportedFullscreen ?? false;
   @override
   Future<void> dispose() async {
     disposals++;
@@ -95,6 +100,16 @@ class _Engine implements VideoEngine, FullscreenVideoEngine {
     await statuses.close();
     await errors.close();
     await fullscreens.close();
+  }
+}
+
+/// A desktop engine: its full screen is a window that must be handed back.
+class _WindowEngine extends _Engine implements WindowFullscreenVideoEngine {
+  int restores = 0;
+  @override
+  Future<void> restoreWindow() async {
+    restores++;
+    fullscreen = false;
   }
 }
 
@@ -536,6 +551,100 @@ void main() {
     await cubit.toggleFullscreen();
     expect(engine.fullscreen, isFalse);
   });
+
+  group('SEC-13: full screen on a desktop window', () {
+    late _WindowEngine window;
+    late VideoPlayerCubit desktop;
+    setUp(() {
+      window = _WindowEngine();
+      desktop = VideoPlayerCubit(
+        repo,
+        (_) => window,
+        periodic: (_, callback) {
+          final timer = _Timer(callback);
+          timers.add(timer);
+          return timer;
+        },
+        now: () => now,
+      );
+    });
+    tearDown(() async {
+      await desktop.close();
+      await window.disposeStreams();
+    });
+
+    test(
+      'a refused request does not claim full screen or fail playback',
+      () async {
+        await desktop.load('v', VideoProvider.r2Hls);
+        window.reportedFullscreen = false;
+        await desktop.toggleFullscreen();
+        final ready = desktop.state as VideoPlayerReady;
+        expect(ready.fullscreen, isFalse);
+        expect(window.fullscreen, isFalse);
+      },
+    );
+
+    test(
+      'a refused exit stays in full screen, so the button still works',
+      () async {
+        await desktop.load('v', VideoProvider.r2Hls);
+        await desktop.toggleFullscreen();
+        window.reportedFullscreen = true;
+        await desktop.toggleFullscreen();
+        expect((desktop.state as VideoPlayerReady).fullscreen, isTrue);
+        window.reportedFullscreen = null;
+        await desktop.toggleFullscreen();
+        expect((desktop.state as VideoPlayerReady).fullscreen, isFalse);
+      },
+    );
+
+    test('an error from full screen hands the window back', () async {
+      await desktop.load('v', VideoProvider.r2Hls);
+      await desktop.toggleFullscreen();
+      // The saved span comes back refused: the stream was taken over.
+      repo.onSave = (_) => _superseded;
+      for (var s = 12; s <= 26; s++) {
+        window.positions.add(s.toDouble());
+      }
+      tick();
+      await _drain();
+      expect((desktop.state as VideoPlayerError).code, 'playback_superseded');
+      expect(window.restores, 1);
+      expect(window.fullscreen, isFalse);
+    });
+
+    test('an error outside full screen leaves the window alone', () async {
+      await desktop.load('v', VideoProvider.r2Hls);
+      repo.settings = const Failure(AppError('internal'));
+      await desktop.retry();
+      expect(desktop.state, isA<VideoPlayerError>());
+      expect(window.restores, 0);
+    });
+
+    test('closing from full screen asks the engine to leave it', () async {
+      await desktop.load('v', VideoProvider.r2Hls);
+      await desktop.toggleFullscreen();
+      await desktop.close();
+      expect(window.fullscreen, isFalse);
+      expect(window.disposals, 1);
+    });
+  });
+
+  test(
+    'LRN-02: a phone engine is not asked to restore anything on error',
+    () async {
+      await load();
+      await cubit.toggleFullscreen();
+      repo.onSave = (_) => _superseded;
+      advance();
+      tick();
+      await _drain();
+      expect(cubit.state, isA<VideoPlayerError>());
+      expect(engine, isNot(isA<WindowFullscreenVideoEngine>()));
+      expect(engine.fullscreen, isTrue);
+    },
+  );
 
   group('SEC-11: one video at a time', () {
     test('load takes the stream over and saves carry its session', () async {

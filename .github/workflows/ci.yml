@@ -31,6 +31,7 @@ jobs:
           filters: |
             client:
               - 'apps/client/**'
+              - 'third_party/fvp/**'
               - 'supabase/tests/**'
               - 'scripts/secret-grep.sh'
               - 'scripts/tests/**'
@@ -158,6 +159,20 @@ jobs:
       - run: flutter build windows --release --dart-define-from-file=env/ci.json
       - name: Check the executable exists
         run: test -s build/windows/x64/runner/Release/elmenshawy_math.exe
+      # Video (SEC-13, LRN-02): fvp needs mdk.dll next to the app. The libmdk camera-RAW
+      # and JPEG 2000 plugins (and their symbols) are cut in windows/CMakeLists.txt.
+      - name: Check the bundle has the video libraries and not the trimmed ones
+        run: |
+          rel=build/windows/x64/runner/Release
+          for f in mdk.dll fvp.dll; do
+            test -s "$rel/$f" || { echo "::error::$f is missing from the bundle"; exit 1; }
+          done
+          unwanted="$(find "$rel" -maxdepth 1 \( -name 'mdk-braw*' -o -name 'mdk-r3d*' -o -name 'mdk-nvjp2k*' -o -name 'mdk*.pdb' \))"
+          if [ -n "$unwanted" ]; then
+            echo "::error::files that must not ship are in the bundle:"
+            echo "$unwanted"
+            exit 1
+          fi
 
   db:
     if: ${{ !cancelled() && needs.changes.result != 'failure' && (github.event_name != 'pull_request' || needs.changes.outputs.db == 'true') }}

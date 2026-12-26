@@ -14,12 +14,28 @@ abstract interface class VideoEngine {
   void pause();
   void seek(double s);
   void setRate(double r);
-  Future<void> requestFullscreen();
-  Future<void> exitFullscreen();
+
+  /// Asks for full screen and returns whether it is on afterwards. An engine
+  /// that cannot reach the state it was asked for answers with the state it is
+  /// really in, never with the one that was requested.
+  Future<bool> requestFullscreen();
+
+  /// Leaves full screen and returns whether full screen is still on.
+  Future<bool> exitFullscreen();
   Future<void> dispose();
 }
 
 /// Browser Escape can exit fullscreen without invoking our controls.
 abstract interface class FullscreenVideoEngine {
   Stream<bool> get fullscreenChanges;
+}
+
+/// Full screen that takes over a desktop window: unlike a browser or a phone,
+/// nothing else brings the window back, so playback that ends in an error
+/// must hand it back explicitly.
+// A capability marker the cubit asks for by type, like the one above.
+// ignore: one_member_abstracts
+abstract interface class WindowFullscreenVideoEngine {
+  /// Leaves window full screen, if it is on. Never throws.
+  Future<void> restoreWindow();
 }

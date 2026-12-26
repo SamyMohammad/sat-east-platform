@@ -126,4 +126,104 @@ void FlutterWindow::RegisterChannels() {
         }
         result->Success(flutter::EncodableValue(affinity));
       });
+
+  // Full screen for the video player. The answer is the state the window is
+  // really in, so the Dart side never claims a state that was not reached.
+  // Capture protection is a window property of its own: nothing here touches
+  // SetWindowDisplayAffinity.
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          messenger, "sat/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "setFullScreen") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* enable = std::get_if<bool>(call.arguments());
+        if (enable == nullptr) {
+          result->Error("bad_arguments", "setFullScreen expects a bool");
+          return;
+        }
+        result->Success(flutter::EncodableValue(SetFullScreen(*enable)));
+      });
+}
+
+bool FlutterWindow::IsFullScreen() {
+  const HWND hwnd = GetHandle();
+  MONITORINFO info = {sizeof(MONITORINFO)};
+  RECT rect;
+  if (!::GetMonitorInfo(::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                        &info) ||
+      !::GetWindowRect(hwnd, &rect)) {
+    return false;
+  }
+  const bool borderless =
+      (::GetWindowLongPtr(hwnd, GWL_STYLE) & WS_CAPTION) == 0;
+  return borderless && ::EqualRect(&rect, &info.rcMonitor);
+}
+
+bool FlutterWindow::SetFullScreen(bool enable) {
+  const HWND hwnd = GetHandle();
+  if (enable && IsFullScreen()) {
+    return true;
+  }
+  if (!enable && !borderless_by_us_) {
+    return IsFullScreen();
+  }
+  if (enable) {
+    // The monitor the window is on now, not the primary one.
+    MONITORINFO info = {sizeof(MONITORINFO)};
+    WINDOWPLACEMENT placement = {sizeof(WINDOWPLACEMENT)};
+    if (!::GetMonitorInfo(::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                          &info) ||
+        !::GetWindowPlacement(hwnd, &placement)) {
+      return false;
+    }
+    if (borderless_by_us_) {
+      // Still borderless from an earlier enter, but moved or resized: cover
+      // the current monitor again and keep the saved placement and style.
+      ::SetWindowPos(hwnd, HWND_TOP, info.rcMonitor.left, info.rcMonitor.top,
+                     info.rcMonitor.right - info.rcMonitor.left,
+                     info.rcMonitor.bottom - info.rcMonitor.top,
+                     SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+      return IsFullScreen();
+    }
+    // A maximised window cannot be moved over the taskbar: restore it first.
+    // The placement keeps the maximised flag for the way back.
+    if (::IsZoomed(hwnd)) {
+      ::ShowWindow(hwnd, SW_RESTORE);
+    }
+    const LONG_PTR style = ::GetWindowLongPtr(hwnd, GWL_STYLE);
+    ::SetWindowLongPtr(hwnd, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
+    const bool moved = ::SetWindowPos(
+        hwnd, HWND_TOP, info.rcMonitor.left, info.rcMonitor.top,
+        info.rcMonitor.right - info.rcMonitor.left,
+        info.rcMonitor.bottom - info.rcMonitor.top,
+        SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+    if (moved && IsFullScreen()) {
+      saved_placement_ = placement;
+      saved_style_ = style;
+      borderless_by_us_ = true;
+      return true;
+    }
+    // Not reached: put everything back, so the window is never left borderless.
+    ::SetWindowLongPtr(hwnd, GWL_STYLE, style);
+    ::SetWindowPlacement(hwnd, &placement);
+    ::SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                       SWP_FRAMECHANGED);
+    return IsFullScreen();
+  }
+  // saved_style_ was read from a restored (not maximised) window.
+  borderless_by_us_ = false;
+  ::SetWindowLongPtr(hwnd, GWL_STYLE, saved_style_ | WS_OVERLAPPEDWINDOW);
+  ::SetWindowPlacement(hwnd, &saved_placement_);
+  ::SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_FRAMECHANGED);
+  return IsFullScreen();
 }
