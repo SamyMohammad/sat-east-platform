@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,8 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device.dart';
@@ -39,6 +42,9 @@ const _gate = AuthDeviceGate(devices: [_device], changesLeft: 1);
 const _signedIn = AuthSignedIn(_user);
 
 /// A mock cubit whose state and stream can change during a test.
+class _MockSecureScreenCubit extends MockCubit<SecureScreenState>
+    implements SecureScreenCubit {}
+
 class _Harness {
   _Harness(AuthState initial) : current = initial {
     cubit = mockCubit(initial);
@@ -523,6 +529,22 @@ void main() {
       await tester.pump();
 
       verify(harness.cubit.checkDevice).called(1);
+    });
+
+    testWidgets('SEC-13: resuming the app re-checks capture protection', (
+      tester,
+    ) async {
+      final harness = _Harness(_signedOut);
+      addTearDown(harness.close);
+      final secure = _MockSecureScreenCubit();
+      await tester.pumpWidget(App(auth: harness.cubit, secureScreen: secure));
+      await _pumpFrames(tester);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      verify(secure.recheck).called(1);
     });
 
     testWidgets('P1-2: disposing the app leaves no listener on the cubit', (

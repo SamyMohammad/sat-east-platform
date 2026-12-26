@@ -8,6 +8,9 @@ import 'package:go_router/go_router.dart';
 
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
+import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/core/video/surface_video_engine.dart';
@@ -99,6 +102,10 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   @override
   void initState() {
     super.initState();
+    // Capture protection not confirmed yet (SEC-13): never start hidden.
+    context.read<VideoPlayerCubit>().setContentHidden(
+      hidden: SecureScreenScope.maybeOf(context)?.state.contentBlocked ?? false,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncFullscreen(context.read<VideoPlayerCubit>().state);
@@ -114,7 +121,22 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   }
 
   @override
-  Widget build(BuildContext context) =>
+  Widget build(BuildContext context) {
+    final secure = SecureScreenScope.maybeOf(context);
+    final view = _view(context);
+    if (secure == null) return view;
+    return BlocListener<SecureScreenCubit, SecureScreenState>(
+      bloc: secure,
+      listenWhen: (previous, next) =>
+          previous.contentBlocked != next.contentBlocked,
+      listener: (context, state) => context
+          .read<VideoPlayerCubit>()
+          .setContentHidden(hidden: state.contentBlocked),
+      child: view,
+    );
+  }
+
+  Widget _view(BuildContext context) =>
       BlocListener<VideoPlayerCubit, VideoPlayerState>(
         listener: (_, state) => _syncFullscreen(state),
         listenWhen: (previous, next) =>

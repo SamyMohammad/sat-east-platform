@@ -8,8 +8,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
+import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:sat_east_client/shared/widgets/tiled_watermark.dart';
 
 /// Wraps paid content (video, notes, questions). For a signed-in student it
@@ -18,6 +20,10 @@ import 'package:sat_east_client/shared/widgets/tiled_watermark.dart';
 /// Teachers, signed-out screens and tests without a `SecureScreenScope` see
 /// the child untouched. The child stays mounted either way, so its state and
 /// platform views survive the overlay.
+///
+/// Where the platform must confirm protection (Windows, SEC-13) the child is
+/// not painted at all, and is out of semantics, pointer and focus, until the
+/// first successful read-back; if it fails, a cover offers "Try again".
 class ProtectedContent extends StatefulWidget {
   const ProtectedContent({
     required this.child,
@@ -33,6 +39,12 @@ class ProtectedContent extends StatefulWidget {
   static const hiddenTitle = 'Content hidden';
   static const hiddenBody =
       'Return to this window and stop any screen capture to continue.';
+  static const securingLabel = 'Securing this screen';
+  static const unprotectedTitle = 'Screen protection is off';
+  static const unprotectedBody =
+      'Content stays hidden until screen protection is on. '
+      'Try again to continue.';
+  static const retryLabel = 'Try again';
 
   @override
   State<ProtectedContent> createState() => _ProtectedContentState();
@@ -41,6 +53,15 @@ class ProtectedContent extends StatefulWidget {
 class _ProtectedContentState extends State<ProtectedContent> {
   SecureScreenCubit? _cubit;
   bool _menuBlocked = false;
+  bool _blocked = false;
+
+  /// Marks where the child's focusable widgets live, so focus can be handed
+  /// back to them after a block (excluding focus drops an autofocus request).
+  final _anchor = FocusNode(
+    debugLabel: 'ProtectedContent',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
 
   /// Protected widgets alive at once; the browser menu returns after the last.
   static int _blockers = 0;
@@ -50,12 +71,26 @@ class _ProtectedContentState extends State<ProtectedContent> {
     super.didChangeDependencies();
     _cubit = SecureScreenScope.maybeOf(context);
     _setMenuBlocked(blocked: _cubit?.state.enabled ?? false);
+    _blocked = _cubit?.state.contentBlocked ?? false;
   }
 
   @override
   void dispose() {
     _setMenuBlocked(blocked: false);
+    _anchor.dispose();
     super.dispose();
+  }
+
+  /// The child was out of focus while blocked, so an autofocus request made
+  /// then (a question's keyboard shortcuts) was dropped. When nothing else
+  /// holds focus, give it to the child's first focusable widget.
+  void _restoreFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary != null && primary is! FocusScopeNode) return;
+      _anchor.traversalDescendants.firstOrNull?.requestFocus();
+    });
   }
 
   /// Right-click is off over protected content on web (SEC-05); it is
@@ -77,16 +112,143 @@ class _ProtectedContentState extends State<ProtectedContent> {
     if (cubit == null) return widget.child;
     return BlocConsumer<SecureScreenCubit, SecureScreenState>(
       bloc: cubit,
-      listenWhen: (previous, next) => previous.enabled != next.enabled,
-      listener: (context, state) => _setMenuBlocked(blocked: state.enabled),
-      builder: (context, state) => Stack(
-        fit: StackFit.passthrough,
+      listenWhen: (previous, next) =>
+          previous.enabled != next.enabled ||
+          previous.contentBlocked != next.contentBlocked,
+      listener: (context, state) {
+        _setMenuBlocked(blocked: state.enabled);
+        final wasBlocked = _blocked;
+        _blocked = state.contentBlocked;
+        if (wasBlocked && !_blocked) _restoreFocus();
+      },
+      builder: (context, state) {
+        final blocked = state.contentBlocked;
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            // Always the same wrappers, so the child's state survives a
+            // block. A hidden Visibility skips painting the child, drops its
+            // semantics and hit testing, and takes it out of focus, without
+            // adding a compositing layer while it is shown.
+            ExcludeSemantics(
+              excluding: state.obscured,
+              child: Visibility(
+                visible: !blocked,
+                maintainState: true,
+                maintainAnimation: true,
+                maintainSize: true,
+                child: Focus(focusNode: _anchor, child: widget.child),
+              ),
+            ),
+            if (!blocked &&
+                state.enabled &&
+                widget.watermark &&
+                state.watermark != null)
+              Positioned.fill(child: TiledWatermark(text: state.watermark!)),
+            if (!blocked && state.enabled && state.obscured)
+              const Positioned.fill(child: _HiddenOverlay()),
+            if (blocked)
+              Positioned.fill(
+                child: _BlockedCover(
+                  failed: state.protection == ProtectionStatus.failed,
+                  onRetry: cubit.retry,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Opaque cover while protection is unconfirmed: a quiet loader, or the
+/// failure with a retry. Short containers (a 16:9 video at phone width) get a
+/// compact layout, and anything still too tall scrolls instead of overflowing.
+class _BlockedCover extends StatelessWidget {
+  const _BlockedCover({required this.failed, required this.onRetry});
+
+  final bool failed;
+  final VoidCallback onRetry;
+
+  static const double _maxWidth = 320;
+  static const double _compactBelow = 260;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.appColors.surface,
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < _compactBelow;
+        return Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(compact ? AppSpace.s2 : AppSpace.s4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxWidth),
+              child: failed
+                  ? _Failed(onRetry: onRetry, compact: compact)
+                  : const _Securing(),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _Securing extends StatelessWidget {
+  const _Securing();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: ProtectedContent.securingLabel,
+    child: const Center(
+      child: SizedBox.square(
+        dimension: AppSize.spinner,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+    ),
+  );
+}
+
+class _Failed extends StatelessWidget {
+  const _Failed({required this.onRetry, required this.compact});
+
+  final VoidCallback onRetry;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          ExcludeSemantics(excluding: state.obscured, child: widget.child),
-          if (state.enabled && widget.watermark && state.watermark != null)
-            Positioned.fill(child: TiledWatermark(text: state.watermark!)),
-          if (state.enabled && state.obscured)
-            const Positioned.fill(child: _HiddenOverlay()),
+          if (!compact) ...[
+            Icon(AppIcons.locked, size: AppSize.statusIcon, color: colors.ink),
+            const SizedBox(height: AppSpace.s3),
+          ],
+          Text(
+            ProtectedContent.unprotectedTitle,
+            style: theme.textTheme.titleMedium,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: AppSpace.s1),
+          Text(
+            ProtectedContent.unprotectedBody,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: compact ? AppSpace.s2 : AppSpace.s4),
+          LoadingButton(
+            label: ProtectedContent.retryLabel,
+            icon: AppIcons.retry,
+            onPressed: onRetry,
+          ),
         ],
       ),
     );

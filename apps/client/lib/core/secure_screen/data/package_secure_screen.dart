@@ -28,6 +28,9 @@ final class PackageSecureScreen implements SecureScreen {
   bool get _isIos => platform == CapturePlatform.ios;
 
   @override
+  bool get requiresConfirmation => false;
+
+  @override
   Stream<CaptureEvent> get captureEvents => _events.stream;
 
   @override

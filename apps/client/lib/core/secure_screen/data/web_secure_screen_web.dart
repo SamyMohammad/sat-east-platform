@@ -33,6 +33,9 @@ final class _WebSecureScreen implements SecureScreen {
   CapturePlatform get platform => CapturePlatform.web;
 
   @override
+  bool get requiresConfirmation => false;
+
+  @override
   Stream<CaptureEvent> get captureEvents => _logic.captureEvents;
 
   @override

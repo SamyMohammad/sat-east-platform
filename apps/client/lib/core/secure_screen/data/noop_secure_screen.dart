@@ -9,6 +9,9 @@ final class NoopSecureScreen implements SecureScreen {
   CapturePlatform get platform => CapturePlatform.web;
 
   @override
+  bool get requiresConfirmation => false;
+
+  @override
   Future<void> enable() async {}
 
   @override
