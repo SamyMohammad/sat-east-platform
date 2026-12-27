@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/router/student_shortcuts.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
@@ -132,6 +133,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   final GlobalKey<State<StatefulWidget>> _watermarkKey = GlobalKey();
   final _playerFocus = FocusNode(debugLabel: 'VideoPlayer');
 
+  /// The speed menu is open: Escape is its own.
+  bool _menuOpen = false;
+
   /// Full screen is a borderless window on Windows, where nothing else answers
   /// Escape. A global handler, not a focus shortcut: a click on the video or a
   /// control moves focus away, and Escape must still work. A browser handles
@@ -141,7 +145,8 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
 
   bool _onKey(KeyEvent event) {
     if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        !_menuOpen) {
       final cubit = context.read<VideoPlayerCubit>();
       if (cubit.state case VideoPlayerReady(fullscreen: true)) {
         unawaited(cubit.toggleFullscreen());
@@ -177,6 +182,8 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
     final changed = full != _portal.isShowing;
     full ? _portal.show() : _portal.hide();
     if (!changed) return;
+    // A menu left open with the other layout never reports closing.
+    _menuOpen = false;
     // The player moved to the other layout: its keys must keep working.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _playerFocus.requestFocus();
@@ -199,11 +206,22 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
     );
   }
 
-  void _backToTopic() {
-    if (context.canPop()) {
-      context.pop();
+  /// The topic, as the label says: a video opened from Home or an address has
+  /// the course underneath instead.
+  void _backToTopic() => navigateBack(GoRouter.of(context), (
+    location: AppRoutes.topic(widget.topicId),
+    label: VideoCopy.back,
+  ), blocked: false);
+
+  /// Replaces this video with the next step. Pushed from the topic, the topic
+  /// stays behind it; otherwise Back goes there by address.
+  void _openNext(String location, {Object? extra}) {
+    final router = GoRouter.of(context);
+    if (router.routerDelegate.currentConfiguration.lastOrNull
+        is ImperativeRouteMatch) {
+      unawaited(router.pushReplacement<void>(location, extra: extra));
     } else {
-      context.go(AppRoutes.topic(widget.topicId));
+      router.go(location, extra: extra);
     }
   }
 
@@ -334,18 +352,15 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
             : stepAfterVideo(topic, widget.assetId)) {
           VideoStep(:final video) => (
             VideoCopy.nextVideo,
-            () => context.pushReplacement(AppRoutes.video(id, video.assetId)),
+            () => _openNext(AppRoutes.video(id, video.assetId)),
           ),
           NotesStep(:final note) => (
             VideoCopy.readNotes,
-            () => context.pushReplacement(AppRoutes.notes(id, note.assetId)),
+            () => _openNext(AppRoutes.notes(id, note.assetId)),
           ),
           PracticeStep() => (
             VideoCopy.startPractice,
-            () => context.pushReplacement(
-              AppRoutes.practice(id),
-              extra: topic!.title,
-            ),
+            () => _openNext(AppRoutes.practice(id), extra: topic!.title),
           ),
           _ => (VideoCopy.back, _backToTopic),
         };
@@ -364,6 +379,11 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
       );
     },
   );
+
+  static bool _isPlaying(VideoPlayerState state) =>
+      state is VideoPlayerReady &&
+      (state.status == EngineStatus.playing ||
+          state.status == EngineStatus.buffering);
 
   Widget _saveNotice() =>
       BlocSelector<VideoPlayerCubit, VideoPlayerState, bool>(
@@ -411,7 +431,10 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
               onToggleMute: cubit.toggleMute,
               onToggleFullscreen: () => unawaited(cubit.toggleFullscreen()),
               onPointerDone: _playerFocus.requestFocus,
-              onMenuChanged: onMenuChanged,
+              onMenuChanged: (open) {
+                _menuOpen = open;
+                onMenuChanged?.call(open);
+              },
             ),
     );
   }
@@ -465,10 +488,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
         child: ColoredBox(
           color: context.appColors.examBar,
           child: BlocSelector<VideoPlayerCubit, VideoPlayerState, bool>(
-            selector: (state) =>
-                state is VideoPlayerReady &&
-                (state.status == EngineStatus.playing ||
-                    state.status == EngineStatus.buffering),
+            selector: _isPlaying,
             builder: (context, playing) => FullscreenStage(
               playing: playing,
               playerFocus: _playerFocus,
@@ -499,10 +519,17 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                       children: [
                         picture,
                         if (!loading)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: tapPicture,
-                            onDoubleTap: doubleTapPicture,
+                          BlocSelector<
+                            VideoPlayerCubit,
+                            VideoPlayerState,
+                            bool
+                          >(
+                            selector: _isPlaying,
+                            builder: (_, playing) => PictureTapTarget(
+                              playing: playing,
+                              onTap: tapPicture,
+                              onDoubleTap: doubleTapPicture,
+                            ),
                           ),
                         _endCard(),
                         ?watermark,

@@ -7,9 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
+import 'package:sat_east_client/features/video/data/datasources/video_remote_data_source.dart';
+import 'package:sat_east_client/features/video/data/repositories/video_repository_impl.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_settings.dart';
 import 'package:sat_east_client/features/video/domain/entities/watched_span.dart';
@@ -138,6 +141,29 @@ class _WindowEngine extends _Engine implements WindowFullscreenVideoEngine {
 class _WidgetWindowEngine extends _WindowEngine implements SurfaceVideoEngine {
   @override
   final ValueNotifier<VideoPlayerController?> surface = ValueNotifier(null);
+}
+
+/// Its subscriptions can be cancelled inside `testWidgets`: a broadcast
+/// stream's cancel future belongs to the root zone, which the tester's clock
+/// never runs.
+class _PumpEngine extends _Engine {
+  final moves = StreamController<double>(sync: true, onCancel: () async {});
+  @override
+  Stream<double> get position => moves.stream;
+  @override
+  Stream<EngineStatus> get status =>
+      StreamController<EngineStatus>(onCancel: () async {}).stream;
+  @override
+  Stream<AppError> get fatalErrors =>
+      StreamController<AppError>(onCancel: () async {}).stream;
+  @override
+  Stream<bool> get fullscreenChanges =>
+      StreamController<bool>(onCancel: () async {}).stream;
+  @override
+  Future<void> dispose() async {
+    unawaited(moves.close());
+    await super.dispose();
+  }
 }
 
 class _Observer extends BlocObserver {
@@ -277,8 +303,9 @@ void main() {
         addTearDown(() async {
           await getIt.unregister<VideoPlayerCubit>();
           await getIt.unregister<VideoLessonCubit>();
-          await player.close();
-          await window.disposeStreams();
+          // Their futures belong to the test's fake clock, which has stopped.
+          unawaited(player.close());
+          unawaited(window.disposeStreams());
           window.surface.dispose();
         });
         final router = createRouter(
@@ -288,7 +315,9 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
           router.dispose();
         });
-        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpWidget(
+          MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await player.toggleFullscreen();
@@ -308,7 +337,12 @@ void main() {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await tester.pump();
+        // Leaving waits for the player to close. Cancelling its subscriptions
+        // completes outside the fake clock, so the real loop has to turn.
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump();
+        }
         await tester.pump(const Duration(milliseconds: 400));
         expect(router.state.matchedLocation, AppRoutes.skills);
         expect((player.state as VideoPlayerReady).fullscreen, isFalse);
@@ -587,8 +621,8 @@ void main() {
         final retry = timers.lastWhere(
           (t) => t.isActive && t.period.inSeconds != 45,
         );
+        expect(retry.period.inSeconds, seconds);
         if (seconds != 15) {
-          expect(retry.period.inSeconds, seconds);
           retry.fire();
           await _drain();
         }
@@ -699,7 +733,7 @@ void main() {
       expect(ready().saveFailed, isFalse);
       expect(engine.rates.last, 1.5);
       expect(engine.plays, plays + 1);
-      expect(sent().sublist(1).toSet(), {(12, 26), (26, 40)});
+      expect(sent(), [(12, 26), (12, 26), (26, 40)]);
     });
 
     test('a Retry that fails keeps the place for the next one', () async {
@@ -1177,5 +1211,169 @@ void main() {
       await _drain();
       expect(repo.saves, isEmpty);
     });
+  });
+
+  group('SEC-11: only "Play here" takes the stream over', () {
+    Future<void> watchAndSave() async {
+      engine.statuses.add(EngineStatus.playing);
+      advance();
+      tick();
+      await _drain();
+    }
+
+    test('Retry after a failed attach renews the granted session', () async {
+      repo.serverSessions = true;
+      engine.attachResult = const Failure(AppError('internal'));
+      await load();
+      expect(cubit.state, isA<VideoPlayerError>());
+      engine.attachResult = const Success(null);
+
+      await cubit.retry();
+
+      expect(repo.requestSessions, [null, 's1']);
+      expect(repo.takeovers, 1);
+    });
+
+    test('another video is granted without the old session', () async {
+      repo.serverSessions = true;
+      await load();
+
+      await cubit.load('w');
+
+      expect(repo.requestSessions, [null, null]);
+    });
+
+    test('a refused renewal drops its spans; "Play here" takes over', () async {
+      await load();
+      repo.onSave = (_) => const Failure(AppError('network'));
+      await watchAndSave();
+      engine.fullscreenFails = true;
+      await cubit.toggleFullscreen();
+      repo.onRequest = (_) => const Failure(AppError('playback_superseded'));
+      await cubit.retry();
+      expect((cubit.state as VideoPlayerError).code, 'playback_superseded');
+      final saves = repo.saves.length;
+      repo
+        ..onRequest = null
+        ..playback = Success(_grant('s2'))
+        ..onSave = null;
+
+      await cubit.retry();
+      await _drain();
+
+      expect(repo.requestSessions, [null, 's1', null]);
+      // Spans watched under the refused session are never sent again.
+      expect(repo.saves, hasLength(saves));
+    });
+
+    for (final stage in ['grant', 'attach']) {
+      test('a heartbeat stopping the player during a recovery $stage keeps '
+          'its error', () async {
+        await load();
+        engine.statuses.add(EngineStatus.playing);
+        final grant = Completer<Result<VideoPlayback>>();
+        final attach = Completer<Result<void>>();
+        if (stage == 'grant') {
+          repo.pendingPlayback = grant;
+        } else {
+          engine.pendingAttach = attach;
+        }
+        engine.errors.add(const AppError('internal'));
+        await _drain();
+        repo.onSave = (_) => _superseded;
+        advance();
+        tick();
+        // The recovery left the position stream muted: the keep-alive sends.
+        await _drain();
+        expect((cubit.state as VideoPlayerError).code, 'playback_superseded');
+
+        if (stage == 'grant') {
+          grant.complete(const Failure(AppError('network')));
+        } else {
+          attach.complete(const Failure(AppError('internal')));
+        }
+        await _drain();
+
+        expect((cubit.state as VideoPlayerError).code, 'playback_superseded');
+      });
+    }
+
+    test('Retry while content is hidden does not play', () async {
+      await load();
+      engine.statuses.add(EngineStatus.playing);
+      engine.fullscreenFails = true;
+      await cubit.toggleFullscreen();
+      cubit.setContentHidden(hidden: true);
+      final plays = engine.plays;
+
+      await cubit.retry();
+
+      expect(cubit.state, isA<VideoPlayerReady>());
+      expect(engine.plays, plays);
+    });
+  });
+
+  test('LRN-02: seeking back from the end leaves the ended state', () async {
+    await load();
+    engine.statuses.add(EngineStatus.ended);
+
+    cubit.seek(100);
+
+    final ready = cubit.state as VideoPlayerReady;
+    expect(ready.status, EngineStatus.paused);
+    await cubit.togglePlay();
+    expect(engine.plays, 1);
+    expect(engine.seeks, [100]);
+  });
+
+  test('LRN-02: a seek to the very end stays ended', () async {
+    await load();
+    engine.statuses.add(EngineStatus.ended);
+
+    cubit.seek(600);
+
+    expect((cubit.state as VideoPlayerReady).status, EngineStatus.ended);
+  });
+
+  testWidgets('LRN-02: a save that never answers does not hold the player', (
+    tester,
+  ) async {
+    final hung = Completer<Object?>();
+    final pumped = _PumpEngine();
+    addTearDown(pumped.disposeStreams);
+    final player = VideoPlayerCubit(
+      VideoRepositoryImpl(
+        VideoRemoteDataSource(
+          edge: (_, _) async => {
+            'provider': 'r2_hls',
+            'resume_s': 12,
+            'session_id': '00000000-0000-4000-8000-000000000001',
+            'hls_url': 'https://cdn.test/v.m3u8',
+            'expires_at': 1900000000,
+            'watermark': {'name': 'Sara Ali', 'short_id': '3FA2C1'},
+          },
+          rpc: (_, _) => hung.future,
+          readSettings: () async => [
+            {'key': 'video_progress_interval_s', 'value': 15},
+            {'key': 'video_watermark_move_s', 'value': 7},
+          ],
+        ),
+      ),
+      (_) => pumped,
+      periodic: (period, callback) => _Timer(callback, period),
+      now: () => now,
+    );
+    await player.load('v', VideoProvider.r2Hls);
+    for (var s = 12; s <= 26; s++) {
+      pumped.moves.add(s.toDouble());
+    }
+    var closed = false;
+    unawaited(player.close().then((_) => closed = true));
+    await tester.pump(const Duration(seconds: 9));
+    expect(closed, isFalse);
+
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(closed, isTrue);
   });
 }

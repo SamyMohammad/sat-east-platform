@@ -28,6 +28,7 @@ import 'package:sat_east_client/features/video/presentation/screens/video_player
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/video_controls.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:video_player/video_player.dart';
 
 class _SurfaceEngine extends Mock implements VideoEngine, SurfaceVideoEngine {
@@ -673,7 +674,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       expect(controlsShown(tester), isTrue);
       await mouse.removePointer();
-    });
+    }, semanticsEnabled: false);
 
     testWidgets('an open menu keeps the controls up', (tester) async {
       await pump(
@@ -690,7 +691,7 @@ void main() {
       verify(() => cubit.setRate(2)).called(1);
       await tester.pump(const Duration(seconds: 3));
       expect(controlsShown(tester), isFalse);
-    });
+    }, semanticsEnabled: false);
 
     testWidgets('a focused control keeps the controls up', (tester) async {
       await pump(
@@ -702,7 +703,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 4));
       expect(controlsShown(tester), isTrue);
-    });
+    }, semanticsEnabled: false);
 
     testWidgets('a mouse seek does not pin the controls', (tester) async {
       await pump(
@@ -717,7 +718,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
       expect(controlsShown(tester), isFalse);
-    });
+    }, semanticsEnabled: false);
 
     testWidgets('a touch on hidden controls only brings them back', (
       tester,
@@ -734,7 +735,133 @@ void main() {
       await tester.tapAt(picture(tester));
       await tester.pump(kDoubleTapTimeout);
       verify(cubit.togglePlay).called(1);
+    }, semanticsEnabled: false);
+
+    Future<void> playingFullscreen(WidgetTester tester) => pump(
+      tester,
+      _ready(status: EngineStatus.playing, fullscreen: true),
+    );
+
+    testWidgets('controls never fade while semantics are on', (tester) async {
+      await playingFullscreen(tester);
+      await tester.pump(const Duration(seconds: 5));
+      expect(controlsShown(tester), isTrue);
     });
+
+    testWidgets('controls never fade with accessible navigation', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await playingFullscreen(tester);
+      await tester.pump(const Duration(seconds: 5));
+      expect(controlsShown(tester), isTrue);
+    }, semanticsEnabled: false);
+
+    testWidgets('turning semantics on brings faded controls back', (
+      tester,
+    ) async {
+      await playingFullscreen(tester);
+      await tester.pump(const Duration(seconds: 3));
+      expect(controlsShown(tester), isFalse);
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 5));
+      expect(controlsShown(tester), isTrue);
+      semantics.dispose();
+    }, semanticsEnabled: false);
+
+    for (final fullscreen in [false, true]) {
+      testWidgets(
+        'the picture tap is labelled Play or Pause (fullscreen: $fullscreen)',
+        (tester) async {
+          await pump(tester, _ready(fullscreen: fullscreen));
+          await tester.pump();
+          expect(find.bySemanticsLabel('Play'), findsOneWidget);
+          expect(
+            tester.getSemantics(find.bySemanticsLabel('Play')),
+            isSemantics(label: 'Play', hasTapAction: true),
+          );
+          await show(
+            tester,
+            _ready(status: EngineStatus.playing, fullscreen: fullscreen),
+          );
+          expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets(
+      'Escape with the speed menu open only closes the menu',
+      (tester) async {
+        await pump(tester, _ready(fullscreen: true));
+        await tester.tap(find.text('1\u00d7'));
+        await tester.pumpAndSettle();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        expect(find.text('2\u00d7'), findsNothing);
+        verifyNever(cubit.toggleFullscreen);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        verify(cubit.toggleFullscreen).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+
+    testWidgets('a held seek drag keeps the controls up', (tester) async {
+      await playingFullscreen(tester);
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byType(Slider).first),
+        kind: PointerDeviceKind.mouse,
+      );
+      await drag.moveBy(const Offset(40, 0));
+      await tester.pump(const Duration(seconds: 5));
+      expect(controlsShown(tester), isTrue);
+
+      await drag.up();
+      await tester.pump(const Duration(seconds: 3));
+      expect(controlsShown(tester), isFalse);
+    }, semanticsEnabled: false);
+
+    for (final (name, state) in [
+      ('windowed', _ready()),
+      ('windowed, ended', _ready(status: EngineStatus.ended)),
+      ('windowed, save failed', _ready(saveFailed: true)),
+      ('full screen', _ready(fullscreen: true)),
+      (
+        'full screen, ended',
+        _ready(status: EngineStatus.ended, fullscreen: true),
+      ),
+      ('full screen, save failed', _ready(saveFailed: true, fullscreen: true)),
+    ]) {
+      testWidgets('SEC-13: the watermark is painted last, $name', (
+        tester,
+      ) async {
+        await pump(tester, state);
+        await tester.pump();
+        final stack = tester.widget<Stack>(
+          find
+              .ancestor(
+                of: find.byType(MovingWatermark),
+                matching: find.byType(Stack),
+              )
+              .first,
+        );
+        expect(stack.children.last, isA<MovingWatermark>());
+        expect(
+          find.ancestor(
+            of: find.byWidget(stack),
+            matching: find.byType(ProtectedContent),
+          ),
+          findsOneWidget,
+        );
+      });
+    }
   });
   group('ENT-12: a video a rule keeps closed', () {
     const cases = {
