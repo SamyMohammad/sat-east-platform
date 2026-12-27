@@ -130,7 +130,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, width);
-      await tester.tap(find.text(MockCopy.reference));
+      await tester.tap(find.byType(MockReferenceButton));
       await tester.pumpAndSettle();
       final first = tester.getTopLeft(find.text('Circle')).dx;
       final other = tester.getTopLeft(find.text('Special right triangles')).dx;
