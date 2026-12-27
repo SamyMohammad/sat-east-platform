@@ -8,6 +8,7 @@ import 'package:sat_east_client/core/analytics/analytics_factory.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/licenses/windows_licenses.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/observability/sentry_error_reporter.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
@@ -45,6 +46,8 @@ Future<void> _start(ErrorReporter errorReporter) async {
       '--dart-define-from-file=env/<flavor>.json',
     );
   }
+
+  if (Env.isWindowsApp) registerWindowsLicenses(reporter: errorReporter);
 
   await initLocalStorage();
   final deviceBox = await Hive.openBox<String>('device');

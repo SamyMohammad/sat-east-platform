@@ -73,6 +73,9 @@ include(flutter/generated_plugins.cmake)
 # symbols). The course video is H.264 / AAC in HLS, so leave them out of the bundle.
 list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "[/\\\\]mdk-(braw|r3d|nvjp2k)[^/\\\\]*$")
 list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "[/\\\\]mdk[^/\\\\]*\\.pdb$")
+# libass only renders styled subtitles, which the course video has none of; libmdk
+# loads it at run time, so playback works without it and its notices are not needed.
+list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "[/\\\\]libass\\.dll$")
 
 
 # === Installation ===

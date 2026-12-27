@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 
 /// Build-time configuration, injected with
 /// `--dart-define-from-file=env/<flavor>.json`.
@@ -24,6 +25,11 @@ abstract final class Env {
   /// this to false; access-app tests pass `accessApp: true` explicitly.
   @visibleForTesting
   static bool? accessAppOverride;
+
+  /// The Windows build, which lists the licences of its bundled video
+  /// libraries (SEC-13).
+  static bool get isWindowsApp =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// Purchase UI is web-only (ADR-006); the flag lets the web build opt in.
   static const bool enablePurchase = bool.fromEnvironment('ENABLE_PURCHASE');

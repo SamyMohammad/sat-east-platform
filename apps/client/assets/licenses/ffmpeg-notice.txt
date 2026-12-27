@@ -1,0 +1,13 @@
+The Windows app includes FFmpeg as ffmpeg-9.dll.
+
+The library reports: FFmpeg version git-2026-12-13-e061d2c-avbuild, LGPL version 2.1 or later.
+
+Source code:
+https://github.com/FFmpeg/FFmpeg/commit/e061d2c014da9bb10af4b13179a78c940ec5a70c
+
+Build scripts:
+https://github.com/wang-bin/avbuild
+
+It is a separate DLL that libmdk loads. We have not modified it.
+
+The text of the GNU Lesser General Public License version 2.1 is included with this notice.

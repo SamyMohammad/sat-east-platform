@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +66,7 @@ void main() {
     Stream<AccountState> states = const Stream<AccountState>.empty(),
     bool accessApp = false,
     bool enablePurchase = false,
+    bool? windowsApp,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.physicalSize = size;
@@ -88,6 +90,7 @@ void main() {
               now: () => DateTime(2026, 10, 18, 12),
               accessApp: accessApp,
               enablePurchase: enablePurchase,
+              windowsApp: windowsApp,
             ),
           ),
         ),
@@ -95,6 +98,47 @@ void main() {
     );
     await tester.pump();
   }
+
+  for (final (windowsApp, matcher) in [
+    (true, findsOneWidget),
+    (false, findsNothing),
+  ]) {
+    testWidgets('SEC-13: licences row, Windows app $windowsApp', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const Size(360, 800),
+        AccountLoaded(_profile, const [], 2),
+        windowsApp: windowsApp,
+      );
+
+      expect(find.text('Open-source licences'), matcher);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'SEC-13: the licences row follows the platform by default',
+    (tester) async {
+      await pump(
+        tester,
+        const Size(1280, 900),
+        AccountLoaded(_profile, const [], 2),
+      );
+
+      expect(
+        find.text('Open-source licences'),
+        defaultTargetPlatform == TargetPlatform.windows
+            ? findsOneWidget
+            : findsNothing,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.windows,
+    }),
+  );
 
   testWidgets('ADM-01: teacher account link opens teacher area', (
     tester,

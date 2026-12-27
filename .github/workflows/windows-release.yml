@@ -1,0 +1,194 @@
+name: Windows release
+on:
+  push:
+    tags: ['windows-v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  # Tag windows-vX.Y.Z -> prod Store package X.Y.Z.0 (SEC-13), artifact only.
+  prod:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/windows-v')
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    environment: windows-release
+    env:
+      SUPABASE_URL: ${{ vars.PROD_SUPABASE_URL }}
+      PUBLISHABLE_KEY: ${{ vars.PROD_PUBLISHABLE_KEY }}
+      BUILD_NAME_TAG: ${{ github.ref_name }}
+      # Partner Center values, not secrets.
+      IDENTITY_NAME: ${{ vars.WINDOWS_IDENTITY_NAME }}
+      PUBLISHER: ${{ vars.WINDOWS_PUBLISHER }}
+      PUBLISHER_DISPLAY_NAME: ${{ vars.WINDOWS_PUBLISHER_DISPLAY_NAME }}
+    steps:
+      - name: Check config and version
+        shell: bash
+        run: |
+          for v in SUPABASE_URL PUBLISHABLE_KEY IDENTITY_NAME PUBLISHER PUBLISHER_DISPLAY_NAME; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set (see the windows-release environment variables)"; exit 1; }
+          done
+          name="${BUILD_NAME_TAG#windows-v}"
+          [[ "$name" =~ ^[1-9][0-9]{0,4}\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$ ]] \
+            || { echo "::error::Tag must look like windows-v1.2.3 (first part at least 1, no suffix)"; exit 1; }
+          echo "BUILD_NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - name: Write env (prod)
+        shell: bash
+        working-directory: apps/client
+        env:
+          SENTRY_DSN: ${{ vars.PROD_SENTRY_DSN }}
+          POSTHOG_KEY: ${{ vars.PROD_POSTHOG_KEY }}
+          TURNSTILE_SITE_KEY: ${{ vars.PROD_TURNSTILE_SITE_KEY }}
+          WEB_APP_URL: ${{ vars.PROD_WEB_APP_URL }}
+        run: |
+          # The desktop captcha loads its page from the web app: a site key needs a valid web origin.
+          if [ -n "$TURNSTILE_SITE_KEY" ]; then
+            [[ "$WEB_APP_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] \
+              || { echo "::error::WEB_APP_URL must be the web app origin (https://host), got '$WEB_APP_URL'"; exit 1; }
+          else
+            echo "::warning::TURNSTILE_SITE_KEY is empty: sign-in will fail if the Supabase CAPTCHA is on"
+          fi
+          # Purchase UI stays off in the Windows build (ADR-006).
+          jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
+            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" --arg webapp "$WEB_APP_URL" \
+            --arg release "$BUILD_NAME_TAG" \
+            '{FLAVOR:"prod",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
+              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile,WEB_APP_URL:$webapp}' > env/prod.json
+          flutter pub get
+      # One script per step: `exit 1` inside a called script does not stop the
+      # later lines of the same step.
+      - name: Build the MSIX (prod)
+        shell: pwsh
+        run: >-
+          ./scripts/windows-package.ps1 -Flavor prod -Version $env:BUILD_NAME
+          -EnvFile apps/client/env/prod.json -IdentityName $env:IDENTITY_NAME
+          -Publisher $env:PUBLISHER -PublisherDisplayName $env:PUBLISHER_DISPLAY_NAME
+      - name: Check the package
+        shell: pwsh
+        run: >-
+          ./scripts/windows-package-check.ps1
+          -MsixPath "apps/client/build/windows-package/elmenshawy-math-prod-$env:BUILD_NAME.0.msix"
+          -IdentityName $env:IDENTITY_NAME -Publisher $env:PUBLISHER -Version $env:BUILD_NAME
+      - name: Upload symbols and obfuscation map to Sentry
+        shell: bash
+        continue-on-error: true
+        working-directory: apps/client/build/windows-package
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_CLI: '@sentry/cli@3.8.2'
+        run: |
+          if [ -n "$SENTRY_AUTH_TOKEN" ] && [ -n "$SENTRY_ORG" ]; then
+            npx -y "$SENTRY_CLI" debug-files upload --org "$SENTRY_ORG" --project client symbols
+            # Maps obfuscated Dart type names back; needs one debug file with a single Debug ID.
+            npx -y "$SENTRY_CLI" dart-symbol-map upload --org "$SENTRY_ORG" --project client \
+              obfuscation.json symbols/app.windows-x64.symbols
+          else
+            echo '::notice::Sentry symbol upload skipped (SENTRY_AUTH_TOKEN / SENTRY_ORG not set)'
+          fi
+      - name: Keep the package, symbols and obfuscation map
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-prod-${{ env.BUILD_NAME }}-${{ github.run_number }}
+          path: |
+            apps/client/build/windows-package/*.msix
+            apps/client/build/windows-package/symbols
+            apps/client/build/windows-package/obfuscation.json
+          if-no-files-found: error
+          retention-days: 90
+
+  # Manual run on main -> unsigned staging package 1.0.<run>.0, artifact only.
+  staging:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 45
+    environment: windows-release
+    env:
+      SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
+      PUBLISHABLE_KEY: ${{ vars.STAGING_PUBLISHABLE_KEY }}
+    steps:
+      - name: Check config
+        shell: bash
+        run: |
+          for v in SUPABASE_URL PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set"; exit 1; }
+          done
+          echo "BUILD_NAME=1.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - name: Write env (staging)
+        shell: bash
+        working-directory: apps/client
+        env:
+          SENTRY_DSN: ${{ vars.STAGING_SENTRY_DSN }}
+          POSTHOG_KEY: ${{ vars.STAGING_POSTHOG_KEY }}
+          TURNSTILE_SITE_KEY: ${{ vars.STAGING_TURNSTILE_SITE_KEY }}
+          WEB_APP_URL: https://${{ vars.CF_PAGES_PROJECT }}.pages.dev
+        run: |
+          # The desktop captcha loads its page from the web app: a site key needs a valid web origin.
+          if [ -n "$TURNSTILE_SITE_KEY" ]; then
+            [[ "$WEB_APP_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]] \
+              || { echo "::error::WEB_APP_URL must be the web app origin (https://host), got '$WEB_APP_URL'"; exit 1; }
+          else
+            echo "::warning::TURNSTILE_SITE_KEY is empty: sign-in will fail if the Supabase CAPTCHA is on"
+          fi
+          jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
+            --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" --arg webapp "$WEB_APP_URL" \
+            --arg release "$GITHUB_SHA" \
+            '{FLAVOR:"staging",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
+              SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile,WEB_APP_URL:$webapp}' > env/staging.json
+          flutter pub get
+      - name: Build the MSIX (staging)
+        shell: pwsh
+        run: ./scripts/windows-package.ps1 -Flavor staging -Version $env:BUILD_NAME -EnvFile apps/client/env/staging.json
+      - name: Check the package
+        shell: pwsh
+        env:
+          PUBLISHER: CN=Elmenshawy, OID.2.25.311729368913984317654407730594956997722=1
+        run: >-
+          ./scripts/windows-package-check.ps1
+          -MsixPath "apps/client/build/windows-package/elmenshawy-math-staging-$env:BUILD_NAME.0.msix"
+          -IdentityName Elmenshawy.Math.Staging -Publisher $env:PUBLISHER -Version $env:BUILD_NAME
+      - name: Upload symbols and obfuscation map to Sentry
+        shell: bash
+        continue-on-error: true
+        working-directory: apps/client/build/windows-package
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_CLI: '@sentry/cli@3.8.2'
+        run: |
+          if [ -n "$SENTRY_AUTH_TOKEN" ] && [ -n "$SENTRY_ORG" ]; then
+            npx -y "$SENTRY_CLI" debug-files upload --org "$SENTRY_ORG" --project client symbols
+            # Maps obfuscated Dart type names back; needs one debug file with a single Debug ID.
+            npx -y "$SENTRY_CLI" dart-symbol-map upload --org "$SENTRY_ORG" --project client \
+              obfuscation.json symbols/app.windows-x64.symbols
+          else
+            echo '::notice::Sentry symbol upload skipped (SENTRY_AUTH_TOKEN / SENTRY_ORG not set)'
+          fi
+      - name: Keep the package, symbols and obfuscation map
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-staging-${{ env.BUILD_NAME }}
+          path: |
+            apps/client/build/windows-package/*.msix
+            apps/client/build/windows-package/symbols
+            apps/client/build/windows-package/obfuscation.json
+          if-no-files-found: error
+          retention-days: 30

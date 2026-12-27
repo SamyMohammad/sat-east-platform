@@ -22,12 +22,11 @@ Free for opensource softwares, non-commercial softwares, flutter, QtAV donors an
 This file records what the vendor says. It is not legal advice and makes no claim
 about any store policy.
 
-## Notices still owed in the Windows package (story W5)
+## Notices in the Windows package (story W5)
 
 The SDK bundles other libraries as separate DLLs in the app folder:
 
-- `ffmpeg-*.dll` (FFmpeg) and `libass.dll` (libass).
+- `ffmpeg-9.dll` (FFmpeg build `e061d2c`, licensed under LGPL version 2.1 or later).
+- `libass.dll` (libass) is not shipped. `apps/client/windows/CMakeLists.txt` leaves it out, because the course video has no styled subtitles.
 
-Their own licence texts and notices must be added to the Windows package
-(about box or a `licenses` file) before release. The upstream MDK README says which
-FFmpeg build the SDK uses; read it again for the pinned archive.
+The Windows package includes the FFmpeg and libmdk licence texts. The app shows them under My account, "Open-source licences" (Windows only).
