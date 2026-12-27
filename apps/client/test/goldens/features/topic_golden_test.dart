@@ -214,7 +214,7 @@ void main() {
         child: const Scaffold(body: TopicView(topicId: 't1')),
       ),
       interact: state == 'midway_video_open'
-          ? (t) => t.tap(find.text('2 videos \u00b7 18 min'))
+          ? (t) => t.tap(find.text('Video'))
           : null,
     );
   }

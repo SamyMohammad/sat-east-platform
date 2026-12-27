@@ -105,7 +105,7 @@ void main() {
           if (state == 'practice_summary') {
             expect(find.text('2 / 3'), findsOneWidget);
             expect(
-              find.text('You got 2 of 3 right on the first try.'),
+              find.text('Correct on the first try'),
               findsOneWidget,
             );
             final primary = tester.getRect(find.byType(FilledButton));

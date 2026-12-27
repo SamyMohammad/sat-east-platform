@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
@@ -935,7 +936,7 @@ void main() {
   group('ENT-12: a video a rule keeps closed', () {
     const cases = {
       'topic_locked': "Pass the previous topic's quiz to open this video.",
-      'access_expired': 'Your access has ended. Contact your teacher.',
+      'access_expired': LearningCopy.expiredBody,
       'not_enrolled':
           'Ask your teacher to enroll you in this course to open this video.',
       'forbidden': 'Ask your teacher for access to open this video.',

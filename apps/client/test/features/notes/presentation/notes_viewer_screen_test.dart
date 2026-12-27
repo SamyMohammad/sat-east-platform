@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_cubit.dart';
 import 'package:sat_east_client/features/notes/presentation/screens/notes_viewer_screen.dart';
@@ -127,7 +128,7 @@ void main() {
       'topic_locked',
       "Pass the previous topic's quiz to open these notes.",
     ),
-    ('access_expired', 'Your access has ended. Contact your teacher.'),
+    ('access_expired', LearningCopy.expiredBody),
     (
       'not_enrolled',
       'Ask your teacher to enroll you in this course to open these notes.',
