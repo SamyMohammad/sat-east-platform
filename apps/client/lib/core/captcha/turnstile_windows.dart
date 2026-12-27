@@ -11,8 +11,9 @@ import 'package:webview_win_floating/webview_win_floating.dart';
 // `webview_win_floating`. Kept apart so the shared widget stays readable.
 
 /// WebView2's user data folder: under the app support folder
-/// (`%APPDATA%\Elmenshawy\Elmenshawy Math`). Its default, next to the exe, is
-/// read-only once the app is installed from the MSIX package.
+/// (`%APPDATA%\Elmenshawy\<ProductName>`, docs/setup/windows.md). Its default,
+/// next to the exe, is read-only once the app is installed from the MSIX
+/// package.
 Future<String> webView2DataFolder() async {
   final support = await getApplicationSupportDirectory();
   return '${support.path}${Platform.pathSeparator}webview2';

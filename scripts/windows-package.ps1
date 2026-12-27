@@ -105,8 +105,12 @@ foreach ($dir in $release, $output) {
 }
 New-Item -ItemType Directory -Force (Join-Path $output 'symbols') | Out-Null
 
+# The runner takes its ProductName, and so its data folder, from this variable
+# (windows/runner/CMakeLists.txt). Without it a build is "... Unpackaged".
+$previousProductName = $env:ELMENSHAWY_WINDOWS_PRODUCT_NAME
 Push-Location $client
 try {
+    $env:ELMENSHAWY_WINDOWS_PRODUCT_NAME = $displayName
     Invoke-Native $flutter @(
         'build', 'windows', '--release',
         '--build-name', $Version,
@@ -131,6 +135,8 @@ try {
     Invoke-Native $dart $msixArguments
 }
 finally {
+    # $null removes the variable again if it was not set before.
+    $env:ELMENSHAWY_WINDOWS_PRODUCT_NAME = $previousProductName
     Pop-Location
 }
 

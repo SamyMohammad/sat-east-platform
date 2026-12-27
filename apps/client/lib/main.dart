@@ -17,27 +17,41 @@ import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/data/datasources/device_id_store.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/notes/data/datasources/notes_cache_boxes.dart';
+import 'package:sat_east_client/startup.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> main() async {
   if (Env.sentryDsn.isEmpty) {
-    await _start(const NoopErrorReporter());
+    const reporter = NoopErrorReporter();
+    await runStartup(reporter: reporter, start: () => _start(reporter));
     return;
   }
-  // Sentry wraps the whole start-up so early and uncaught errors are reported.
-  await SentryFlutter.init(
-    (options) => configureSentry(
-      options,
-      dsn: Env.sentryDsn,
-      environment: Env.flavor.name,
-      release: Env.sentryRelease,
-    ),
-    appRunner: () => _start(const SentryErrorReporter()),
-  );
+  const reporter = SentryErrorReporter();
+  try {
+    // Sentry wraps the whole start-up so early and uncaught errors are
+    // reported.
+    await SentryFlutter.init(
+      (options) => configureSentry(
+        options,
+        dsn: Env.sentryDsn,
+        environment: Env.flavor.name,
+        release: Env.sentryRelease,
+      ),
+      appRunner: () =>
+          runStartup(reporter: reporter, start: () => _start(reporter)),
+    );
+  } on Object catch (error, stack) {
+    // Sentry itself failed to start: show that on screen too.
+    await runStartup(
+      reporter: reporter,
+      start: () async => Error.throwWithStackTrace(error, stack),
+    );
+  }
 }
 
-Future<void> _start(ErrorReporter errorReporter) async {
+/// Everything that must happen before the app can be shown.
+Future<Widget> _start(ErrorReporter errorReporter) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   if (!Env.isConfigured) {
@@ -91,13 +105,11 @@ Future<void> _start(ErrorReporter errorReporter) async {
   unawaited(getIt<AuthCubit>().start());
   getIt<SecureScreenCubit>().start();
 
-  runApp(
-    App(
-      auth: getIt<AuthCubit>(),
-      themeMode: getIt<ThemeModeCubit>(),
-      secureScreen: getIt<SecureScreenCubit>(),
-      reporter: getIt<ErrorReporter>(),
-    ),
+  return App(
+    auth: getIt<AuthCubit>(),
+    themeMode: getIt<ThemeModeCubit>(),
+    secureScreen: getIt<SecureScreenCubit>(),
+    reporter: getIt<ErrorReporter>(),
   );
 }
 

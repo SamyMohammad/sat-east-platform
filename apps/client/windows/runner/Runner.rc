@@ -72,6 +72,12 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #define VERSION_AS_STRING "1.0.0"
 #endif
 
+#if defined(PRODUCT_NAME)
+#define PRODUCT_NAME_AS_STRING PRODUCT_NAME
+#else
+#define PRODUCT_NAME_AS_STRING "Elmenshawy Math Unpackaged"
+#endif
+
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION VERSION_AS_NUMBER
  PRODUCTVERSION VERSION_AS_NUMBER
@@ -95,7 +101,7 @@ BEGIN
             VALUE "InternalName", "elmenshawy_math" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Elmenshawy. All rights reserved." "\0"
             VALUE "OriginalFilename", "elmenshawy_math.exe" "\0"
-            VALUE "ProductName", "Elmenshawy Math" "\0"
+            VALUE "ProductName", PRODUCT_NAME_AS_STRING "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
