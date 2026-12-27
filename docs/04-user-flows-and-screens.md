@@ -64,8 +64,8 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-13 | My courses | SAT / EST cards, access expiry |
 | S-14 | Course map | Units → topics, lock states, progress rings. Empty and error cards share the map reading column. |
 | S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, done steps collapse to one line, locked steps say what unlocks them; the shell header links back to Courses, and a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
-| S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark; titled with the topic, "Watched" mark, end card (watch again, next step); click to play, double-click or F for full screen, M to mute, speeds 0.75x to 2x; full screen controls fade after 3 s while playing; a failed progress save retries for up to 3 heartbeats without stopping playback; a closed video (and closed notes) says what opens it, with Back to topic |
-| S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download |
+| S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark; titled with the topic, "Watched" mark, end card (watch again, next step); click to play, double-click or F for full screen, M to mute, speeds 0.75x to 2x; full screen controls fade after 3 s while playing; a failed progress save retries for up to 3 heartbeats without stopping playback; a closed video (and closed notes) says what opens it, with Back to topic; on Windows the screen stays awake only while the video plays |
+| S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download; bar with page number (editable), previous/next, zoom, Fit width and Fit page; opens at most 800 px wide; Page Down, Page Up and Space move 90% of the view |
 | S-18 | Practice setup | Subtopic + difficulty filters |
 | S-19 | Question player (practice mode) | Immediate feedback, hint, explanation, Ask AI |
 | S-20 | Homework player | Navigator, autosave, submit confirm |

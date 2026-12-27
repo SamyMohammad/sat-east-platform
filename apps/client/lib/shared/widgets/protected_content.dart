@@ -28,10 +28,15 @@ class ProtectedContent extends StatefulWidget {
   const ProtectedContent({
     required this.child,
     this.watermark = false,
+    this.examClockRunning = false,
     super.key,
   });
 
   final Widget child;
+
+  /// A timed quiz or mock: the cover hides the exam bar, so it says the
+  /// clock still runs.
+  final bool examClockRunning;
 
   /// Overlay the student's `name · short_id` over the content.
   final bool watermark;
@@ -45,6 +50,9 @@ class ProtectedContent extends StatefulWidget {
       'Content stays hidden until screen protection is on. '
       'Try again to continue.';
   static const retryLabel = 'Try again';
+  static const recoveryHint =
+      'Close screen recording or remote desktop apps, then restart the app.';
+  static const examClockNote = 'Your exam clock is still running.';
 
   @override
   State<ProtectedContent> createState() => _ProtectedContentState();
@@ -151,6 +159,8 @@ class _ProtectedContentState extends State<ProtectedContent> {
               Positioned.fill(
                 child: _BlockedCover(
                   failed: state.protection == ProtectionStatus.failed,
+                  showHint: state.retriesKeepFailing,
+                  examClockRunning: widget.examClockRunning,
                   onRetry: cubit.retry,
                 ),
               ),
@@ -165,9 +175,16 @@ class _ProtectedContentState extends State<ProtectedContent> {
 /// failure with a retry. Short containers (a 16:9 video at phone width) get a
 /// compact layout, and anything still too tall scrolls instead of overflowing.
 class _BlockedCover extends StatelessWidget {
-  const _BlockedCover({required this.failed, required this.onRetry});
+  const _BlockedCover({
+    required this.failed,
+    required this.showHint,
+    required this.examClockRunning,
+    required this.onRetry,
+  });
 
   final bool failed;
+  final bool showHint;
+  final bool examClockRunning;
   final VoidCallback onRetry;
 
   static const double _maxWidth = 320;
@@ -185,7 +202,12 @@ class _BlockedCover extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxWidth),
               child: failed
-                  ? _Failed(onRetry: onRetry, compact: compact)
+                  ? _Failed(
+                      onRetry: onRetry,
+                      compact: compact,
+                      showHint: showHint,
+                      examClockRunning: examClockRunning,
+                    )
                   : const _Securing(),
             ),
           ),
@@ -211,10 +233,17 @@ class _Securing extends StatelessWidget {
 }
 
 class _Failed extends StatelessWidget {
-  const _Failed({required this.onRetry, required this.compact});
+  const _Failed({
+    required this.onRetry,
+    required this.compact,
+    required this.showHint,
+    required this.examClockRunning,
+  });
 
   final VoidCallback onRetry;
   final bool compact;
+  final bool showHint;
+  final bool examClockRunning;
 
   @override
   Widget build(BuildContext context) {
@@ -243,12 +272,31 @@ class _Failed extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (examClockRunning) ...[
+            const SizedBox(height: AppSpace.s2),
+            Text(
+              ProtectedContent.examClockNote,
+              style: theme.textTheme.titleSmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
           SizedBox(height: compact ? AppSpace.s2 : AppSpace.s4),
           LoadingButton(
             label: ProtectedContent.retryLabel,
             icon: AppIcons.retry,
             onPressed: onRetry,
           ),
+          // Below the button, so a short cover keeps "Try again" in view.
+          if (showHint) ...[
+            const SizedBox(height: AppSpace.s3),
+            Text(
+              ProtectedContent.recoveryHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
     );

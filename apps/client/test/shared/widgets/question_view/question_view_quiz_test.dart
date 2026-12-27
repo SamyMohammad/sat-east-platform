@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/shared/widgets/app_dialog.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:sat_east_client/shared/widgets/question_view/answer_state.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/exam_bar.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/exercise_header.dart';
@@ -142,6 +143,28 @@ Future<void> _shiftKey(WidgetTester t, LogicalKeyboardKey key) async {
 }
 
 void main() {
+  for (final (remaining, running) in [
+    (const Duration(minutes: 14), true),
+    (Duration.zero, false),
+  ]) {
+    testWidgets(
+      'F-4: with $remaining left, the cover is told the clock runs: $running',
+      (t) async {
+        await _pump(
+          t,
+          size: _wide,
+          mode: _mode(remaining: remaining),
+        );
+
+        expect(
+          t
+              .widget<ProtectedContent>(find.byType(ProtectedContent))
+              .examClockRunning,
+          running,
+        );
+      },
+    );
+  }
   for (final size in [_phone, _wide]) {
     final w = size.width.toInt();
     final compact = size == _phone;

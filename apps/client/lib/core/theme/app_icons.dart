@@ -61,6 +61,8 @@ abstract final class AppIcons {
   static const IconData delete = LucideIcons.trash2;
   static const IconData upload = LucideIcons.fileUp;
   static const IconData search = LucideIcons.search;
+  static const IconData zoomIn = LucideIcons.zoomIn;
+  static const IconData zoomOut = LucideIcons.zoomOut;
   static const IconData courseBuilder = LucideIcons.network;
   static const IconData reviewQueue = LucideIcons.listChecks;
   static const IconData sales = LucideIcons.banknote;

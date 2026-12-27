@@ -94,9 +94,8 @@ class _NotesViewerScreenState extends State<NotesViewerScreen> {
           NotesViewerReady() => _ReadyNotes(
             documentBuilder:
                 widget.documentBuilder ??
-                (context, bytes) => buildNotesDocument(
-                  context,
-                  bytes,
+                (context, bytes) => NotesDocument(
+                  bytes: bytes,
                   sourceName: '${widget.topicId}/${widget.assetId}.pdf',
                 ),
           ),

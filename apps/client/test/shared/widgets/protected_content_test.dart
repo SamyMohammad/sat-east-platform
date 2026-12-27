@@ -240,6 +240,7 @@ void main() {
       Size size = const Size(800, 600),
       Widget? content,
       bool watermark = false,
+      bool examClockRunning = false,
       double textScale = 1,
     }) {
       whenListen(cubit, states.stream, initialState: initial);
@@ -268,6 +269,7 @@ void main() {
                   height: size.height,
                   child: ProtectedContent(
                     watermark: watermark,
+                    examClockRunning: examClockRunning,
                     child: content ?? const _Counter(),
                   ),
                 ),
@@ -458,6 +460,66 @@ void main() {
             ),
           );
 
+          await tester.tap(find.text('Try again'));
+          verify(() => cubit.retry()).called(1);
+        },
+      );
+    }
+
+    const keepsFailing = SecureScreenState(
+      enabled: true,
+      protection: ProtectionStatus.failed,
+      failures: 3,
+    );
+
+    testWidgets('one failed retry does not suggest a fix yet', (tester) async {
+      await pumpIn(
+        tester,
+        const SecureScreenState(
+          enabled: true,
+          protection: ProtectionStatus.failed,
+          failures: 2,
+        ),
+      );
+
+      expect(find.text(ProtectedContent.recoveryHint), findsNothing);
+    });
+
+    testWidgets('the second failed retry says what to try', (tester) async {
+      await pumpIn(tester, keepsFailing);
+
+      expect(find.text(ProtectedContent.recoveryHint), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testWidgets('a timed exam says the clock is still running', (tester) async {
+      await pumpIn(tester, failed, examClockRunning: true);
+
+      expect(find.text('Your exam clock is still running.'), findsOneWidget);
+    });
+
+    testWidgets('untimed content says nothing about a clock', (tester) async {
+      await pumpIn(tester, failed);
+
+      expect(find.text('Your exam clock is still running.'), findsNothing);
+    });
+
+    for (final size in const [Size(360, 202), Size(1280, 800)]) {
+      testWidgets(
+        'the longest cover does not overflow at ${size.width.toInt()}x'
+        '${size.height.toInt()}',
+        (tester) async {
+          await pumpIn(
+            tester,
+            keepsFailing,
+            size: size,
+            content: const SizedBox.expand(),
+            examClockRunning: true,
+            textScale: 0.5,
+          );
+
+          expect(tester.takeException(), isNull);
+          await tester.ensureVisible(find.text('Try again'));
           await tester.tap(find.text('Try again'));
           verify(() => cubit.retry()).called(1);
         },

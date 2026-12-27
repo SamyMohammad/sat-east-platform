@@ -27,6 +27,7 @@ import 'package:sat_east_client/features/video/presentation/cubit/video_player_c
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/video_copy.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/fullscreen_stage.dart';
+import 'package:sat_east_client/features/video/presentation/widgets/keep_awake_while_playing.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/player_keys.dart';
@@ -185,7 +186,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   @override
   Widget build(BuildContext context) {
     final secure = SecureScreenScope.maybeOf(context);
-    final view = _view(context);
+    final view = KeepAwakeWhilePlaying(child: _view(context));
     if (secure == null) return view;
     return BlocListener<SecureScreenCubit, SecureScreenState>(
       bloc: secure,
