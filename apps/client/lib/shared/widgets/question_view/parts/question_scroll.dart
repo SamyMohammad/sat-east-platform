@@ -29,7 +29,7 @@ class QuestionScroll extends StatefulWidget {
 }
 
 class _QuestionScrollState extends State<QuestionScroll> {
-  final _viewport = GlobalKey();
+  final GlobalKey _viewport = GlobalKey();
   bool _moreBelow = false;
   bool _hasRemainingExtent = false;
   bool _measurementScheduled = false;
@@ -37,12 +37,12 @@ class _QuestionScrollState extends State<QuestionScroll> {
   void _measureAfterLayout() {
     if (_measurementScheduled) return;
     _measurementScheduled = true;
-    final binding = WidgetsBinding.instance;
-    binding.addPostFrameCallback((_) {
-      _measurementScheduled = false;
-      if (mounted) _measure();
-    });
-    binding.ensureVisualUpdate();
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _measurementScheduled = false;
+        if (mounted) _measure();
+      })
+      ..ensureVisualUpdate();
   }
 
   void _measure() {

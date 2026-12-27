@@ -19,23 +19,25 @@ class PracticeQuestionLayout extends StatefulWidget {
   final String questionId;
 
   static double bottomInsetOf(BuildContext context) =>
-      _of(context)?.height ?? 0;
+      context
+          .dependOnInheritedWidgetOfExactType<_PracticeDockInset>()
+          ?.height ??
+      0;
 
   static GlobalKey? feedbackKeyOf(BuildContext context) =>
-      _of(context)?.feedbackKey;
+      context.getInheritedWidgetOfExactType<_PracticeDockInset>()?.feedbackKey;
 
   static ValueChanged<bool>? feedbackVisibilityOf(BuildContext context) =>
-      _of(context)?.onFeedbackHidden;
-
-  static _PracticeDockInset? _of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_PracticeDockInset>();
+      context
+          .getInheritedWidgetOfExactType<_PracticeDockInset>()
+          ?.onFeedbackHidden;
 
   @override
   State<PracticeQuestionLayout> createState() => _PracticeQuestionLayoutState();
 }
 
 class _PracticeQuestionLayoutState extends State<PracticeQuestionLayout> {
-  final _feedbackKey = GlobalKey();
+  final GlobalKey _feedbackKey = GlobalKey();
   double _dockHeight = 0;
   bool _feedbackHidden = false;
 

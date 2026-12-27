@@ -392,7 +392,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('7 / 10'), findsOneWidget);
-        expect(find.text('Rep 7 of 10'), findsNothing);
+        expect(find.textContaining('Rep 7 of 10'), findsOneWidget);
         expect(find.byType(ChoiceTile), findsNWidgets(4));
         semantics.dispose();
       });

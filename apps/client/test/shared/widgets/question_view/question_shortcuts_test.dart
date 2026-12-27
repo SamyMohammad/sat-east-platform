@@ -431,7 +431,8 @@ void main() {
       final field = t.widget<TextField>(find.byType(TextField)).focusNode!;
       expect(field.hasFocus, isTrue);
       feedback.value = const Checking();
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
       expect(field.hasFocus, isFalse);
       feedback.value = const FirstMiss(missed: '1');
       await t.pumpAndSettle();

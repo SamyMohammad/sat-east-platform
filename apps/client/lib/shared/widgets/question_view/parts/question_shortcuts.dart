@@ -108,14 +108,14 @@ class _QuestionShortcutsState extends State<QuestionShortcuts> {
     LogicalKeyboardKey.keyD,
   ];
 
-  static const _digitKeys = [
+  static const List<LogicalKeyboardKey> _digitKeys = [
     LogicalKeyboardKey.digit1,
     LogicalKeyboardKey.digit2,
     LogicalKeyboardKey.digit3,
     LogicalKeyboardKey.digit4,
   ];
 
-  static const _numpadKeys = [
+  static const List<LogicalKeyboardKey> _numpadKeys = [
     LogicalKeyboardKey.numpad1,
     LogicalKeyboardKey.numpad2,
     LogicalKeyboardKey.numpad3,
