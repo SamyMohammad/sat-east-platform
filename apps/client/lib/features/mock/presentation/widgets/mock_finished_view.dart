@@ -55,16 +55,25 @@ class MockFinishedView extends StatelessWidget {
               children: [AppSkeleton(label: MockCopy.resultLoading)],
             );
           }
-          return _Result(result: result, lost: state.lost);
+          return _Result(
+            result: result,
+            lost: state.lost,
+            lostModuleNo: state.lostModuleNo,
+          );
         },
       );
 }
 
 class _Result extends StatelessWidget {
-  const _Result({required this.result, required this.lost});
+  const _Result({
+    required this.result,
+    required this.lost,
+    required this.lostModuleNo,
+  });
 
   final MockResult result;
   final LateAnswers lost;
+  final int lostModuleNo;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +109,7 @@ class _Result extends StatelessWidget {
             ),
             if (LearningCopy.lateAnswers(lost) case final line?)
               AppBanner(
-                message: MockCopy.lastModule(line),
+                message: MockCopy.inModule(lostModuleNo, line),
                 kind: AppBannerKind.warning,
               ),
             if (low != null && high != null)

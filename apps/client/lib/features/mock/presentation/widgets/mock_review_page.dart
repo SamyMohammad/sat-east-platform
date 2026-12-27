@@ -55,9 +55,7 @@ class _ReviewBar extends StatelessWidget {
               onToggleTimer: context.read<MockExamCubit>().toggleTimer,
               trailing: const MockReferenceButton(),
               leaveLabel: MockCopy.leaveButton,
-              onLeave: state.submitting
-                  ? null
-                  : () => context.go(AppRoutes.mockExams),
+              onLeave: () => context.go(AppRoutes.mockExams),
             ),
           );
         },

@@ -24,6 +24,7 @@ abstract final class AppIcons {
   static const IconData home = LucideIcons.house;
   static const IconData skills = LucideIcons.chartNoAxesCombined;
   static const IconData courses = LucideIcons.bookOpen;
+  static const IconData reference = LucideIcons.bookOpen;
   static const IconData profile = LucideIcons.user;
   static const IconData mockExams = LucideIcons.timer;
   static const IconData swap = LucideIcons.arrowLeftRight;

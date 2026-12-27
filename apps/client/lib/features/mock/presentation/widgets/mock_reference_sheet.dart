@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sat_east_client/core/math_render/math_text.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
+import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_overlays.dart';
@@ -14,6 +15,19 @@ class MockReferenceButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    // On a phone the word wraps mid-way beside the clock, so show an icon.
+    if (AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
+        AppLayout.compact) {
+      return IconButton(
+        onPressed: () => unawaited(showMockReferenceSheet(context)),
+        tooltip: MockCopy.reference,
+        color: colors.onExamBar,
+        icon: const Icon(
+          AppIcons.reference,
+          semanticLabel: MockCopy.reference,
+        ),
+      );
+    }
     return OutlinedButton(
       onPressed: () => unawaited(showMockReferenceSheet(context)),
       style: OutlinedButton.styleFrom(

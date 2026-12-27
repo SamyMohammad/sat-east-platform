@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
@@ -221,6 +223,27 @@ void main() {
         expect(mounted, greaterThan(0));
         expect(mounted, lessThan(44));
       },
+    );
+  });
+
+  testWidgets('MCK-01: a loss names the module it belongs to', (
+    tester,
+  ) async {
+    const lost = LateAnswers(notArrived: 2);
+    await _pump(
+      tester,
+      _cubit(
+        MockExamFinished(
+          resultId: 'r1',
+          result: _result(),
+          lost: lost,
+          lostModuleNo: 1,
+        ),
+      ),
+    );
+    expect(
+      find.text(MockCopy.inModule(1, LearningCopy.lateAnswers(lost)!)),
+      findsOneWidget,
     );
   });
 

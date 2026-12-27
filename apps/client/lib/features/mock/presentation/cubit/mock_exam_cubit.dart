@@ -49,6 +49,10 @@ class MockExamCubit extends Cubit<MockExamState> {
   bool _resyncing = false;
   Map<String, String> _accepted = {};
   LateAnswers _lost = LateAnswers.none;
+  int _lostModuleNo = 1;
+
+  /// Whether the break screen has shown [_lost].
+  bool _lostShown = false;
 
   bool _stale(int generation) => isClosed || generation != _generation;
 
@@ -99,7 +103,13 @@ class MockExamCubit extends Cubit<MockExamState> {
       case MockGapStage():
         _openGap(stage);
       case MockFinishedStage(:final resultId):
-        emit(MockExamFinished(resultId: resultId, lost: _lost));
+        emit(
+          MockExamFinished(
+            resultId: resultId,
+            lost: _lost,
+            lostModuleNo: _lostModuleNo,
+          ),
+        );
         await _loadResult(resultId, generation);
       case MockModuleStartedStage():
         // No payload yet: the next stage comes from session().
@@ -128,6 +138,8 @@ class MockExamCubit extends Cubit<MockExamState> {
       local: module.answers,
       unaccepted: saves.unaccepted,
     );
+    _lostModuleNo = module.module.moduleNo;
+    _lostShown = false;
   }
 
   /// Releases the running module's timers and queue before the next stage.
@@ -165,6 +177,10 @@ class MockExamCubit extends Cubit<MockExamState> {
       now: _now,
     )..show(module.questions.first.id);
     _clock = clock;
+    // A loss no break screen showed (the next module opened straight away).
+    final carried = !_lostShown && _lostModuleNo != module.moduleNo
+        ? _lost
+        : LateAnswers.none;
     _lost = LateAnswers.none;
     final accepted = <String, String>{};
     for (final entry in module.answers.entries) {
@@ -221,6 +237,8 @@ class MockExamCubit extends Cubit<MockExamState> {
           for (final entry in eliminated.entries)
             entry.key: Set<String>.unmodifiable(entry.value),
         }),
+        lost: carried,
+        lostModuleNo: _lostModuleNo,
       ),
     );
     _listen();
@@ -407,7 +425,11 @@ class MockExamCubit extends Cubit<MockExamState> {
     final current = _module;
     final saves = _saves;
     if (current != null && saves != null) {
-      emit(current.copyWith(unsaved: saves.isSaving));
+      emit(
+        current.copyWith(
+          unsaved: saves.isSaving || saves.unaccepted.isNotEmpty,
+        ),
+      );
     }
   }
 
@@ -560,6 +582,7 @@ class MockExamCubit extends Cubit<MockExamState> {
         lost: _lost,
       ),
     );
+    _lostShown = true;
     _listen();
   }
 
@@ -597,11 +620,13 @@ class MockExamCubit extends Cubit<MockExamState> {
         resultId: resultId,
         result: value,
         lost: _lost,
+        lostModuleNo: _lostModuleNo,
       ),
       Failure(:final error) => MockExamFinished(
         resultId: resultId,
         resultError: error,
         lost: _lost,
+        lostModuleNo: _lostModuleNo,
       ),
     });
   }
@@ -609,7 +634,13 @@ class MockExamCubit extends Cubit<MockExamState> {
   Future<void> retryResult() async {
     final current = state;
     if (isClosed || current is! MockExamFinished || current.loading) return;
-    emit(MockExamFinished(resultId: current.resultId, lost: current.lost));
+    emit(
+      MockExamFinished(
+        resultId: current.resultId,
+        lost: current.lost,
+        lostModuleNo: current.lostModuleNo,
+      ),
+    );
     await _loadResult(current.resultId, _generation);
   }
 

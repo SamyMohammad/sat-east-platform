@@ -9,10 +9,17 @@ import 'package:sat_east_client/features/mock/domain/repositories/mock_repositor
 /// Loads both module reviews of a finished mock and merges them into one
 /// report. A use case because it joins two repositories (ADR-007 §5).
 class LoadMockReport {
-  const LoadMockReport(this._mock, this._reviews);
+  const LoadMockReport(
+    this._mock,
+    this._reviews, {
+    this._numberTimeout = const Duration(seconds: 3),
+  });
 
   final MockRepository _mock;
   final AttemptReviewRepository _reviews;
+
+  /// How long the title-only mock number may hold the report back.
+  final Duration _numberTimeout;
 
   Future<Result<MockReport>> call(String groupId) async {
     final attempts = await _mock.moduleAttempts(groupId);
@@ -28,7 +35,9 @@ class LoadMockReport {
     if (found.length != 2 || first.length != 1 || second.length != 1) {
       return const Failure(AppError(ErrorCodes.internal));
     }
-    final number = _mockNumber(groupId);
+    final number = _mockNumber(
+      groupId,
+    ).timeout(_numberTimeout, onTimeout: () => null);
     final results = await Future.wait([
       _reviews.load(first.single.attemptId),
       _reviews.load(second.single.attemptId),

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -17,19 +19,36 @@ class MockNotices extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      BlocSelector<MockExamCubit, MockExamState, (String?, bool, bool)>(
+      BlocSelector<
+        MockExamCubit,
+        MockExamState,
+        (String?, bool, bool, LateAnswers, int)
+      >(
         selector: (state) => switch (state) {
           MockExamModule(
             :final saveError,
             :final submitError,
             :final submitting,
+            :final lost,
+            :final lostModuleNo,
           ) =>
-            (saveError?.code, submitError != null, submitting),
-          _ => (null, false, false),
+            (
+              saveError?.code,
+              submitError != null,
+              submitting,
+              lost,
+              lostModuleNo,
+            ),
+          _ => (null, false, false, LateAnswers.none, 1),
         },
         builder: (context, flags) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (LearningCopy.lateAnswers(flags.$4) case final line?)
+              AppBanner(
+                message: MockCopy.inModule(flags.$5, line),
+                kind: AppBannerKind.warning,
+              ),
             if (flags.$1 != null)
               AppBanner(
                 message: flags.$1 == ErrorCodes.invalidInput
