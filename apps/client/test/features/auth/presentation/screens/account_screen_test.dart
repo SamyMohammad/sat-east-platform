@@ -37,7 +37,9 @@ Future<void> _expandPassword(WidgetTester tester) async {
   final changePassword = find.text('Change password');
   await tester.ensureVisible(changePassword);
   await tester.tap(changePassword);
-  await tester.pumpAndSettle();
+  // Not pumpAndSettle: a busy button keeps spinning.
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 const _profile = MyProfile(fullName: 'Student Name', email: 's@example.com');
