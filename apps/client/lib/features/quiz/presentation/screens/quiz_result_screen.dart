@@ -52,10 +52,12 @@ class QuizResultScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s6,
             children: [
-              const AppIllustration(AppIllustrationName.quizRetry),
+              if (MediaQuery.sizeOf(context).height >= AppSize.shortWindow)
+                const AppIllustration(AppIllustrationName.quizRetry),
               _ResultBody(
                 topicId: topicId,
                 report: report,
+                topicTitle: topicTitle,
                 accessApp: accessApp,
               ),
             ],
@@ -86,6 +88,7 @@ class QuizResultScreen extends StatelessWidget {
                   child: _ResultBody(
                     topicId: topicId,
                     report: report,
+                    topicTitle: topicTitle,
                     accessApp: accessApp,
                   ),
                 ),
@@ -98,16 +101,19 @@ class QuizResultScreen extends StatelessWidget {
   }
 }
 
-/// Score, skills, the tip (pass) or retake line (fail), then the actions.
+/// Score and the actions under it, then the retake line (fail), the skills
+/// and the tip (pass).
 class _ResultBody extends StatelessWidget {
   const _ResultBody({
     required this.topicId,
     required this.report,
+    required this.topicTitle,
     required this.accessApp,
   });
 
   final String topicId;
   final QuizReport report;
+  final String? topicTitle;
   final bool? accessApp;
 
   @override
@@ -119,10 +125,12 @@ class _ResultBody extends StatelessWidget {
       spacing: AppSpace.s6,
       children: [
         QuizResultScore(report: report),
-        const Divider(),
-        if (report.skills.isNotEmpty)
-          SkillBreakdown(skills: report.skills, passMark: report.passMark),
-        if (weakest != null) QuizSkillTip(skillName: weakest.name),
+        _ResultActions(
+          topicId: topicId,
+          report: report,
+          topicTitle: topicTitle,
+          accessApp: accessApp,
+        ),
         if (!report.passed)
           Text(
             retakeAt == null
@@ -130,7 +138,19 @@ class _ResultBody extends StatelessWidget {
                 : QuizCopy.retake(_localTime(context, retakeAt)),
           ),
         if (_noAccess(accessApp, report)) const Text(LearningCopy.notAvailable),
-        _ResultActions(topicId: topicId, report: report, accessApp: accessApp),
+        if (report.skills.isNotEmpty) ...[
+          const Divider(),
+          SkillBreakdown(skills: report.skills, passMark: report.passMark),
+        ],
+        // Practice is per topic; there is no skill-only practice to open.
+        if (weakest != null)
+          QuizSkillTip(
+            skillName: weakest.name,
+            onPractise: () => context.go(
+              AppRoutes.practice(topicId),
+              extra: topicTitle,
+            ),
+          ),
       ],
     );
   }
@@ -140,11 +160,13 @@ class _ResultActions extends StatelessWidget {
   const _ResultActions({
     required this.topicId,
     required this.report,
+    required this.topicTitle,
     required this.accessApp,
   });
 
   final String topicId;
   final QuizReport report;
+  final String? topicTitle;
   final bool? accessApp;
 
   @override
@@ -156,9 +178,13 @@ class _ResultActions extends StatelessWidget {
     final compact =
         AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
         AppLayout.compact;
+    // After a fail, reviewing the answers is the next step.
     final buttons = [
       LoadingButton(
         expanded: compact,
+        variant: report.passed
+            ? AppButtonVariant.primary
+            : AppButtonVariant.secondary,
         label: needsActivation
             ? QuizCopy.enterActivationCode
             : noAccess
@@ -182,23 +208,28 @@ class _ResultActions extends StatelessWidget {
       ),
       LoadingButton(
         expanded: compact,
-        variant: AppButtonVariant.secondary,
+        variant: report.passed
+            ? AppButtonVariant.secondary
+            : AppButtonVariant.primary,
         label: QuizCopy.reviewAnswers,
-        onPressed: () =>
-            context.push<void>(AppRoutes.attemptReview(report.attemptId)),
+        onPressed: () => context.push<void>(
+          AppRoutes.attemptReview(report.attemptId),
+          extra: topicTitle,
+        ),
       ),
     ];
+    final ordered = report.passed ? buttons : buttons.reversed.toList();
     if (compact) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s3,
-        children: buttons,
+        children: ordered,
       );
     }
     return Wrap(
       spacing: AppSpace.s3,
       runSpacing: AppSpace.s3,
-      children: buttons,
+      children: ordered,
     );
   }
 }

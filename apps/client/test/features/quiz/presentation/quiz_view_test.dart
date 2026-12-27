@@ -34,6 +34,14 @@ void main() {
     expect(find.byType(AppSkeleton), findsOneWidget);
   });
 
+  testWidgets('PRC-03: the quiz can cross out a choice', (tester) async {
+    final cubit = _cubit(_running());
+    await _pump(tester, cubit);
+    await tester.ensureVisible(find.byTooltip('Cross out choice A'));
+    await tester.tap(find.byTooltip('Cross out choice A'));
+    verify(() => cubit.toggleEliminate('A')).called(1);
+  });
+
   testWidgets('MCK-01: the quiz still submits with "Submit quiz"', (
     tester,
   ) async {

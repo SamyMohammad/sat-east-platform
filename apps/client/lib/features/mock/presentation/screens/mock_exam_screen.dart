@@ -15,6 +15,7 @@ import 'package:sat_east_client/features/mock/presentation/widgets/mock_gap_view
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_module_view.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_notices.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_page_column.dart';
+import 'package:sat_east_client/features/mock/presentation/widgets/mock_reference_sheet.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_review_page.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -115,15 +116,17 @@ class MockExamView extends StatelessWidget {
           secondaryLabel: MockCopy.backToHub,
           onSecondary: () => context.go(AppRoutes.mockExams),
         ),
-        MockExamModule(:final reviewOpen) => Column(
-          children: [
-            const MockNotices(),
-            Expanded(
-              child: reviewOpen
-                  ? const MockReviewPage()
-                  : const MockModuleView(),
-            ),
-          ],
+        MockExamModule(:final reviewOpen) => MockReferenceHost(
+          child: Column(
+            children: [
+              const MockNotices(),
+              Expanded(
+                child: reviewOpen
+                    ? const MockReviewPage()
+                    : const MockModuleView(),
+              ),
+            ],
+          ),
         ),
         MockExamGap() => const MockGapView(),
         MockExamFinished() => const MockFinishedView(),

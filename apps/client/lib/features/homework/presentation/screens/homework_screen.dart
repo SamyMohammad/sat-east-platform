@@ -40,8 +40,11 @@ class HomeworkView extends StatelessWidget {
   Widget build(BuildContext context) =>
       BlocListener<HomeworkCubit, HomeworkState>(
         listener: (context, state) {
-          if (state case HomeworkSubmitted(:final report)) {
-            context.replace(AppRoutes.attemptReview(report.attemptId));
+          if (state case HomeworkSubmitted(:final report, :final title)) {
+            context.replace(
+              AppRoutes.attemptReview(report.attemptId),
+              extra: title,
+            );
           }
         },
         child: SafeArea(

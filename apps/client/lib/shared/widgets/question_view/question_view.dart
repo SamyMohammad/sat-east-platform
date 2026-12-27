@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
@@ -59,6 +57,7 @@ class QuestionView extends StatelessWidget {
     this.onReview,
     this.examBarTrailing,
     this.leaveLabel,
+    this.sidePanel,
   });
 
   final bool showNavigation;
@@ -76,6 +75,10 @@ class QuestionView extends StatelessWidget {
 
   /// Quiz mode: an extra action at the end of the exam bar.
   final Widget? examBarTrailing;
+
+  /// Quiz mode: a panel beside the question, under the exam bar. It sits
+  /// inside the keyboard shortcuts, so they keep working while it has focus.
+  final Widget? sidePanel;
   final String title;
   final QuestionData question;
   final QuestionViewMode mode;
@@ -108,14 +111,6 @@ class QuestionView extends StatelessWidget {
         : null;
   }
 
-  bool _supportsKeyboardUi(BuildContext context) =>
-      Env.isNativeDesktop ||
-      (kIsWeb &&
-          defaultTargetPlatform != TargetPlatform.android &&
-          defaultTargetPlatform != TargetPlatform.iOS &&
-          AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
-              AppLayout.expanded);
-
   @override
   Widget build(BuildContext context) {
     return ProtectedContent(
@@ -136,7 +131,8 @@ class QuestionView extends StatelessWidget {
           final prev = mode.backAction(onPrev);
           final mark = mode.markAction(onMark);
           final primary = showNavigation ? _checkAction ?? next : null;
-          final keyboardUi = showNavigation && _supportsKeyboardUi(context);
+          final keyboardUi =
+              showNavigation && QuestionShortcuts.supportsKeyboardUi(context);
           final help = keyboardUi
               ? QuestionShortcutsHelp.forActions(
                   choiceCount: labels.length,
@@ -201,7 +197,19 @@ class QuestionView extends StatelessWidget {
                     ),
                   )
                 else ...[
-                  Expanded(child: body),
+                  Expanded(
+                    // Always a row in a quiz, so opening the panel does not
+                    // remount the question.
+                    child: mode is QuizMode
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: body),
+                              ?sidePanel,
+                            ],
+                          )
+                        : body,
+                  ),
                   if (showNavigation) fixed(_footer(context, layout)),
                 ],
               ],

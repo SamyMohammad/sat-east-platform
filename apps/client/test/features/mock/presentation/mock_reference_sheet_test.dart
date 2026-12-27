@@ -78,4 +78,18 @@ void main() {
     expect(sources.toLowerCase(), contains('arc length'));
     expect(sources.toLowerCase(), contains('sector'));
   });
+
+  for (final (width, columns) in [(360.0, 1), (900.0, 2)]) {
+    testWidgets('MCK-01: formulas take $columns column(s) at $width', (
+      tester,
+    ) async {
+      await _pump(tester, width);
+      await tester.tap(find.text(MockCopy.reference));
+      await tester.pumpAndSettle();
+      final first = tester.getTopLeft(find.text('Circle')).dx;
+      final other = tester.getTopLeft(find.text('Special right triangles')).dx;
+      expect(other > first, columns == 2);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

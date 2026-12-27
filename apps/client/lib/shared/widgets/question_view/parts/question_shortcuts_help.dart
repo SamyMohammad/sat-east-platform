@@ -16,6 +16,29 @@ class QuestionShortcutsHelp extends StatelessWidget {
     required bool canGoNext,
     required bool typedAnswer,
     required String? primaryLabel,
+  }) => QuestionShortcutsHelp._(
+    linesFor(
+      choiceCount: choiceCount,
+      canSelect: canSelect,
+      canEliminate: canEliminate,
+      canMark: canMark,
+      canGoBack: canGoBack,
+      canGoNext: canGoNext,
+      typedAnswer: typedAnswer,
+      primaryLabel: primaryLabel,
+    ),
+  );
+
+  /// The shortcut descriptions, also listed before a mock starts.
+  static List<String> linesFor({
+    required int choiceCount,
+    required bool canSelect,
+    required bool canEliminate,
+    required bool canMark,
+    required bool canGoBack,
+    required bool canGoNext,
+    required bool typedAnswer,
+    required String? primaryLabel,
   }) {
     final (letters, digits) = switch (choiceCount) {
       0 || 1 => ('A', '1'),
@@ -38,7 +61,7 @@ class QuestionShortcutsHelp extends StatelessWidget {
         'Navigation and review shortcuts work outside the answer field.',
       );
     }
-    return QuestionShortcutsHelp._(lines);
+    return lines;
   }
 
   @override

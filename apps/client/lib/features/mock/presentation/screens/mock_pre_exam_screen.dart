@@ -17,6 +17,20 @@ import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_shortcuts.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_shortcuts_help.dart';
+
+/// The keys that work in a mock module.
+final List<String> _examShortcuts = QuestionShortcutsHelp.linesFor(
+  choiceCount: 4,
+  canSelect: true,
+  canEliminate: true,
+  canMark: true,
+  canGoBack: true,
+  canGoNext: true,
+  typedAnswer: true,
+  primaryLabel: 'Next',
+);
 
 /// Opens cold (reload, deep link): it loads the course itself, so the route
 /// carries no parameters.
@@ -140,6 +154,17 @@ class _Loaded extends StatelessWidget {
                       ),
                     ],
                   ),
+                if (QuestionShortcuts.supportsKeyboardUi(context)) ...[
+                  Text(
+                    MockCopy.shortcutsHeading,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  for (final line in [
+                    ..._examShortcuts,
+                    MockCopy.closeReferenceShortcut,
+                  ])
+                    Text(line, style: theme.textTheme.bodyMedium),
+                ],
               ],
             ),
           ),

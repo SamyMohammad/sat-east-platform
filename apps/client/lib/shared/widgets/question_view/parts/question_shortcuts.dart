@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/router/student_shortcuts.dart';
+import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/spr_input.dart';
 
 final class _SelectChoiceIntent extends Intent {
@@ -72,6 +75,15 @@ class QuestionShortcuts extends StatefulWidget {
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
   final VoidCallback? onPrimary;
+
+  /// Whether this device has the keyboard UI: shortcuts help and autofocus.
+  static bool supportsKeyboardUi(BuildContext context) =>
+      Env.isNativeDesktop ||
+      (kIsWeb &&
+          defaultTargetPlatform != TargetPlatform.android &&
+          defaultTargetPlatform != TargetPlatform.iOS &&
+          AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
+              AppLayout.expanded);
 
   static bool acceptsInput(BuildContext context) =>
       ModalRoute.of(context)?.isCurrent != false &&

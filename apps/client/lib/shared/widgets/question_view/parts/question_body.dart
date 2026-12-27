@@ -7,6 +7,7 @@ import 'package:sat_east_client/shared/widgets/question_view/parts/choice_list.d
 import 'package:sat_east_client/shared/widgets/question_view/parts/exercise_header.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/hint_panel.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/margin_note.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/mark_for_review_button.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/practice_question_layout.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_scroll.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/quiz_question_header.dart';
@@ -126,11 +127,20 @@ class QuestionBody extends StatelessWidget {
             marked: answer.marked,
             onMark: mode.markAction(onMark),
           ),
-          PracticeMode() || HomeworkMode() => ExerciseHeader(
-            label: question.label,
-            difficulty: question.difficulty,
-            skill: question.skill,
+          HomeworkMode() => Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpace.s2,
+            runSpacing: AppSpace.s2,
+            children: [
+              _exerciseHeader(),
+              MarkForReviewButton(
+                marked: answer.marked,
+                onMark: mode.markAction(onMark),
+              ),
+            ],
           ),
+          PracticeMode() => _exerciseHeader(),
         },
         MathText(
           question.stemMd,
@@ -183,6 +193,12 @@ class QuestionBody extends StatelessWidget {
       ),
     );
   }
+
+  Widget _exerciseHeader() => ExerciseHeader(
+    label: question.label,
+    difficulty: question.difficulty,
+    skill: question.skill,
+  );
 
   Widget _answerArea() {
     return switch (question.kind) {

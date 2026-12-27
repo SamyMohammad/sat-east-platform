@@ -86,7 +86,10 @@ class TopicView extends StatelessWidget {
                       context.push<void>(AppRoutes.homework(topicId)),
                     ),
                     onReport: (attemptId) => unawaited(
-                      context.push<void>(AppRoutes.attemptReview(attemptId)),
+                      context.push<void>(
+                        AppRoutes.attemptReview(attemptId),
+                        extra: title ?? topic.title,
+                      ),
                     ),
                     onNextTopic: (next) =>
                         context.go(AppRoutes.topic(next.id), extra: next.title),

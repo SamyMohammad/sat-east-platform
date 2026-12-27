@@ -1,5 +1,6 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/presentation/learning_copy.dart';
+import 'package:sat_east_client/shared/widgets/grouped_review.dart';
 
 /// English copy for the student mock exam screens.
 abstract final class MockCopy {
@@ -29,6 +30,9 @@ abstract final class MockCopy {
 
   static const preExamTitle = 'Before you start';
   static const preExamIntro = 'This mock follows the real test format.';
+  static const noCalculatorRule =
+      'There is no built-in calculator yet. Have your own ready, or open one '
+      'in another window; your exam stays open.';
   static const preExamRules = [
     'Two modules, 22 questions and 35 minutes each.',
     'The timer does not pause, even if you leave the page.',
@@ -36,7 +40,11 @@ abstract final class MockCopy {
     'There is a short break between the modules.',
     'Your second module depends on how you do in the first.',
     'You will see an estimated score range at the end.',
+    noCalculatorRule,
+    'A reference sheet with the formulas is in the exam bar.',
   ];
+  static const shortcutsHeading = 'Keyboard shortcuts';
+  static const closeReferenceShortcut = 'Esc: Close the reference sheet';
   static const phoneBanner =
       'A laptop or tablet works best for a full-length mock exam.';
   static const startModule1 = 'Start module 1';
@@ -87,8 +95,8 @@ abstract final class MockCopy {
     _ => 'Module 2 was chosen from your Module 1 result.',
   };
 
-  static String missedHeading(int n) => 'Incorrect or unanswered ($n)';
-  static String correctHeading(int n) => 'Correct ($n)';
+  static String missedHeading(int n) => GroupedReviewCopy.missed(n);
+  static String correctHeading(int n) => GroupedReviewCopy.correct(n);
   static String reportQuestion(int moduleNo, int number) =>
       'Module $moduleNo \u00b7 Question $number';
   static String question(int index) => 'Question ${index + 1}';

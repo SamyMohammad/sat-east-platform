@@ -21,6 +21,7 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_progress.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
+import 'package:sat_east_client/shared/widgets/grouped_review.dart';
 import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:sat_east_client/shared/widgets/review_question_card.dart';
 import 'package:sat_east_client/shared/widgets/skill_breakdown.dart';
@@ -162,7 +163,6 @@ class _Result extends StatelessWidget {
 
 /// The skills and question cards below the score, one list item each.
 List<Widget> _reportChildren(BuildContext context, MockReportState state) {
-  final text = Theme.of(context).textTheme;
   switch (state) {
     case MockReportLoading():
       return const [AppSkeleton(label: MockCopy.reportLoading)];
@@ -182,26 +182,12 @@ List<Widget> _reportChildren(BuildContext context, MockReportState state) {
       );
       return [
         if (report.skills.isNotEmpty) SkillBreakdown(skills: report.skills),
-        if (report.missed.isNotEmpty) ...[
-          Semantics(
-            header: true,
-            child: Text(
-              MockCopy.missedHeading(report.missed.length),
-              style: text.titleLarge,
-            ),
-          ),
-          ...report.missed.map(card),
-        ],
-        if (report.correct.isNotEmpty) ...[
-          Semantics(
-            header: true,
-            child: Text(
-              MockCopy.correctHeading(report.correct.length),
-              style: text.titleLarge,
-            ),
-          ),
-          ...report.correct.map(card),
-        ],
+        ...groupedReviewSections(
+          context,
+          missed: report.missed,
+          correct: report.correct,
+          card: card,
+        ),
       ];
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/attempts/answer_save_queue.dart';
 import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
+import 'package:sat_east_client/core/attempts/toggle_eliminated.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/time/ticker.dart';
@@ -77,12 +78,17 @@ class QuizCubit extends Cubit<QuizState> {
       for (final entry in session.answers.entries)
         if (entry.value.marked) entry.key,
     };
+    // The server does not return cross-outs; only unacknowledged ones survive.
+    final eliminated = <String, Set<String>>{};
     for (final entry in local.entries) {
       answers[entry.key] = entry.value.answer;
       if (entry.value.marked) {
         marked.add(entry.key);
       } else {
         marked.remove(entry.key);
+      }
+      if (entry.value.eliminated.isNotEmpty) {
+        eliminated[entry.key] = entry.value.eliminated;
       }
     }
     _saves = AnswerSaveQueue(
@@ -103,6 +109,7 @@ class QuizCubit extends Cubit<QuizState> {
         remaining: clock.remaining,
         answers: Map.unmodifiable(answers),
         marked: Set.unmodifiable(marked),
+        eliminated: Map.unmodifiable(eliminated),
       ),
     );
     _tickSub = _ticker(const Duration(seconds: 1)).listen((_) => _tick());
@@ -164,6 +171,23 @@ class QuizCubit extends Cubit<QuizState> {
     _record(next, id);
   }
 
+  /// Strikes a choice out, or restores it. The chosen answer cannot be struck.
+  void toggleEliminate(String label) {
+    final current = _editable;
+    if (current == null) return;
+    final question = current.session.questions[current.index];
+    if (question.kind != QuizKind.mcq ||
+        !question.choices.any((choice) => choice.label == label) ||
+        current.answers[question.id] == label) {
+      return;
+    }
+    final next = current.copyWith(
+      eliminated: toggleEliminated(current.eliminated, question.id, label),
+    );
+    emit(next);
+    _record(next, question.id);
+  }
+
   /// Persists the change before queueing the save, so a reload cannot lose it.
   void _record(QuizRunning next, String id) {
     _pending.put(
@@ -172,6 +196,7 @@ class QuizCubit extends Cubit<QuizState> {
       answer: next.answers[id],
       marked: next.marked.contains(id),
       timeMs: _clock?.timeMs(id) ?? 0,
+      eliminated: next.eliminated[id] ?? const {},
     );
     _saves?.enqueue(id);
   }
@@ -226,7 +251,7 @@ class QuizCubit extends Cubit<QuizState> {
       answer: answer,
       marked: current.marked.contains(id),
       timeMs: math.max(stored, clock.timeMs(id)),
-      eliminated: const [],
+      eliminated: (current.eliminated[id] ?? const <String>{}).toList()..sort(),
       clientSeq: seq,
     );
     if (result is Success<SaveOutcome>) {

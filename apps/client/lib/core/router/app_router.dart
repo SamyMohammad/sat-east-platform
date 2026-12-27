@@ -594,6 +594,10 @@ GoRouter createRouter({
                           state,
                           child: AttemptReviewScreen(
                             attemptId: state.pathParameters['attemptId']!,
+                            topicTitle: switch (state.extra) {
+                              final String t => t,
+                              _ => null,
+                            },
                           ),
                         ),
                       ),

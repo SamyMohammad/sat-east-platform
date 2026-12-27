@@ -22,11 +22,25 @@ class MockReviewPage extends StatelessWidget {
   const MockReviewPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      _ReviewBar(),
-      Expanded(child: _ReviewBody()),
-    ],
+  // Takes the focus the module view held, so Esc still reaches the reference
+  // panel's host.
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    skipTraversal: true,
+    child: Column(
+      children: [
+        const _ReviewBar(),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Expanded(child: _ReviewBody()),
+              ?MockReferenceHost.panelOf(context),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 

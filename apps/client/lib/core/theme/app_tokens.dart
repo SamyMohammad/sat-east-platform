@@ -156,6 +156,21 @@ abstract final class AppSize {
   static const double builderStepInline = 320;
   static const double builderMeterBelow = 640;
   static const double builderSplitMinHeight = 600;
+
+  /// Window height below which the quiz result drops its illustration and
+  /// compacts the pass band, so the actions stay in view.
+  static const double shortWindow = 800;
+
+  /// Pass-band visual width on a short window.
+  static const double unlockWidthShort = 80;
+
+  /// Mock reference sheet: the side panel, the window width from which it
+  /// opens beside the question, the dialog below that, and the content width
+  /// from which the formulas take two columns.
+  static const double referencePanel = 360;
+  static const double referencePanelFrom = 1000;
+  static const double referenceDialog = 640;
+  static const double referenceTwoColumns = 520;
 }
 
 enum AppLayout {

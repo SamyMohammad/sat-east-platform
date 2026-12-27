@@ -89,6 +89,7 @@ class MockModuleView extends StatelessWidget {
               onToggleTimer: cubit.toggleTimer,
               onReview: busy ? null : cubit.openReview,
               examBarTrailing: const MockReferenceButton(),
+              sidePanel: MockReferenceHost.panelOf(context),
             ),
           );
         },

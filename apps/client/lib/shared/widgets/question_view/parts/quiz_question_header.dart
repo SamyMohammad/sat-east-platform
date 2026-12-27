@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:sat_east_client/core/theme/app_colors.dart';
-import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/mark_for_review_button.dart';
 
 /// Quiz question header: number badge and a "Mark for review" toggle.
 class QuizQuestionHeader extends StatelessWidget {
@@ -53,33 +53,7 @@ class QuizQuestionHeader extends StatelessWidget {
             ),
             const SizedBox(width: AppSpace.s2),
             Flexible(
-              child: Semantics(
-                toggled: marked,
-                button: true,
-                child: OutlinedButton.icon(
-                  onPressed: onMark,
-                  icon: Icon(
-                    marked ? AppIcons.bookmarked : AppIcons.bookmark,
-                    size: AppSize.iconSmall,
-                  ),
-                  label: Text(
-                    marked ? 'Marked for review' : 'Mark for review',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: marked ? colors.ink : scheme.onSurface,
-                    backgroundColor: marked ? colors.brandWash : null,
-                    minimumSize: const Size(0, AppSize.examToggleHeight),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s2,
-                      vertical:
-                          (AppSize.examToggleHeight - AppSize.iconSmall) / 2,
-                    ),
-                  ),
-                ),
-              ),
+              child: MarkForReviewButton(marked: marked, onMark: onMark),
             ),
           ],
         ),

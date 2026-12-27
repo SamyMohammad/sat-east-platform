@@ -46,6 +46,7 @@ abstract final class QuizCopy {
       'Enter an activation code to open the next topic.';
 
   static const tipLead = 'One thing to tighten:';
+  static const practiseTopic = 'Practise this topic';
 
   static String tip(String skill) => ' $skill. Practise this skill next.';
 

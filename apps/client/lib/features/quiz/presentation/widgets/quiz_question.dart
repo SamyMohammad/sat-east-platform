@@ -77,6 +77,7 @@ class QuizQuestionView extends StatelessWidget {
                 ? state.answers[question.id] ?? ''
                 : '',
             marked: state.marked.contains(question.id),
+            eliminated: state.eliminated[question.id] ?? const {},
           ),
           onBack: state.submitting
               ? null
@@ -85,6 +86,8 @@ class QuizQuestionView extends StatelessWidget {
           onSelect: state.submitting ? null : cubit.select,
           onSprChanged: state.submitting ? null : cubit.sprChanged,
           onMark: state.submitting ? null : cubit.toggleMark,
+          onEliminate: state.submitting ? null : cubit.toggleEliminate,
+          onRestore: state.submitting ? null : cubit.toggleEliminate,
           onJumpTo: state.submitting ? null : cubit.goTo,
           onNext: state.submitting ? null : cubit.next,
           onPrev: state.submitting ? null : cubit.prev,

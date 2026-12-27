@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/attempts/attempt_question.dart';
 import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/attempts/save_outcome.dart';
+import 'package:sat_east_client/core/attempts/toggle_eliminated.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/time/ticker.dart';
@@ -302,15 +303,9 @@ class MockExamCubit extends Cubit<MockExamState> {
         current.answers[question.id] == label) {
       return;
     }
-    final labels = Set<String>.of(current.eliminated[question.id] ?? const {});
-    if (!labels.remove(label)) labels.add(label);
-    final map = Map<String, Set<String>>.of(current.eliminated);
-    if (labels.isEmpty) {
-      map.remove(question.id);
-    } else {
-      map[question.id] = Set.unmodifiable(labels);
-    }
-    final next = current.copyWith(eliminated: Map.unmodifiable(map));
+    final next = current.copyWith(
+      eliminated: toggleEliminated(current.eliminated, question.id, label),
+    );
     emit(next);
     _record(next, question.id);
   }

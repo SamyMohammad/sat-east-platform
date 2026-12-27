@@ -37,23 +37,27 @@ class QuizPassBand extends StatelessWidget {
     final wide =
         AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
         AppLayout.expanded;
+    final short = MediaQuery.sizeOf(context).height < AppSize.shortWindow;
     final next = report.nextNeedsAccess ? null : report.nextTopic;
     final lede = next != null
         ? QuizCopy.nextOpenLede
         : report.nextNeedsAccess && !(accessApp ?? Env.isAccessApp)
         ? QuizCopy.nextNeedsAccessLede
         : null;
-    final visualWidth = wide ? AppSize.unlockWidthWide : AppSize.unlockWidth;
+    final visualWidth = short
+        ? AppSize.unlockWidthShort
+        : wide
+        ? AppSize.unlockWidthWide
+        : AppSize.unlockWidth;
     return BandSurface(
-      padding: wide
-          ? const EdgeInsets.symmetric(
-              horizontal: AppSpace.s8,
-              vertical: AppSpace.s16,
-            )
-          : const EdgeInsets.symmetric(
-              horizontal: AppSpace.s4,
-              vertical: AppSpace.s8,
-            ),
+      padding: EdgeInsets.symmetric(
+        horizontal: wide ? AppSpace.s8 : AppSpace.s4,
+        vertical: short
+            ? AppSpace.s4
+            : wide
+            ? AppSpace.s16
+            : AppSpace.s8,
+      ),
       child: Column(
         children: [
           if (next != null)
@@ -77,7 +81,9 @@ class QuizPassBand extends StatelessWidget {
             child: Text(
               QuizCopy.passedHeading(topicTitle),
               textAlign: TextAlign.center,
-              style: wide ? AppType.pageTitleDesktop : AppType.pageTitle,
+              style: wide && !short
+                  ? AppType.pageTitleDesktop
+                  : AppType.pageTitle,
             ),
           ),
           if (next != null) ...[

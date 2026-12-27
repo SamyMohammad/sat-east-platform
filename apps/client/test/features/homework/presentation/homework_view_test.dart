@@ -5,6 +5,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/homework/data/datasources/homework_remote_data_source.dart';
 import 'package:sat_east_client/features/homework/data/repositories/homework_repository_impl.dart';
 import 'package:sat_east_client/features/homework/presentation/cubit/homework_cubit.dart';
+import 'package:sat_east_client/features/homework/presentation/cubit/homework_state.dart';
 import 'package:sat_east_client/features/homework/presentation/screens/homework_screen.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_view.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_view_mode.dart';
@@ -57,6 +58,40 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('PRC-05: the Mark button toggles the homework mark', (
+    tester,
+  ) async {
+    final cubit = HomeworkCubit(
+      HomeworkRepositoryImpl(
+        HomeworkRemoteDataSource(
+          (FakeRpc()..response = homeworkPayload()).call,
+        ),
+      ),
+      () => DateTime.utc(2026),
+      (_) => const Stream<void>.empty(),
+      InMemoryPendingAnswers(),
+    );
+    addTearDown(cubit.close);
+    await cubit.start('t1');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: const HomeworkView(topicId: 't1'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    cubit.goTo(1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark for review'));
+    await tester.pumpAndSettle();
+    expect((cubit.state as HomeworkRunning).marked, {'q1', 'q2'});
+  });
+
   testWidgets('PRC-02: failed homework start shows actionable copy', (
     tester,
   ) async {

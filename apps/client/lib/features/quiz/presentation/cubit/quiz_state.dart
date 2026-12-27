@@ -30,6 +30,7 @@ final class QuizRunning extends QuizState {
     this.index = 0,
     this.answers = const {},
     this.marked = const {},
+    this.eliminated = const {},
     this.timerHidden = false,
     this.saveError,
     this.submitError,
@@ -41,6 +42,9 @@ final class QuizRunning extends QuizState {
   final int index;
   final Map<String, String?> answers;
   final Set<String> marked;
+
+  /// Crossed-out choice labels per question id.
+  final Map<String, Set<String>> eliminated;
   final Duration remaining;
   final bool timerHidden;
   final AppError? saveError;
@@ -54,6 +58,7 @@ final class QuizRunning extends QuizState {
     int? index,
     Map<String, String?>? answers,
     Set<String>? marked,
+    Map<String, Set<String>>? eliminated,
     Duration? remaining,
     bool? timerHidden,
     AppError? saveError,
@@ -67,6 +72,7 @@ final class QuizRunning extends QuizState {
     index: index ?? this.index,
     answers: answers ?? this.answers,
     marked: marked ?? this.marked,
+    eliminated: eliminated ?? this.eliminated,
     remaining: remaining ?? this.remaining,
     timerHidden: timerHidden ?? this.timerHidden,
     saveError: clearSaveError ? null : saveError ?? this.saveError,
@@ -81,6 +87,7 @@ final class QuizRunning extends QuizState {
     index,
     answers,
     marked,
+    eliminated,
     remaining,
     timerHidden,
     saveError,

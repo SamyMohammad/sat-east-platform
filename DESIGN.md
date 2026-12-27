@@ -451,7 +451,7 @@ The spec draft listed different values for tertiary ink, correct, incorrect and 
 **Character:** Lexend's wide, open forms read well at small sizes and suit long practice sessions. Semibold (600) labels and titles over regular (400) body give hierarchy without heavy contrast.
 
 ### Hierarchy
-- **Display score** (400, 57px) is for quiz results. Practice uses `displaySmall` (36px) for the first-try score and makes See next step the primary summary action.
+- **Display score** (400, 57px) is for quiz results. Practice uses `displaySmall` (36px) for the first-try score and makes See next step the primary summary action. The result actions sit directly under it.
 - **Headline** (600, 32 / 28 / 24px): screen greeting and course page title / screen titles / card titles (`headlineSmall` on `CourseCard`).
 - **Title** (600, 22 / 16 / 14px): section heads, list-row titles, dock verdict. The shell wordmark name is `titleSmall` at 700.
 - **Stem** (`AppType.stem`, 500, 22px desktop; `stemCompact` 19px phone, line height 1.5, tracking -1%): question stems only.
@@ -548,7 +548,7 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 - Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`). The Windows title bar follows this choice. System uses the Windows app theme.
 
 ### Band surface (`BandSurface`)
-The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, offset -1px) and a soft radial glow (`bandGlow`, 560px, centred 100px in from the right edge and 20px down). Text on it uses `bandInk` / `bandInk2`, accents use `bandAccent`. Graph-paper appears only inside the band, plus a faint `tintGrid` on page heads (course map, skills). Never on cards, lists or the question area.
+The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, offset -1px) and a soft radial glow (`bandGlow`, 560px, centred 100px in from the right edge and 20px down). Text on it uses `bandInk` / `bandInk2`, accents use `bandAccent`. Graph-paper appears only inside the band, plus a faint `tintGrid` on page heads (course map, skills). Never on cards, lists or the question area. On windows under 800px high the quiz-pass band is compact (about 200px: 16px vertical padding, an 80px visual).
 
 ### Rising curve (`RisingCurveProgress`)
 The landing hero's rising curve as a progress meter: solid to the fraction (`bandAccent` on the band, `rail` on a surface), dashed remainder, a dot at the fraction. It draws once from 0 to the fraction and renders the end state under reduced motion. The meaning goes in the `semanticLabel` ("9 of 40 topics passed") and in text beside it.

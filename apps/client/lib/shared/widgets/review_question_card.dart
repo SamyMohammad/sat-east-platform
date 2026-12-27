@@ -5,6 +5,7 @@ import 'package:sat_east_client/core/math_render/math_text.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/shared/widgets/choice_tile.dart';
 
 const _myAnswer = 'My answer';
 const _correctAnswer = 'Correct answer';
@@ -25,6 +26,21 @@ class ReviewQuestionCard extends StatelessWidget {
   final ReviewQuestion question;
   final String label;
   final bool keysVisible;
+
+  bool _isChoice(String? answer) =>
+      question.choices.any((choice) => choice.label == answer);
+
+  ChoiceTileState _choiceState(String label) {
+    if (label == question.myAnswer) {
+      return question.isCorrect
+          ? ChoiceTileState.yourAnswerCorrect
+          : ChoiceTileState.yourAnswerWrong;
+    }
+    return keysVisible && label == question.key
+        ? ChoiceTileState.correctAnswer
+        : ChoiceTileState.reviewOther;
+  }
+
   @override
   Widget build(BuildContext context) => Card(
     color: context.appColors.surface,
@@ -42,7 +58,15 @@ class ReviewQuestionCard extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.titleMedium),
           MathText(question.stemMd),
           for (final choice in question.choices)
-            MathText('${choice.label}. ${choice.bodyMd}'),
+            ChoiceTile(
+              letter: choice.label,
+              content: choice.bodyMd,
+              state: _choiceState(choice.label),
+              stackStatus:
+                  AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
+                  AppLayout.compact,
+              animateStatus: false,
+            ),
           Semantics(
             liveRegion: true,
             child: Row(
@@ -68,11 +92,14 @@ class ReviewQuestionCard extends StatelessWidget {
               ],
             ),
           ),
-          _ReviewDetailRow(
-            label: _myAnswer,
-            value: question.myAnswer ?? _unanswered,
-          ),
-          if (question.key case final key? when keysVisible)
+          // A choice is marked in place; the rows cover what no tile can
+          // show (typed answers, no answer).
+          if (!_isChoice(question.myAnswer))
+            _ReviewDetailRow(
+              label: _myAnswer,
+              value: question.myAnswer ?? _unanswered,
+            ),
+          if (question.key case final key? when keysVisible && !_isChoice(key))
             _ReviewDetailRow(label: _correctAnswer, value: key),
           if (question.explanationMd case final explanation? when keysVisible)
             _ReviewDetailRow(label: _explanation, value: explanation),
