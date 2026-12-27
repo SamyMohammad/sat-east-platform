@@ -28,7 +28,11 @@ final class MockReport extends Equatable {
     required this.missed,
     required this.correct,
     required this.keysVisible,
+    this.mockNumber,
   });
+
+  /// The mock's rank on the hub ("Mock exam 2"), when it could be read.
+  final int? mockNumber;
 
   final List<SkillResult> skills;
 
@@ -38,15 +42,16 @@ final class MockReport extends Equatable {
   final bool keysVisible;
 
   @override
-  List<Object?> get props => [skills, missed, correct, keysVisible];
+  List<Object?> get props => [skills, missed, correct, keysVisible, mockNumber];
 }
 
 /// Merges the two module reviews: skills summed by code and sorted by name
 /// then code (the server's order); questions split into missed and correct,
 /// each ordered by module then position.
 MockReport buildMockReport(
-  List<({int moduleNo, AttemptReview review})> modules,
-) {
+  List<({int moduleNo, AttemptReview review})> modules, {
+  int? mockNumber,
+}) {
   final ordered = [...modules]
     ..sort((a, b) => a.moduleNo.compareTo(b.moduleNo));
   final missed = <MockReportQuestion>[];
@@ -87,5 +92,6 @@ MockReport buildMockReport(
     missed: List.unmodifiable(missed),
     correct: List.unmodifiable(correct),
     keysVisible: keysVisible,
+    mockNumber: mockNumber,
   );
 }

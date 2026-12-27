@@ -19,7 +19,7 @@ class AuthRepositoryImpl implements AuthRepository {
   AppUser? get currentUser => _remote.currentUser;
 
   @override
-  Future<AppUser?> getCurrentUser() => _remote.getCurrentUser();
+  Future<Result<AppUser?>> getCurrentUser() => _remote.getCurrentUser();
 
   @override
   Stream<AppUser?> get userChanges => _remote.userChanges;
@@ -32,6 +32,17 @@ class AuthRepositoryImpl implements AuthRepository {
     String email, {
     String? captchaToken,
   }) => _remote.requestPasswordReset(email, captchaToken: captchaToken);
+
+  @override
+  Future<Result<void>> resendConfirmation(
+    String email, {
+    String? captchaToken,
+    String? returnTo,
+  }) => _remote.resendConfirmation(
+    email,
+    captchaToken: captchaToken,
+    returnTo: returnTo,
+  );
 
   @override
   Future<Result<void>> updatePassword(String password) =>

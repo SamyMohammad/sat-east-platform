@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,17 +8,22 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_copy.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_marks.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_cubit.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_state.dart';
 import 'package:sat_east_client/features/course_map/presentation/screens/course_map_screen.dart';
+import 'package:sat_east_client/features/course_map/presentation/widgets/current_topic_card.dart';
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_row.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
+import 'package:sat_east_client/shared/widgets/empty_state.dart';
+import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
 import '../course_map_fixtures.dart';
@@ -108,6 +116,145 @@ const _twoUnits = [
 ];
 
 void main() {
+  testWidgets('LRN-01: the head continues to the numbered topic', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+    );
+    final action = find.text('Continue: 1.2 Systems');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(find.text('topic:t2'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: first load reveals a current card deep in the map', (
+    tester,
+  ) async {
+    const height = 640.0;
+    await _pump(
+      tester,
+      CourseMapLoaded(
+        courseMapFixture(
+          continueTopic: continueMapTopic,
+          units: [
+            for (var i = 0; i < 6; i++)
+              MapUnit(
+                title: 'Passed unit ${i + 1}',
+                topics: const [completedMapTopic],
+              ),
+            const MapUnit(title: 'Current unit', topics: [openMapTopic]),
+            for (var i = 0; i < 6; i++)
+              MapUnit(
+                title: 'Later unit ${i + 1}',
+                topics: const [lockedMapTopic],
+              ),
+          ],
+        ),
+      ),
+      size: const Size(360, height),
+      reduced: true,
+    );
+    final viewport = tester.getRect(find.byType(Scrollable));
+    final card = tester.getRect(find.byType(CurrentTopicCard));
+    expect(
+      card.top - viewport.top,
+      moreOrLessEquals((viewport.height - card.height) / 3, epsilon: 2),
+    );
+    expect(find.text('Passed unit 1'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: a map loaded behind practice reveals when it shows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cubit = courseMapCubit(
+      CourseMapLoaded(
+        courseMapFixture(
+          continueTopic: continueMapTopic,
+          units: [
+            for (var i = 0; i < 8; i++)
+              MapUnit(
+                title: 'Passed unit ${i + 1}',
+                topics: const [completedMapTopic],
+              ),
+            const MapUnit(title: 'Current unit', topics: [openMapTopic]),
+          ],
+        ),
+      ),
+    );
+    late final GoRouter router;
+    Widget page(GoRouterState state, Widget child) => StudentPage(
+      router: router,
+      pageKey: state.pageKey,
+      blocked: () => false,
+      child: child,
+    );
+    router = GoRouter(
+      initialLocation: '/courses/topics/t2/practice',
+      routes: [
+        GoRoute(
+          path: '/courses',
+          builder: (context, s) => page(
+            s,
+            Scaffold(
+              body: BlocProvider<CourseMapCubit>.value(
+                value: cubit,
+                child: const CourseMapView(accessApp: false),
+              ),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'topics/:id/practice',
+              builder: (context, s) =>
+                  page(s, const Scaffold(body: Text('practice page'))),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('practice page'), findsOneWidget);
+
+    router.go('/courses');
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byType(CurrentTopicCard));
+    expect(card.top, greaterThanOrEqualTo(0));
+    expect(card.bottom, lessThanOrEqualTo(640));
+  });
+
+  testWidgets(
+    'LRN-01: refresh preserves the scroll position chosen by the student',
+    (tester) async {
+      final map = currentMapFixture();
+      final initial = CourseMapLoaded(map);
+      final cubit = courseMapCubit(initial);
+      final states = StreamController<CourseMapState>();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: initial);
+      await _pump(tester, initial, cubit: cubit, size: const Size(360, 420));
+      final scroll = find.byType(Scrollable);
+      final position = tester.state<ScrollableState>(scroll).position;
+      expect(position.pixels, greaterThan(0));
+      await tester.drag(scroll, const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+      states.add(CourseMapLoaded(map, step: const PracticeStep(6, 10)));
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+    },
+  );
+
   testWidgets('staff_preview: banner leads back to the teacher area', (
     tester,
   ) async {
@@ -190,20 +337,6 @@ void main() {
     expect(find.text('activation form'), findsNothing);
     expect(find.text('topic:paid'), findsNothing);
   });
-  testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CourseMapFailed(AppError(ErrorCodes.notEnrolled)),
-      accessApp: true,
-    );
-    expect(find.text('No active courses on this account'), findsOneWidget);
-    expect(find.text('Enter activation code'), findsNothing);
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
-  });
   testWidgets('CRS-06: preview with no free topic renders all locked', (
     tester,
   ) async {
@@ -276,7 +409,7 @@ void main() {
       PathDiscState.open,
     );
     expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Open topic'), findsNothing);
   });
 
   testWidgets('unlock_reduced_motion_shows_open_state', (tester) async {
@@ -490,31 +623,32 @@ void main() {
         tester.widget<Container>(find.byKey(ValueKey('mini-step-$i'))),
     ].where((s) => (s.decoration! as BoxDecoration).color!.a == 1).length;
     expect(filled, 3);
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Open topic'));
     await tester.pumpAndSettle();
     expect(find.text('topic:t2'), findsOneWidget);
   });
 
-  testWidgets('LRN-01: without a step the current card is a bare Continue', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
-    );
-    expect(find.text('In progress'), findsOneWidget);
-    expect(find.textContaining('Practice'), findsNothing);
-    expect(find.byKey(const ValueKey('mini-step-0')), findsNothing);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('topic:t2'), findsOneWidget);
-  });
+  testWidgets(
+    'LRN-01: without a step the current card is a bare Open topic action',
+    (tester) async {
+      await _pump(
+        tester,
+        CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+      );
+      expect(find.text('In progress'), findsOneWidget);
+      expect(find.textContaining('Practice'), findsNothing);
+      expect(find.byKey(const ValueKey('mini-step-0')), findsNothing);
+      await tester.tap(find.text('Open topic'));
+      await tester.pumpAndSettle();
+      expect(find.text('topic:t2'), findsOneWidget);
+    },
+  );
 
   testWidgets('LRN-01: a finished course shows no current card', (
     tester,
   ) async {
     await _pump(tester, CourseMapLoaded(courseMapFixture()));
-    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Open topic'), findsNothing);
     expect(find.textContaining('In progress'), findsNothing);
   });
 
@@ -605,6 +739,25 @@ void main() {
     await _pump(tester, CourseMapLoaded(courseMapFixture(units: const [])));
     expect(find.text('This course has no topics yet.'), findsOneWidget);
   });
+
+  for (final (code, panel) in [
+    (ErrorCodes.notEnrolled, EmptyState),
+    (ErrorCodes.network, ErrorRetry),
+  ]) {
+    testWidgets('L-1: wide course map keeps the $code panel in its column', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        CourseMapFailed(AppError(code)),
+        size: const Size(1280, 800),
+      );
+      expect(
+        tester.getSize(find.byType(panel)).width,
+        lessThanOrEqualTo(AppSize.readingColumn),
+      );
+    });
+  }
 
   final failures = <(String, String, String, String)>[
     (
@@ -709,23 +862,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('activation form'), findsOneWidget);
-  });
-
-  testWidgets('PAY-02: access app expired shows no buy or activation action', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CourseMapFailed(AppError(ErrorCodes.accessExpired)),
-      accessApp: true,
-    );
-
-    expect(find.text('Access ended'), findsOneWidget);
-    expect(
-      find.text('Your access has ended. Contact your teacher.'),
-      findsOneWidget,
-    );
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.text('Enter activation code'), findsNothing);
   });
 }

@@ -33,6 +33,21 @@ class MockRepositoryImpl implements MockRepository {
   }
 
   @override
+  Future<Result<SatAbsence>> satAbsence() async =>
+      switch (await listEnrollments()) {
+        Failure(:final error) => Failure(error),
+        Success(:final value) => Success(_absenceOf(value)),
+      };
+
+  SatAbsence _absenceOf(List<MyEnrollment> enrollments) {
+    if (enrollments.isEmpty) return SatAbsence.none;
+    final ended =
+        enrollments.any((e) => e.courseCode == _satCode && e.isExpired) ||
+        enrollments.every((e) => e.isExpired);
+    return ended ? SatAbsence.ended : SatAbsence.otherCourse;
+  }
+
+  @override
   Future<Result<MockHub>> hub(String courseId) => _remote.hub(courseId);
 
   @override

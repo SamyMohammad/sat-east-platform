@@ -7,12 +7,17 @@ import 'package:sat_east_client/features/auth/domain/entities/sign_up_outcome.da
 
 abstract interface class AuthRepository {
   AppUser? get currentUser;
-  Future<AppUser?> getCurrentUser();
+  Future<Result<AppUser?>> getCurrentUser();
   Stream<AppUser?> get userChanges;
   Stream<void> get passwordRecovery;
   Future<Result<void>> requestPasswordReset(
     String email, {
     String? captchaToken,
+  });
+  Future<Result<void>> resendConfirmation(
+    String email, {
+    String? captchaToken,
+    String? returnTo,
   });
   Future<Result<void>> updatePassword(String password);
   Future<Result<MyProfile>> getMyProfile();

@@ -1,12 +1,16 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
@@ -137,12 +141,32 @@ void main() {
     expect(find.byType(MockExamScreen), findsOneWidget);
     router.go(AppRoutes.mockExams);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(MockCopy.leaveButton));
+    await tester.tap(find.text(MockCopy.leaveButton).last);
     await tester.pumpAndSettle();
     expect(_path(router), AppRoutes.mockExams);
     expect(find.byType(MockExamScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'MCK-01: Alt+Left on a mock run asks before leaving',
+    (
+      tester,
+    ) async {
+      _registerExamCubit(_module);
+      final router = await _pumpRun(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.text(MockCopy.leaveTitle), findsOneWidget);
+      await tester.tap(find.text(MockCopy.keepGoing));
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.mockRun(fakeGroupId));
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('MCK-01: back from the question view asks first', (
     tester,
@@ -152,9 +176,39 @@ void main() {
     tester.widget<QuestionView>(find.byType(QuestionView)).onBack!();
     await tester.pumpAndSettle();
     expect(find.text(MockCopy.leaveTitle), findsOneWidget);
-    await tester.tap(find.text(MockCopy.leaveButton));
+    await tester.tap(find.text(MockCopy.leaveButton).last);
     await tester.pumpAndSettle();
     expect(_path(router), AppRoutes.mockExams);
+  });
+
+  testWidgets('MCK-01: the exam bar Leave item asks, then leaves', (
+    tester,
+  ) async {
+    _registerExamCubit(_module);
+    final router = await _pumpRun(tester);
+    await tester.tap(find.text(MockCopy.leaveButton).last);
+    await tester.pumpAndSettle();
+    expect(find.text(MockCopy.leaveTitle), findsOneWidget);
+    await tester.tap(find.text(MockCopy.leaveButton).last);
+    await tester.pumpAndSettle();
+    expect(_path(router), AppRoutes.mockExams);
+  });
+
+  testWidgets('MCK-01: a window close asks during a module', (tester) async {
+    final guard = ExitGuard();
+    getIt.registerSingleton<ExitGuard>(guard);
+    addTearDown(() => getIt.unregister<ExitGuard>());
+    _registerExamCubit(_module);
+    await _pumpRun(tester);
+    final close = guard.canExit();
+    await tester.pumpAndSettle();
+    expect(find.text(LearningCopy.leaveSavedBody), findsOneWidget);
+    expect(await guard.canExit(), isFalse);
+    await tester.pumpAndSettle();
+    expect(find.text(MockCopy.leaveTitle), findsOneWidget);
+    await tester.tap(find.text(MockCopy.keepGoing));
+    await tester.pumpAndSettle();
+    expect(await close, isFalse);
   });
 
   testWidgets('MCK-01: leaving a finished run does not ask', (tester) async {

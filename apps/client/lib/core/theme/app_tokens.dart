@@ -41,6 +41,7 @@ abstract final class AppStroke {
 abstract final class AppOpacity {
   /// Text of a crossed-out choice.
   static const double eliminated = 0.6;
+  static const double focusWash = 0.12;
 }
 
 abstract final class AppSize {
@@ -68,6 +69,9 @@ abstract final class AppSize {
 
   /// Max width of the sign-in / sign-up / device-gate card.
   static const double authCard = 400;
+
+  /// From this width the auth screens show the welcome pane beside the form.
+  static const double authWide = 960;
   static const double skeletonLabel = 12;
   static const double skeletonBody = 20;
   static const double skeletonLabelFraction = 0.3;
@@ -155,6 +159,21 @@ abstract final class AppSize {
   static const double builderStepInline = 320;
   static const double builderMeterBelow = 640;
   static const double builderSplitMinHeight = 600;
+
+  /// Window height below which the quiz result drops its illustration and
+  /// compacts the pass band, so the actions stay in view.
+  static const double shortWindow = 800;
+
+  /// Pass-band visual width on a short window.
+  static const double unlockWidthShort = 80;
+
+  /// Mock reference sheet: the side panel, the window width from which it
+  /// opens beside the question, the dialog below that, and the content width
+  /// from which the formulas take two columns.
+  static const double referencePanel = 360;
+  static const double referencePanelFrom = 1000;
+  static const double referenceDialog = 640;
+  static const double referenceTwoColumns = 520;
 }
 
 enum AppLayout {
@@ -165,6 +184,12 @@ enum AppLayout {
   /// Content width from which a master-detail screen shows both panes; below
   /// it the detail opens as its own page.
   static const double splitPane = 840;
+
+  double get gutter => switch (this) {
+    compact => AppSpace.s4,
+    medium => AppSpace.s6,
+    expanded => AppSpace.s8,
+  };
 
   static AppLayout forWidth(double width) {
     if (width <= 600) return compact;

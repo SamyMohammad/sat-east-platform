@@ -70,6 +70,8 @@ void main() {
     expect(find.text(MockCopy.unlockHint(12, 7)), findsOneWidget);
     expect(find.text(MockCopy.resume), findsOneWidget);
     expect(find.text(MockCopy.viewReport), findsOneWidget);
+    // The blocked form says why it has no Start button.
+    expect(find.textContaining('Finish Mock exam '), findsOneWidget);
     // An unfinished run is resumed before anything new can start.
     expect(find.text(MockCopy.start), findsNothing);
     expect(tester.takeException(), isNull);

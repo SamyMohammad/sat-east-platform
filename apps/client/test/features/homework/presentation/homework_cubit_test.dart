@@ -98,6 +98,31 @@ void main() {
       expect(repo.saves[1].marked, isFalse);
     },
   );
+  test('PRC-05: selecting a crossed-out choice restores it', () async {
+    await cubit.start('t1');
+    cubit
+      ..eliminate('A')
+      ..eliminate('B')
+      ..select('A');
+    await Future<void>.delayed(Duration.zero);
+    final state = cubit.state as HomeworkRunning;
+    expect(state.answers['q1'], 'A');
+    expect(state.eliminated, {
+      'q1': {'B'},
+    });
+    expect(repo.saves.last.answer, 'A');
+    expect(repo.saves.last.eliminated, ['B']);
+  });
+  test('PRC-05: reselecting a crossed-out answer restores it', () async {
+    await cubit.start('t1');
+    cubit.eliminate('B');
+    await Future<void>.delayed(Duration.zero);
+    cubit.select('B');
+    await Future<void>.delayed(Duration.zero);
+    expect((cubit.state as HomeworkRunning).eliminated, isEmpty);
+    expect(repo.saves.last.answer, 'B');
+    expect(repo.saves.last.eliminated, isEmpty);
+  });
   test('PRC-05: navigation bounds and SPR edits', () async {
     await cubit.start('t1');
     cubit.goTo(-1);
@@ -125,7 +150,10 @@ void main() {
       flight.complete(const Success(SaveOutcome.saved));
       await submitting;
       expect(repo.submitted, ['hw1']);
-      expect(cubit.state, const HomeworkSubmitted(homeworkReport));
+      expect(
+        cubit.state,
+        const HomeworkSubmitted(homeworkReport, title: 'Homework 1.1'),
+      );
       expect(repo.saves.single.answer, 'A');
     },
   );
@@ -160,8 +188,14 @@ void main() {
 
     expect(repo.submitted, ['hw1']);
     expect(repo.saves, hasLength(1));
-    expect(cubit.state, const HomeworkSubmitted(homeworkReport));
-    expect(states.last, const HomeworkSubmitted(homeworkReport));
+    expect(
+      cubit.state,
+      const HomeworkSubmitted(homeworkReport, title: 'Homework 1.1'),
+    );
+    expect(
+      states.last,
+      const HomeworkSubmitted(homeworkReport, title: 'Homework 1.1'),
+    );
   });
   test('PRC-02: errors preserve codes and map to English copy', () async {
     repo.startResult = const Failure(AppError(ErrorCodes.practiceNeeded));

@@ -149,8 +149,13 @@ void main() {
           email: 'email',
           role: UserRole.teacher,
         );
-        when(remote.getCurrentUser).thenAnswer((_) async => teacher);
-        expect(await repository.getCurrentUser(), teacher);
+        when(
+          remote.getCurrentUser,
+        ).thenAnswer((_) async => const Success<AppUser?>(teacher));
+        expect(
+          (await repository.getCurrentUser() as Success<AppUser?>).value,
+          teacher,
+        );
       },
     );
 
@@ -160,8 +165,11 @@ void main() {
         email: 'email',
         role: UserRole.assistant,
       );
-      when(remote.getCurrentUser).thenAnswer((_) async => assistant);
-      final restored = await repository.getCurrentUser();
+      when(
+        remote.getCurrentUser,
+      ).thenAnswer((_) async => const Success<AppUser?>(assistant));
+      final restored =
+          (await repository.getCurrentUser() as Success<AppUser?>).value;
       expect(restored, assistant);
       expect(restored?.isStaff, isTrue);
       expect(restored?.isTeacher, isFalse);

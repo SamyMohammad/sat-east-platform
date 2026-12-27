@@ -15,7 +15,12 @@ final class MockHubLoading extends MockHubState {
 
 /// The student has no active SAT enrolment, so no mock RPC is called.
 final class MockHubNoCourse extends MockHubState {
-  const MockHubNoCourse();
+  const MockHubNoCourse({this.reason = SatAbsence.none});
+
+  final SatAbsence reason;
+
+  @override
+  List<Object?> get props => [reason];
 }
 
 final class MockHubLoaded extends MockHubState {

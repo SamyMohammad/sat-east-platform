@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_hues.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/catalogue/domain/entities/course_unit.dart';
@@ -7,10 +8,18 @@ import 'package:sat_east_client/features/catalogue/presentation/catalogue_copy.d
 import 'package:sat_east_client/shared/widgets/topic_number_tile.dart';
 
 class SyllabusUnit extends StatelessWidget {
-  const SyllabusUnit({required this.unit, required this.number, super.key});
+  const SyllabusUnit({
+    required this.unit,
+    required this.number,
+    super.key,
+    this.onSignInForFree,
+  });
 
   final CourseUnit unit;
   final int number;
+
+  /// Shows "Sign in to try the free topic" beside each Free tag.
+  final VoidCallback? onSignInForFree;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +73,13 @@ class SyllabusUnit extends StatelessWidget {
                           ),
                           if (topic.isFreePreview)
                             const Chip(label: Text(CatalogueCopy.free)),
+                          if (topic.isFreePreview && onSignInForFree != null)
+                            TextButton(
+                              onPressed: onSignInForFree,
+                              child: const Text(
+                                LearningCopy.signInForFreeTopic,
+                              ),
+                            ),
                         ],
                       ),
                     ],

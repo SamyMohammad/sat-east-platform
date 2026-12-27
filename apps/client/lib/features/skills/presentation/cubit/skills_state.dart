@@ -15,13 +15,22 @@ final class SkillsLoading extends SkillsState {
 }
 
 final class SkillsLoaded extends SkillsState {
-  const SkillsLoaded(this.overview, this.courseId);
+  const SkillsLoaded(
+    this.overview,
+    this.courseId, {
+    this.practiceOpen = const {},
+    this.lockedTopics = const {},
+  });
 
   final SkillsOverview overview;
   final String courseId;
+  final Set<String> practiceOpen;
+
+  /// Topics not to link to; empty when the course map is unknown.
+  final Set<String> lockedTopics;
 
   @override
-  List<Object?> get props => [overview, courseId];
+  List<Object?> get props => [overview, courseId, practiceOpen, lockedTopics];
 }
 
 /// The student has no graded answers yet.

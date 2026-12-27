@@ -10,6 +10,8 @@ String authErrorCopy(String code) => switch (code) {
   ErrorCodes.network => 'No connection. Check your internet and try again.',
   ErrorCodes.rateLimited => 'Too many attempts. Wait a minute and try again.',
   ErrorCodes.linkExpired => 'This link has expired. Request a new one.',
+  ErrorCodes.linkOtherDevice =>
+    'This link was requested on another device. Request a new one here.',
   ErrorCodes.weakPassword =>
     'Use at least 8 characters with letters and numbers.',
   ErrorCodes.captchaFailed =>

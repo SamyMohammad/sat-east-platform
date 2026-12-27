@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/captcha/captcha_load_failed.dart';
 import 'package:sat_east_client/core/captcha/turnstile_page.dart';
@@ -113,7 +114,9 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _controller.bindView(_reset);
+    _controller
+      ..bindView(_reset)
+      ..initStatus(CaptchaStatus.loading);
   }
 
   @override
@@ -137,6 +140,7 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     if (uri == null) {
       _report('web app url');
       _load = _Load.failed;
+      _controller.initStatus(CaptchaStatus.failed);
       return;
     }
     _pageUri = uri;
@@ -201,6 +205,13 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     _watchdogTimer?.cancel();
     _tokenAt = null;
     _controller.setToken(null);
+    // A view that fails as it is built must not notify mid-build.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      _controller.initStatus(CaptchaStatus.failed);
+    } else {
+      _controller.setStatus(CaptchaStatus.failed);
+    }
     setState(() => _load = _Load.failed);
   }
 
@@ -224,6 +235,7 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     if (parsed is TurnstileReady) {
       _watchdogTimer?.cancel();
       if (_load != _Load.ready) setState(() => _load = _Load.ready);
+      _controller.setStatus(CaptchaStatus.idle);
       return;
     }
     if (_load == _Load.failed) return;
@@ -242,7 +254,9 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
           _fail();
         } else {
           _tokenAt = null;
-          _controller.setToken(null);
+          _controller
+            ..setToken(null)
+            ..setStatus(CaptchaStatus.failed);
         }
       case TurnstileUnsupported():
         _fail();
@@ -315,6 +329,7 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
       _web = null;
       _attempt++;
       setState(() => _load = _Load.loading);
+      _controller.setStatus(CaptchaStatus.loading);
       unawaited(_start());
     }
   }
@@ -329,6 +344,7 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
     }
     _pageUri = uri;
     setState(() => _load = _Load.loading);
+    _controller.setStatus(CaptchaStatus.loading);
     _armWatchdog();
     try {
       await web.loadRequest(uri);
@@ -351,7 +367,7 @@ class _TurnstileWebViewState extends State<_TurnstileWebView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _watchdogTimer?.cancel();
-    _controller.unbindView();
+    _controller.unbindView(_reset);
     // Stop the page refreshing tokens in the background.
     final web = _web;
     if (web != null && _isWindows) {

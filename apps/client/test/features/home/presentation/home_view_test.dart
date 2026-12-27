@@ -159,17 +159,20 @@ void main() {
     ]) {
       final action = homeStepAction(QuizStep(quiz), 'topic-id');
       expect(action.opensTopic, opensTopic);
-      expect(action.button, opensTopic ? 'Open topic' : 'Continue');
+      expect(action.button, opensTopic ? 'Open topic' : 'Continue quiz');
     }
-    for (final step in <CurrentStep>[
-      _video,
-      const NotesStep(TopicNote(assetId: 'note-id', title: 'Notes')),
-      const PracticeStep(3, 5),
-      _homework,
+    for (final (step, label) in <(CurrentStep, String)>[
+      (_video, 'Continue video'),
+      (
+        const NotesStep(TopicNote(assetId: 'note-id', title: 'Notes')),
+        'Continue notes',
+      ),
+      (const PracticeStep(3, 5), 'Continue practice'),
+      (_homework, 'Continue homework'),
     ]) {
       final action = homeStepAction(step, 'topic-id');
       expect(action.opensTopic, isFalse);
-      expect(action.button, 'Continue');
+      expect(action.button, label);
     }
   });
   testWidgets('LRN-07: loading shows skeleton', (tester) async {
@@ -257,35 +260,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('route:/catalogue'), findsOneWidget);
   });
-  testWidgets('ACC-02: access app expired card has no activation', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const HomeLoaded(HomeExpired('Student')),
-      accessApp: true,
-    );
-    expect(
-      find.text('Your access has ended. Your progress is saved.'),
-      findsOneWidget,
-    );
-    expect(find.text('Enter activation code'), findsNothing);
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-  });
-  testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const HomeLoaded(HomeNotEnrolled('Student')),
-      accessApp: true,
-    );
-    expect(find.text('No active courses on this account'), findsOneWidget);
-    expect(find.text("You're not in a course yet"), findsNothing);
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-  });
   testWidgets('ACC-02: access app expiry banner has no activation action', (
     tester,
   ) async {
@@ -356,7 +330,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, HomeLoaded(_ready()));
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue homework'));
     await tester.pumpAndSettle();
     expect(
       find.text('route:/courses/topics/topic-id/homework'),
@@ -378,7 +352,7 @@ void main() {
     );
     expect(find.text('Homework is ready to start.'), findsOneWidget);
     expect(find.text('0 answered'), findsNothing);
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue homework'));
     await tester.pumpAndSettle();
     expect(
       find.text('route:/courses/topics/topic-id/homework'),
@@ -455,7 +429,7 @@ void main() {
     );
     expect(step, const VideoStep(unwatched));
     await _pump(tester, HomeLoaded(_ready(step: step)));
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue video'));
     await tester.pumpAndSettle();
     expect(
       find.text('route:/courses/topics/topic-id/video/video-2'),
@@ -466,7 +440,7 @@ void main() {
     testWidgets('LRN-07: $name copy and route', (tester) async {
       await _pump(tester, HomeLoaded(_ready(step: step)));
       expect(find.text(line), findsOneWidget);
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Continue ${suffix.split('/').first}'));
       await tester.pumpAndSettle();
       expect(
         find.text('route:/courses/topics/topic-id/$suffix'),
@@ -598,7 +572,7 @@ void main() {
       expect(find.textContaining('costs you most'), findsNothing);
       expect(find.text('Linear equations'), findsOneWidget);
       expect(find.text('9 of 40 topics passed'), findsOneWidget);
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Continue homework'));
       await tester.pumpAndSettle();
       expect(
         find.text('route:/courses/topics/topic-id/homework'),

@@ -187,6 +187,12 @@ class NativeVideoEngine
   }
 
   @override
+  void setVolume(double v) {
+    final controller = _controller;
+    if (controller != null) unawaited(_safely(controller.setVolume(v)));
+  }
+
+  @override
   Future<bool> requestFullscreen() async {
     final window = _setWindowFullScreen;
     if (window != null) return _askWindow(window, enabled: true);

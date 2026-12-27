@@ -167,7 +167,7 @@ void main() {
           fails ? const [_current, _other] : const [_current],
           fails ? 2 : 1,
           enrollments: [_enrollment],
-          error: fails ? _network : null,
+          deviceError: fails ? _network : null,
         ),
       ],
       verify: (_) => verifyNever(auth.listMyEnrollments),
@@ -325,7 +325,7 @@ void main() {
           _profile,
           const [_current, _other],
           code == ErrorCodes.deviceLimit ? 0 : 2,
-          error: AppError(code),
+          deviceError: AppError(code),
         ),
       ],
     );
@@ -340,7 +340,12 @@ void main() {
     act: (c) => c.removeDevice('other'),
     expect: () => [
       AccountLoaded(_profile, const [_current, _other], 2, busy: true),
-      AccountLoaded(_profile, const [_current], 1, error: _network),
+      AccountLoaded(
+        _profile,
+        const [_current],
+        1,
+        deviceError: _network,
+      ),
     ],
   );
   for (final (id, allowance) in [

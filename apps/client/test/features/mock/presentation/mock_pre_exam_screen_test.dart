@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_cubit.dart';
@@ -20,14 +23,17 @@ Future<MockHubCubit> _pump(
   WidgetTester tester,
   FakeMockRepository repo, {
   double width = 1280,
+  double height = 1000,
+  bool inStudentPage = false,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = Size(width, 1000);
+  tester.view.physicalSize = Size(width, height);
   addTearDown(tester.view.reset);
   final cubit = MockHubCubit(repo);
   addTearDown(cubit.close);
   await cubit.load();
-  final router = GoRouter(
+  late final GoRouter router;
+  router = GoRouter(
     initialLocation: AppRoutes.mockStart,
     routes: [
       GoRoute(
@@ -36,12 +42,21 @@ Future<MockHubCubit> _pump(
       ),
       GoRoute(
         path: AppRoutes.mockStart,
-        builder: (_, _) => Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: const MockPreExamView(),
-          ),
-        ),
+        builder: (_, state) {
+          final page = Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: const MockPreExamView(),
+            ),
+          );
+          if (!inStudentPage) return page;
+          return StudentPage(
+            router: router,
+            pageKey: state.pageKey,
+            blocked: () => false,
+            child: page,
+          );
+        },
       ),
       GoRoute(
         path: '/mock-exams/run/:groupId',
@@ -58,7 +73,28 @@ Future<MockHubCubit> _pump(
   return cubit;
 }
 
+/// The app's own fonts: the test font is about twice as wide, so what fits on
+/// a screen cannot be checked with it.
+Future<void> _loadAppFonts() async {
+  final manifest =
+      json.decode(await rootBundle.loadString('FontManifest.json'))
+          as List<dynamic>;
+  for (final family in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(family['family'] as String);
+    for (final font
+        in (family['fonts'] as List<dynamic>).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+}
+
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await _loadAppFonts();
+  });
+
   testWidgets('MCK-01: shows the rules and the start button', (tester) async {
     await _pump(tester, FakeMockRepository());
     expect(find.text(MockCopy.preExamTitle), findsOneWidget);
@@ -69,6 +105,60 @@ void main() {
     // The break length comes from a setting and is not promised in copy.
     expect(find.textContaining('minute break'), findsNothing);
   });
+
+  testWidgets('MCK-01: says there is no built-in calculator', (tester) async {
+    await _pump(tester, FakeMockRepository());
+    expect(
+      find.text(
+        'There is no built-in calculator yet. Have your own ready, or open '
+        'one in another window; your exam stays open.',
+      ),
+      findsOneWidget,
+    );
+    // No keyboard UI on a touch device.
+    expect(find.text(MockCopy.shortcutsHeading), findsNothing);
+  });
+
+  testWidgets(
+    'MCK-01: lists the keyboard shortcuts on desktop',
+    (tester) async {
+      await _pump(tester, FakeMockRepository());
+      expect(find.text(MockCopy.shortcutsHeading), findsOneWidget);
+      for (final line in [
+        'A–D or 1–4: Select an answer',
+        'Shift + A–D: Cross out a choice',
+        'M: Mark for review',
+        'Left arrow: Back',
+        'Right arrow: Next',
+        'Enter: Next',
+        MockCopy.closeReferenceShortcut,
+      ]) {
+        expect(find.text(line), findsOneWidget, reason: line);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'MCK-01: Start module 1 is on screen before the shortcuts',
+    (tester) async {
+      // 681 high less the shell's 64 px header.
+      await _pump(
+        tester,
+        FakeMockRepository(),
+        width: 1264,
+        height: 617,
+        inStudentPage: true,
+      );
+      final start = find.text(MockCopy.startModule1);
+      expect(start.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(MockCopy.shortcutsHeading)).dy,
+        greaterThan(tester.getBottomLeft(start).dy),
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('MCK-01: the phone banner shows at 360 and not at 1280', (
     tester,

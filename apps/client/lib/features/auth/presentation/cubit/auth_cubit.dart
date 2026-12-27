@@ -22,6 +22,7 @@ class AuthCubit extends Cubit<AuthState> {
     Stream<void> Function(Duration)? ticker,
     Uri? initialUri,
     this._checkEvery = const Duration(seconds: 60),
+    this._now = DateTime.now,
   }) : _ticker = ticker ?? Stream<void>.periodic,
        _initialRecovery = RecoveryLink.parse(initialUri ?? Uri.base),
        super(const AuthUnknown());
@@ -32,6 +33,12 @@ class AuthCubit extends Cubit<AuthState> {
   final Stream<void> Function(Duration) _ticker;
   final Duration _checkEvery;
   final RecoveryLinkResult _initialRecovery;
+  final DateTime Function() _now;
+
+  /// Wait between two confirmation emails (UX; GoTrue enforces its own).
+  static const resendCooldown = Duration(seconds: 60);
+  DateTime? _resentAt;
+  String? _confirmReturnTo;
 
   StreamSubscription<void>? _tickSub;
   StreamSubscription<AppUser?>? _userSub;
@@ -51,6 +58,7 @@ class AuthCubit extends Cubit<AuthState> {
   int _session = 0;
 
   /// Restores the session, registers the device, then routes by outcome.
+  /// Also the retry from [AuthOffline].
   Future<void> start() async {
     if (isClosed) return;
     _recoverySub ??= _auth.passwordRecovery.listen(
@@ -75,7 +83,9 @@ class AuthCubit extends Cubit<AuthState> {
           break;
       }
     }
-    if (state is AuthRecovery || _expiredRecovery) return;
+    // A late retry must never interrupt a signed-in session or a form.
+    if (state is! AuthUnknown && state is! AuthOffline) return;
+    if (_expiredRecovery) return;
     if (_inFlight || _signingOut) return;
     final user = _auth.currentUser;
     if (user == null) {
@@ -83,8 +93,19 @@ class AuthCubit extends Cubit<AuthState> {
       return;
     }
     await _guarded((gen) async {
-      emit(const AuthBusy());
-      await _register(await _auth.getCurrentUser(), gen);
+      emit(
+        state is AuthOffline
+            ? const AuthOffline(retrying: true)
+            : const AuthBusy(),
+      );
+      try {
+        await _registerCurrent(gen, retryOnTemporaryFailure: true);
+      } finally {
+        // A throw must not leave Retry disabled.
+        if (!_stale(gen) && state == const AuthOffline(retrying: true)) {
+          emit(const AuthOffline());
+        }
+      }
     });
   }
 
@@ -101,7 +122,7 @@ class AuthCubit extends Cubit<AuthState> {
             _expiredRecovery = false;
             emit(AuthResetLinkSent(email));
           case Failure(:final error):
-            emit(AuthSignedOut(error: error));
+            _emitFormError(AuthForm.forgotPassword, error);
         }
       });
 
@@ -113,7 +134,7 @@ class AuthCubit extends Cubit<AuthState> {
       if (_stale(gen)) return;
       switch (result) {
         case Success():
-          await _register(await _auth.getCurrentUser(), gen);
+          await _registerCurrent(gen);
         case Failure(:final error):
           if (error.code == ErrorCodes.notAuthenticated ||
               error.code == ErrorCodes.linkExpired) {
@@ -140,6 +161,10 @@ class AuthCubit extends Cubit<AuthState> {
     final failure = error is AppError
         ? error
         : const AppError(ErrorCodes.internal);
+    if (failure.code == ErrorCodes.linkOtherDevice) {
+      _onForeignRecoveryLink(failure);
+      return;
+    }
     if (state is! AuthRecovery &&
         !(state is AuthUnknown && failure.code == ErrorCodes.linkExpired)) {
       return;
@@ -154,6 +179,18 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// Only a recovery link says so: other links (a sign-up confirmation
+  /// opened in a browser) lack the verifier too and stay silent.
+  void _onForeignRecoveryLink(AppError failure) {
+    if (_initialRecovery is! RecoveryRequested || _auth.currentUser != null) {
+      return;
+    }
+    if (state is! AuthUnknown && state is! AuthSignedOut) return;
+    _invalidateInFlight();
+    _expiredRecovery = true;
+    emit(AuthSignedOut(error: failure));
+  }
+
   Future<void> signIn(String email, String password, {String? captchaToken}) =>
       _guarded((gen) async {
         emit(const AuthBusy());
@@ -165,9 +202,9 @@ class AuthCubit extends Cubit<AuthState> {
         if (_stale(gen)) return;
         switch (result) {
           case Success(:final value):
-            await _register(value, gen);
+            await _register(value, gen, form: AuthForm.signIn);
           case Failure(:final error):
-            emit(AuthSignedOut(error: error));
+            _emitFormError(AuthForm.signIn, error);
         }
       });
 
@@ -189,11 +226,15 @@ class AuthCubit extends Cubit<AuthState> {
     if (_stale(gen)) return;
     switch (result) {
       case Success(value: SignUpOutcome.confirmationSent):
+        _confirmReturnTo = returnTo;
+        // Sign-up just sent one. A second request now would be refused and
+        // would still replace the first link's PKCE verifier.
+        _resentAt = _now();
         emit(AuthConfirmationSent(email));
       case Success(value: SignUpOutcome.signedIn):
-        await _register(await _auth.getCurrentUser(), gen);
+        await _registerCurrent(gen, form: AuthForm.signUp);
       case Failure(:final error):
-        emit(AuthSignedOut(error: error));
+        _emitFormError(AuthForm.signUp, error);
     }
   });
 
@@ -212,7 +253,7 @@ class AuthCubit extends Cubit<AuthState> {
       if (_stale(gen)) return;
       switch (result) {
         case Success():
-          await _register(await _auth.getCurrentUser(), gen);
+          await _registerCurrent(gen);
         case Failure(:final error):
           emit(
             AuthDeviceGate(
@@ -230,6 +271,7 @@ class AuthCubit extends Cubit<AuthState> {
   /// Revocation check (timer tick or app resume). Only when signed in.
   Future<void> checkDevice() async {
     final current = state;
+    if (current is AuthOffline) return start();
     if (current is! AuthSignedIn) return;
     await _guarded((gen) async {
       final result = await _devices.status();
@@ -258,15 +300,60 @@ class AuthCubit extends Cubit<AuthState> {
     final current = state;
     if (current is AuthSignedOut && current.error != null) {
       _expiredRecovery = false;
-      emit(AuthSignedOut(reason: current.reason));
+      emit(AuthSignedOut(reason: current.reason, email: current.email));
     }
+  }
+
+  /// Drops an error that came from a form, as an auth form appears: its
+  /// fields start blank. Start-up and link errors stay.
+  void clearFormError() {
+    final current = state;
+    if (current is AuthSignedOut && current.form != null) clearError();
+  }
+
+  void _emitFormError(AuthForm form, AppError error) =>
+      emit(AuthSignedOut(error: error, form: form));
+
+  /// Time left before another confirmation email may be asked for.
+  Duration get resendWait {
+    final sent = _resentAt;
+    if (sent == null) return Duration.zero;
+    final left = resendCooldown - _now().difference(sent);
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Sends the sign-up confirmation again. Returns null when sent. It never
+  /// changes the state, so the screen asking for it stays put.
+  Future<AppError?> resendConfirmation(
+    String email, {
+    String? captchaToken,
+    String? returnTo,
+  }) async {
+    if (isClosed) return null;
+    if (resendWait > Duration.zero) {
+      return const AppError(ErrorCodes.rateLimited);
+    }
+    _resentAt = _now();
+    final result = await _auth.resendConfirmation(
+      email,
+      captchaToken: captchaToken,
+      returnTo: returnTo ?? _confirmReturnTo,
+    );
+    if (result case Failure(:final error)) {
+      if (error.code != ErrorCodes.rateLimited) _resentAt = null;
+      return error;
+    }
+    return null;
   }
 
   /// Leaves the check-inbox screen: back to the signed-out state.
   void acknowledgeConfirmation() {
-    if (state is AuthConfirmationSent || state is AuthResetLinkSent) {
-      emit(const AuthSignedOut());
-    }
+    final email = switch (state) {
+      AuthConfirmationSent(:final email) => email,
+      AuthResetLinkSent(:final email) => email,
+      _ => null,
+    };
+    if (email != null) emit(AuthSignedOut(email: email));
   }
 
   /// Overlapping calls share one sign-out; the first reason wins.
@@ -277,6 +364,10 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _signOut(SignOutReason? reason) async {
     _signingOut = true;
     _invalidateInFlight();
+    // The retry screen shows it is busy while the sign-out runs.
+    if (!isClosed && state is AuthOffline) {
+      emit(const AuthOffline(retrying: true));
+    }
     try {
       await _cancelTicker();
       // Repository error ignored: the UI signs out regardless.
@@ -297,7 +388,8 @@ class AuthCubit extends Cubit<AuthState> {
     if (current is AuthSignedIn ||
         current is AuthDeviceGate ||
         current is AuthRecovery ||
-        current is AuthConfirmationSent) {
+        current is AuthConfirmationSent ||
+        current is AuthOffline) {
       unawaited(_sessionLost(_session));
     }
   }
@@ -350,6 +442,15 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   @override
+  void onChange(Change<AuthState> change) {
+    super.onChange(change);
+    // The confirmation flow is over: its checkout must not follow another.
+    if (change.nextState case AuthSignedIn() || AuthSignedOut()) {
+      _confirmReturnTo = null;
+    }
+  }
+
+  @override
   Future<void> close() async {
     _invalidateInFlight();
     await _userSub?.cancel();
@@ -380,10 +481,39 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// Registers the device for the user of the stored session, once its role
+  /// has been read.
+  Future<void> _registerCurrent(
+    int gen, {
+    bool retryOnTemporaryFailure = false,
+    AuthForm? form,
+  }) async {
+    final user = await _auth.getCurrentUser();
+    if (_stale(gen)) return;
+    switch (user) {
+      case Success(:final value):
+        await _register(
+          value,
+          gen,
+          retryOnTemporaryFailure: retryOnTemporaryFailure,
+          form: form,
+        );
+      case Failure(:final error):
+        await _registerFailed(
+          error,
+          gen,
+          retryOnTemporaryFailure: retryOnTemporaryFailure,
+          form: form,
+        );
+    }
+  }
+
   Future<void> _register(
     AppUser? user,
     int gen, {
     bool keepStateOnFailure = false,
+    bool retryOnTemporaryFailure = false,
+    AuthForm? form,
   }) async {
     if (_stale(gen)) return;
     if (user == null) {
@@ -408,9 +538,32 @@ class AuthCubit extends Cubit<AuthState> {
         emit(AuthDeviceGate(devices: devices, changesLeft: changesLeft));
       case Failure(:final error):
         if (keepStateOnFailure) return;
-        await _cancelTicker();
-        if (_stale(gen)) return;
-        emit(AuthSignedOut(error: error));
+        await _registerFailed(
+          error,
+          gen,
+          retryOnTemporaryFailure: retryOnTemporaryFailure,
+          form: form,
+        );
+    }
+  }
+
+  Future<void> _registerFailed(
+    AppError error,
+    int gen, {
+    required bool retryOnTemporaryFailure,
+    AuthForm? form,
+  }) async {
+    await _cancelTicker();
+    if (_stale(gen)) return;
+    // No connection, or the server failed: the session is kept.
+    if (retryOnTemporaryFailure &&
+        (error.code == ErrorCodes.network ||
+            error.code == ErrorCodes.internal)) {
+      emit(const AuthOffline());
+    } else if (form != null) {
+      _emitFormError(form, error);
+    } else {
+      emit(AuthSignedOut(error: error));
     }
   }
 

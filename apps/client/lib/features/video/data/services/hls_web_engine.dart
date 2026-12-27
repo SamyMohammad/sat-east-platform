@@ -143,6 +143,11 @@ class HlsWebEngine extends WebVideoEngine {
   void setRate(double r) => _video.playbackRate = r;
 
   @override
+  void setVolume(double v) => _video
+    ..volume = v
+    ..muted = v == 0;
+
+  @override
   Future<void> dispose() async {
     if (disposed) return;
     ++_generation;

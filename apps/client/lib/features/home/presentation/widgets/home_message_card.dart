@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/env/env.dart';
-import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/access_notice.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
+import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
 import 'package:sat_east_client/features/home/presentation/home_copy.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
@@ -13,13 +17,19 @@ class HomeMessageCard extends StatelessWidget {
   const HomeMessageCard({required this.summary, super.key, this.accessApp});
   final HomeSummary summary;
 
-  /// Access app: no activation or browse action (null follows
-  /// [Env.isAccessApp]).
+  /// Access app: no-course and expired are the shared [AccessNotice] (null
+  /// follows [Env.isAccessApp]).
   final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
     final isAccessApp = accessApp ?? Env.isAccessApp;
+    if (isAccessApp && (summary is HomeExpired || summary is HomeNotEnrolled)) {
+      return AccessNotice(
+        expired: summary is HomeExpired,
+        onCheckAgain: () => unawaited(context.read<HomeCubit>().retry()),
+      );
+    }
     final (message, label, route, icon) = switch (summary) {
       HomeFinished(:final courseTitle) => (
         HomeCopy.finished(courseTitle),
@@ -29,13 +39,13 @@ class HomeMessageCard extends StatelessWidget {
       ),
       HomeExpired() => (
         HomeCopy.expired,
-        isAccessApp ? null : HomeCopy.browseCourses,
+        HomeCopy.browseCourses,
         AppRoutes.catalogue,
         AppIcons.locked,
       ),
       HomeNotEnrolled() => (
-        isAccessApp ? LearningCopy.accessAppNoCourses : HomeCopy.notEnrolled,
-        isAccessApp ? null : HomeCopy.browseCourses,
+        HomeCopy.notEnrolled,
+        HomeCopy.browseCourses,
         AppRoutes.catalogue,
         AppIcons.courses,
       ),
@@ -50,9 +60,8 @@ class HomeMessageCard extends StatelessWidget {
           children: [
             Icon(icon, size: AppSize.statusIcon),
             Text(message, style: Theme.of(context).textTheme.titleLarge),
-            if (label != null)
-              LoadingButton(label: label, onPressed: () => context.go(route)),
-            if (summary is HomeExpired && !isAccessApp)
+            LoadingButton(label: label, onPressed: () => context.go(route)),
+            if (summary is HomeExpired)
               LoadingButton(
                 label: HomeCopy.activate,
                 onPressed: () => context.go(AppRoutes.activate),

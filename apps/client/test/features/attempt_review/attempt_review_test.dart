@@ -21,6 +21,8 @@ import 'package:sat_east_client/features/attempt_review/presentation/cubit/attem
 import 'package:sat_east_client/features/attempt_review/presentation/cubit/attempt_review_state.dart';
 import 'package:sat_east_client/features/attempt_review/presentation/screens/attempt_review_screen.dart';
 import 'package:sat_east_client/features/homework/presentation/homework_copy.dart';
+import 'package:sat_east_client/shared/widgets/choice_tile.dart';
+import 'package:sat_east_client/shared/widgets/review_question_card.dart';
 
 import '../../core/fakes/fake_rpc.dart';
 import 'review_fixture.dart';
@@ -217,8 +219,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('1 / 12 \u00b7 8%'), findsOneWidget);
+        // The key is named on its own choice, not in a row underneath.
         expect(
-          find.text('Correct answer'),
+          find.descendant(
+            of: find.byType(ChoiceTile),
+            matching: find.text('Correct answer'),
+          ),
           visible ? findsOneWidget : findsNothing,
         );
         expect(
@@ -231,7 +237,6 @@ void main() {
         );
         for (final (label, value) in [
           ('My answer', 'A'),
-          if (visible) ('Correct answer', 'B'),
           if (visible) ('Explanation', r'Because \(x=1\).'),
         ]) {
           final labelFinder = find.text(label);
@@ -264,6 +269,92 @@ void main() {
       });
     }
   }
+  Future<void> pumpReport(
+    WidgetTester tester,
+    Map<String, Object?> payload, {
+    String? topicTitle,
+    double width = 1280,
+  }) async {
+    tester.view.physicalSize = Size(width, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final rpc = FakeRpc()..response = payload;
+    final cubit = AttemptReviewCubit(
+      AttemptReviewRepositoryImpl(AttemptReviewRemoteDataSource(rpc.call)),
+    );
+    addTearDown(cubit.close);
+    await cubit.load('a1');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: BlocProvider.value(
+            value: cubit,
+            child: AttemptReviewView(
+              attemptId: 'a1',
+              topicTitle: topicTitle,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('PRC-02: the group headings start where the cards do', (
+    tester,
+  ) async {
+    await pumpReport(tester, reviewPayload(), width: 1264);
+
+    expect(
+      tester.getTopLeft(find.text('Incorrect or unanswered (1)')).dx,
+      tester.getTopLeft(find.byType(ReviewQuestionCard).first).dx,
+    );
+  });
+
+  testWidgets('PRC-02: wrong questions come first, numbers kept', (
+    tester,
+  ) async {
+    final payload = reviewPayload();
+    final questions = payload['questions']! as List<Object?>;
+    final wrong = questions.single! as Map<String, Object?>;
+    payload['questions'] = [
+      {...wrong, 'id': 'q0', 'my_answer': 'B', 'is_correct': true},
+      wrong,
+    ];
+    await pumpReport(tester, payload);
+    final missed = find.text('Incorrect or unanswered (1)');
+    final right = find.text('Correct (1)');
+    expect(missed, findsOneWidget);
+    expect(right, findsOneWidget);
+    expect(
+      tester.getTopLeft(missed).dy,
+      lessThan(tester.getTopLeft(find.text('Question 2')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Question 2')).dy,
+      lessThan(tester.getTopLeft(right).dy),
+    );
+    expect(
+      tester.getTopLeft(right).dy,
+      lessThan(tester.getTopLeft(find.text('Question 1')).dy),
+    );
+  });
+
+  testWidgets('PRC-02: the report title names the topic when known', (
+    tester,
+  ) async {
+    await pumpReport(tester, reviewPayload(), topicTitle: '1.1 Algebra');
+    expect(find.text('Attempt report \u00b7 1.1 Algebra'), findsOneWidget);
+  });
+
+  testWidgets('PRC-02: the report title is generic without a topic', (
+    tester,
+  ) async {
+    await pumpReport(tester, reviewPayload());
+    expect(find.text('Attempt report'), findsOneWidget);
+  });
+
   group('GRD-04: regraded line', () {
     Map<String, Object?> payload(Object? regraded, {bool omit = false}) {
       final p = reviewPayload();

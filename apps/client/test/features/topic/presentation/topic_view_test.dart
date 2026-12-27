@@ -14,39 +14,82 @@ import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_link.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
+import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_cubit.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
+import 'package:sat_east_client/shared/widgets/focus_ring.dart';
 import 'package:sat_east_client/shared/widgets/icon_tile.dart';
+
+import '../topic_page_helpers.dart';
 
 class _Cubit extends MockCubit<TopicState> implements TopicCubit {}
 
-TopicLoaded _loaded(
-  QuizStatus quiz, {
-  int practice = 4,
-  TopicLink? next,
-}) => TopicLoaded(
-  TopicDetail(
-    id: 't1',
-    title: 'Linear equations',
-    sortLabel: '1.1',
-    status: TopicStatus.open,
-    practiceCount: practice,
-    practiceMin: 10,
-    quiz: quiz,
-    nextTopic: next,
-    passMark: 75,
-  ),
-);
+class _Repository extends Mock implements TopicRepository {}
+
+/// A [TopicView] on a real cubit whose clock the test moves.
+Future<TopicCubit> _pumpLive(
+  WidgetTester tester,
+  _Repository repository,
+  DateTime Function() now,
+) async {
+  final cubit = TopicCubit(repository, now: now);
+  addTearDown(cubit.close);
+  await cubit.load('t1');
+  final router = GoRouter(
+    initialLocation: '/courses/topics/t1',
+    routes: [
+      GoRoute(
+        path: '/courses/topics/t1',
+        builder: (_, _) => Scaffold(
+          body: BlocProvider<TopicCubit>.value(
+            value: cubit,
+            child: const TopicView(topicId: 't1'),
+          ),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+  );
+  await tester.pump();
+  return cubit;
+}
+
+Future<void> _lifecycle(
+  WidgetTester tester,
+  List<AppLifecycleState> states,
+) async {
+  states.forEach(tester.binding.handleAppLifecycleStateChanged);
+  await tester.pump();
+}
+
+TopicLoaded _loaded(QuizStatus quiz, {int practice = 4, TopicLink? next}) =>
+    TopicLoaded(
+      TopicDetail(
+        id: 't1',
+        title: 'Linear equations',
+        sortLabel: '1.1',
+        status: TopicStatus.open,
+        practiceCount: practice,
+        practiceMin: 10,
+        quiz: quiz,
+        nextTopic: next,
+        passMark: 75,
+      ),
+    );
 
 Future<(_Cubit, GoRouter)> _pump(
   WidgetTester tester,
   TopicState state, {
   double width = 360,
   double scale = 1,
+  double height = 800,
 }) async {
-  tester.view.physicalSize = Size(width, 800);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final cubit = _Cubit();
@@ -114,6 +157,135 @@ Finder _button(String text) => find.ancestor(
 );
 
 void main() {
+  testWidgets('PRC-03: finished practice stays a compact touch target', (
+    tester,
+  ) async {
+    await _pump(tester, _loaded(const QuizAvailable(), practice: 10));
+    final row = find
+        .ancestor(
+          of: find.text('Practice'),
+          matching: find.byType(FocusRing),
+        )
+        .first;
+    expect(tester.getSize(row).height, 48);
+  });
+
+  testWidgets('PRC-03: first load reveals the full current quiz card', (
+    tester,
+  ) async {
+    const height = 340.0;
+    await _pump(
+      tester,
+      TopicLoaded(buildTopic()),
+      height: height,
+    );
+    final button = _button('Start quiz').first;
+    expect(tester.getTopLeft(find.text('Quiz')).dy, greaterThanOrEqualTo(0));
+    expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(height));
+  });
+
+  testWidgets('PRC-03: a current card taller than the page keeps its button', (
+    tester,
+  ) async {
+    const height = 420.0;
+    await _pump(
+      tester,
+      TopicLoaded(
+        buildTopic(
+          videos: [
+            for (var i = 1; i <= 8; i++) testVideo(i, pct: 0, done: false),
+          ],
+          videoDone: false,
+        ),
+      ),
+      height: height,
+    );
+    await tester.pumpAndSettle();
+    final button = loadingButton('Watch video');
+    expect(tester.getTopLeft(button).dy, greaterThanOrEqualTo(0));
+    expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(height));
+  });
+
+  testWidgets('PRC-03: an unfocused visible page keeps its cooldown reload', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    var now = DateTime.utc(2026, 12, 27, 12);
+    final cooldown = QuizCooldown(
+      availableAt: now.add(const Duration(minutes: 1)),
+    );
+    when(() => repository.getTopic('t1')).thenAnswer(
+      (_) async => Success(_loaded(cooldown, practice: 10).topic),
+    );
+    final cubit = await _pumpLive(tester, repository, () => now);
+    verify(() => repository.getTopic('t1')).called(1);
+
+    await _lifecycle(tester, [AppLifecycleState.inactive]);
+    now = now.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(minutes: 1));
+    verify(() => repository.getTopic('t1')).called(1);
+    await _lifecycle(tester, [AppLifecycleState.resumed]);
+    // Going off screen cancels the retry. Closing the cubit here would leave
+    // the teardown waiting on a future of the finished fake clock.
+    cubit.setAppActive(active: false, hidden: true);
+  });
+
+  testWidgets('PRC-03: a hidden page waits for the window to show again', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    var now = DateTime.utc(2026, 12, 27, 12);
+    final cooldown = QuizCooldown(
+      availableAt: now.add(const Duration(minutes: 1)),
+    );
+    when(() => repository.getTopic('t1')).thenAnswer(
+      (_) async => Success(_loaded(cooldown, practice: 10).topic),
+    );
+    final cubit = await _pumpLive(tester, repository, () => now);
+    verify(() => repository.getTopic('t1')).called(1);
+
+    await _lifecycle(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]);
+    now = now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(minutes: 2));
+    verifyNever(() => repository.getTopic('t1'));
+    // Shown again without focus: the overdue reload is waiting.
+    await _lifecycle(tester, [AppLifecycleState.inactive]);
+    now = now.add(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 30));
+    verify(() => repository.getTopic('t1')).called(1);
+    await _lifecycle(tester, [AppLifecycleState.resumed]);
+    // Going off screen cancels the retry. Closing the cubit here would leave
+    // the teardown waiting on a future of the finished fake clock.
+    cubit.setAppActive(active: false, hidden: true);
+  });
+
+  testWidgets('PRC-03: coming back to the app reloads the topic once', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    var now = DateTime.utc(2026, 12, 27, 12);
+    when(() => repository.getTopic('t1')).thenAnswer(
+      (_) async => Success(_loaded(const QuizAvailable()).topic),
+    );
+    await _pumpLive(tester, repository, () => now);
+    verify(() => repository.getTopic('t1')).called(1);
+
+    await _lifecycle(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]);
+    now = now.add(const Duration(minutes: 5));
+    await _lifecycle(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+
+    verify(() => repository.getTopic('t1')).called(1);
+  });
+
   testWidgets('topic_step_rows_have_distinct_hues_at_360_text2x', (
     tester,
   ) async {
@@ -380,7 +552,10 @@ void main() {
       ErrorCodes.topicLocked,
       'This topic is locked. Pass the previous quiz first.',
     ),
-    (ErrorCodes.accessExpired, 'Your access has ended. Contact your teacher.'),
+    (
+      ErrorCodes.accessExpired,
+      'Your access has ended. Your progress is saved. Contact your teacher.',
+    ),
     (ErrorCodes.notEnrolled, "You're not enrolled in a course yet."),
     (ErrorCodes.network, 'Check your connection and try again.'),
     (ErrorCodes.internal, 'Something went wrong. Try again.'),

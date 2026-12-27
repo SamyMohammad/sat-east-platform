@@ -28,6 +28,8 @@ import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/core/theme/theme_mode_store.dart';
 import 'package:sat_east_client/core/time/ticker.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
+import 'package:sat_east_client/core/window/windows_window.dart';
 import 'package:sat_east_client/features/activation/data/datasources/activation_remote_data_source.dart';
 import 'package:sat_east_client/features/activation/data/repositories/activation_repository_impl.dart';
 import 'package:sat_east_client/features/activation/domain/repositories/activation_repository.dart';
@@ -54,8 +56,10 @@ import 'package:sat_east_client/features/catalogue/data/datasources/catalogue_re
 import 'package:sat_east_client/features/catalogue/data/repositories/catalogue_repository_impl.dart';
 import 'package:sat_east_client/features/catalogue/domain/repositories/catalogue_repository.dart';
 import 'package:sat_east_client/features/catalogue/domain/usecases/check_course_preview.dart';
+import 'package:sat_east_client/features/catalogue/domain/usecases/find_free_topic.dart';
 import 'package:sat_east_client/features/catalogue/presentation/cubit/catalogue_cubit.dart';
 import 'package:sat_east_client/features/catalogue/presentation/cubit/course_page_cubit.dart';
+import 'package:sat_east_client/features/catalogue/presentation/cubit/free_topic_cubit.dart';
 import 'package:sat_east_client/features/course_map/data/datasources/course_map_remote_data_source.dart';
 import 'package:sat_east_client/features/course_map/data/repositories/course_map_repository_impl.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
@@ -99,9 +103,12 @@ import 'package:sat_east_client/features/topic/data/repositories/topic_repositor
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_cubit.dart';
 import 'package:sat_east_client/features/video/data/datasources/video_remote_data_source.dart';
+import 'package:sat_east_client/features/video/data/repositories/hive_player_preferences.dart';
 import 'package:sat_east_client/features/video/data/repositories/video_repository_impl.dart';
 import 'package:sat_east_client/features/video/data/services/video_engine_factory.dart';
+import 'package:sat_east_client/features/video/domain/repositories/player_preferences.dart';
 import 'package:sat_east_client/features/video/domain/repositories/video_repository.dart';
+import 'package:sat_east_client/features/video/presentation/cubit/video_lesson_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -160,6 +167,19 @@ void configureDependencies({
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
     ..registerLazySingleton<FilePickerService>(createFilePicker)
+    ..registerLazySingleton<ExitGuard>(
+      () => ExitGuard(
+        restore: () => getIt<WindowsWindow>().restore(),
+        onRestoreError: (error, stack) => unawaited(
+          getIt<ErrorReporter>().captureError(
+            error,
+            stack,
+            hint: 'Restore window',
+          ),
+        ),
+      ),
+    )
+    ..registerLazySingleton<WindowsWindow>(WindowsWindow.new)
     ..registerLazySingleton<Captcha>(
       () => createCaptcha(
         Env.turnstileSiteKey,
@@ -395,6 +415,14 @@ void configureDependencies({
     ..registerLazySingleton<CatalogueRepository>(
       () => CatalogueRepositoryImpl(getIt<CatalogueRemoteDataSource>()),
     )
+    ..registerFactory<FreeTopicCubit>(
+      () => FreeTopicCubit(
+        FindFreeTopic(
+          getIt<CatalogueRepository>(),
+          getIt<CheckCoursePreview>(),
+        ),
+      ),
+    )
     ..registerFactory<CatalogueCubit>(
       () => CatalogueCubit(getIt<CatalogueRepository>()),
     )
@@ -408,12 +436,19 @@ void configureDependencies({
         getIt<GetCoursePurchaseStatus>(),
       ),
     )
+    ..registerFactory<VideoLessonCubit>(
+      () => VideoLessonCubit(getIt<TopicRepository>()),
+    )
+    ..registerLazySingleton<PlayerPreferences>(
+      () => HivePlayerPreferences(settingsBox, getIt<ErrorReporter>()),
+    )
     ..registerFactory<VideoPlayerCubit>(
       () => VideoPlayerCubit(
         getIt<VideoRepository>(),
         createVideoEngine,
         periodic: Timer.periodic,
         now: DateTime.now,
+        preferences: getIt<PlayerPreferences>(),
       ),
     )
     ..registerLazySingleton<VideoRemoteDataSource>(

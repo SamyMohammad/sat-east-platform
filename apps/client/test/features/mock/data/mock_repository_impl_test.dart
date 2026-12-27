@@ -78,6 +78,49 @@ void main() {
     });
   });
 
+  group('satAbsence', () {
+    for (final (name, rows, absence) in [
+      ('no enrolment', <MyEnrollment>[], SatAbsence.none),
+      (
+        'active EST only',
+        [_enrollment('est', 'EST')],
+        SatAbsence.otherCourse,
+      ),
+      (
+        'active EST beside an expired one',
+        [
+          _enrollment('old', 'EST', expired: true),
+          _enrollment('est', 'EST'),
+        ],
+        SatAbsence.otherCourse,
+      ),
+      (
+        'expired SAT beside active EST',
+        [
+          _enrollment('sat', 'SAT', expired: true),
+          _enrollment('est', 'EST'),
+        ],
+        SatAbsence.ended,
+      ),
+      (
+        'only an expired EST',
+        [_enrollment('est', 'EST', expired: true)],
+        SatAbsence.ended,
+      ),
+    ]) {
+      test('MCK-01: $name is ${absence.name}', () async {
+        final result = await _repo(Success(rows)).satAbsence();
+        expect((result as Success<SatAbsence>).value, absence);
+      });
+    }
+
+    test('MCK-01: an enrolment failure is passed through', () async {
+      final repo = _repo(const Failure(AppError(ErrorCodes.network)));
+      final result = await repo.satAbsence();
+      expect((result as Failure<SatAbsence>).error.code, ErrorCodes.network);
+    });
+  });
+
   test('MCK-01: the repository delegates to the data source', () async {
     final rpc = FakeRpc()..response = hubJson();
     final repo = _repo(const Success([]), rpc: rpc);

@@ -72,6 +72,17 @@ class DeviceRemoteDataSource {
       return parsed == null ? const Failure(_malformed) : Success(parsed);
     } on PostgrestException catch (e) {
       return Failure(mapPostgrestException(e));
+    } on AuthRetryableFetchException catch (e) {
+      // The expired token could not be refreshed: no connection.
+      return Failure(mapAuthException(e));
+    } on FunctionsFetchException catch (e) {
+      // The request never reached the function.
+      return Failure(
+        switch (e.details) {
+          final AuthException auth => mapAuthException(auth),
+          _ => const AppError(ErrorCodes.network),
+        },
+      );
     } on FunctionException catch (e) {
       return Failure(mapFunctionException(e));
     } on FormatException {

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:sat_east_client/shared/widgets/app_shell/app_shell.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/focus_mode_scaffold.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 
 import '../full_viewport_harness.dart';
 
@@ -100,6 +101,7 @@ class _CoursesSample extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
+    padding: pageGutters(context),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

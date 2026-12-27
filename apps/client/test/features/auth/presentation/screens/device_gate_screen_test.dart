@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
+import 'package:sat_east_client/features/auth/presentation/device_text.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/device_gate_screen.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 
@@ -73,11 +75,10 @@ void main() {
         expect(
           find.text(
             'Removing a device signs it out and uses 1 change. '
-            'You have 1 change left this month.',
+            'You have 1 change left. $changesComeBack',
           ),
           findsOneWidget,
         );
-        expect(find.text('Sign out'), findsOneWidget);
         expect(loadingButton('Sign out instead'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -87,14 +88,14 @@ void main() {
       ) async {
         await pump(tester, _gate());
 
-        expect(find.text('android'), findsOneWidget);
+        expect(find.text('Android'), findsOneWidget);
       });
 
       testWidgets('P1-2: pluralises the changes left', (tester) async {
         await pump(tester, _gate(changesLeft: 2));
 
         expect(
-          find.textContaining('You have 2 changes left this month.'),
+          find.textContaining('You have 2 changes left. $changesComeBack'),
           findsOneWidget,
         );
       });
@@ -147,7 +148,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Remove Chrome on Windows?'), findsOneWidget);
-        expect(find.text('It will be signed out there.'), findsOneWidget);
+        expect(
+          find.textContaining('It will be signed out there.'),
+          findsOneWidget,
+        );
         expect(find.text('Cancel'), findsOneWidget);
         expect(find.text('Remove'), findsOneWidget);
         verifyNever(() => cubit.removeDevice(any()));
@@ -239,12 +243,11 @@ void main() {
         expect(find.byType(AppBanner), findsNothing);
       });
 
-      testWidgets('P1-2: both sign out buttons are disabled while removing', (
+      testWidgets('P1-2: sign out is disabled while removing', (
         tester,
       ) async {
         final cubit = await pump(tester, _gate(removing: true));
 
-        await tester.tap(find.text('Sign out'), warnIfMissed: false);
         await tester.tap(
           loadingButton('Sign out instead'),
           warnIfMissed: false,
@@ -254,13 +257,29 @@ void main() {
         verifyNever(cubit.signOut);
       });
 
-      testWidgets('P1-2: the top Sign out calls signOut', (tester) async {
-        final cubit = await pump(tester, _gate());
+      testWidgets('ENT-15: there is one sign-out button', (tester) async {
+        await pump(tester, _gate());
 
-        await tester.tap(find.text('Sign out'));
-        await tester.pump();
+        expect(find.textContaining('Sign out'), findsOneWidget);
+      });
 
-        verify(cubit.signOut).called(1);
+      testWidgets('ENT-08: each device shows a short code', (tester) async {
+        final gate = AuthDeviceGate(
+          devices: [
+            const Device(id: '3f9a2c11-aaaa', label: 'Windows app'),
+            Device(
+              id: 'b07d4e22-bbbb',
+              label: 'Windows app',
+              createdAt: DateTime(2026, 9, 2, 12),
+            ),
+          ],
+          changesLeft: 1,
+        );
+        await pump(tester, gate);
+
+        expect(find.text('Code 3F9A2C'), findsOneWidget);
+        expect(find.text('Code B07D4E'), findsOneWidget);
+        expect(find.text('First used 2 September 2026'), findsOneWidget);
       });
 
       testWidgets('P1-2: Sign out instead calls signOut', (tester) async {
@@ -272,20 +291,42 @@ void main() {
         verify(cubit.signOut).called(1);
       });
 
+      for (final (accessApp, changesLeft, matcher) in [
+        (true, 0, findsOneWidget),
+        (true, 1, findsNothing),
+        (false, 0, findsNothing),
+      ]) {
+        testWidgets('ACC-02: contact with $changesLeft changes left, access '
+            'app $accessApp', (tester) async {
+          Env.supportContactOverride = 'mailto:teacher@example.com';
+          addTearDown(() => Env.supportContactOverride = null);
+          await pumpAuthScreen(
+            tester,
+            cubit: mockCubit(_gate(changesLeft: changesLeft)),
+            screen: DeviceGateScreen(now: () => _now, accessApp: accessApp),
+            path: '/devices',
+            size: size,
+          );
+
+          expect(find.text('Contact your teacher'), matcher);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
       testWidgets('P1-2: with no changes left it shows the exhausted copy', (
         tester,
       ) async {
         await pump(tester, _gate(changesLeft: 0));
 
-        expect(find.text('No changes left this month.'), findsOneWidget);
+        expect(find.text('No changes left.'), findsOneWidget);
         expect(
           find.text(
-            'Keep using one of your current devices, '
+            '$changesComeBack Keep using one of your current devices, '
             'or contact your teacher.',
           ),
           findsOneWidget,
         );
-        expect(find.text('Sign out'), findsOneWidget);
+        expect(loadingButton('Sign out instead'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

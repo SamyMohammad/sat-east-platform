@@ -378,4 +378,47 @@ void main() {
       expect((result as Failure<int>).error.code, ErrorCodes.network);
     });
   });
+
+  group('ENT-02: offline is a network error', () {
+    final cases = <String, (Object, String)>{
+      'an Edge Function that was never reached': (
+        const FunctionsFetchException(details: 'ClientException'),
+        ErrorCodes.network,
+      ),
+      'an expired token that cannot refresh': (
+        FunctionsFetchException(details: AuthRetryableFetchException()),
+        ErrorCodes.network,
+      ),
+      'a refresh the server failed': (
+        FunctionsFetchException(
+          details: AuthRetryableFetchException(statusCode: '503'),
+        ),
+        ErrorCodes.network,
+      ),
+      'a session the server ended': (
+        FunctionsFetchException(details: AuthSessionMissingException()),
+        ErrorCodes.notAuthenticated,
+      ),
+    };
+    for (final MapEntry(:key, value: (thrown, code)) in cases.entries) {
+      test('ENT-02: register maps $key to $code', () async {
+        edge.error = thrown;
+        final result = await source.register(
+          fingerprint: 'fp',
+          platform: 'windows',
+          label: 'Windows app',
+        );
+        expect((result as Failure<DeviceRegistration>).error.code, code);
+      });
+    }
+
+    test('ENT-02: an RPC maps a failed token refresh to network', () async {
+      rpc.error = AuthRetryableFetchException();
+      final result = await source.status(fingerprint: 'fp');
+      expect(
+        (result as Failure<DeviceStatus>).error.code,
+        ErrorCodes.network,
+      );
+    });
+  });
 }

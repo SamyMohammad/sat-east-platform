@@ -14,8 +14,9 @@ import 'package:sat_east_client/features/practice/presentation/cubit/practice_cu
 import 'package:sat_east_client/features/practice/presentation/cubit/practice_state.dart';
 import 'package:sat_east_client/features/practice/presentation/practice_copy.dart';
 import 'package:sat_east_client/features/practice/presentation/widgets/practice_question.dart';
-import 'package:sat_east_client/features/practice/presentation/widgets/practice_status_content.dart';
 import 'package:sat_east_client/features/practice/presentation/widgets/practice_summary.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_back_fallback.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_reading_scroll.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -48,16 +49,19 @@ class PracticeView extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: BlocBuilder<PracticeCubit, PracticeState>(
       builder: (context, state) => switch (state) {
-        PracticeLoading() => const PracticeStatusContent(child: AppSkeleton()),
-        PracticeFailed(:final error) => PracticeStatusContent(
+        PracticeLoading() => const ShellBackFallback(
+          child: ShellReadingScroll(child: AppSkeleton()),
+        ),
+        PracticeFailed(:final error) => ShellReadingScroll(
           child: _Failed(topicId: topicId, error: error),
         ),
         final PracticeInProgress progress => PracticeQuestionView(
           title: title ?? PracticeCopy.title,
           progress: progress,
+          onBack: () => context.go(AppRoutes.topic(topicId)),
         ),
         PracticeSummary(:final correctFirstTry, :final total) =>
-          PracticeStatusContent(
+          ShellReadingScroll(
             child: PracticeSummaryView(
               correctFirstTry: correctFirstTry,
               total: total,
@@ -80,37 +84,37 @@ class _Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void back() => context.go(AppRoutes.courses);
+    void back() => context.go(AppRoutes.topic(topicId));
     return switch (error.code) {
       ErrorCodes.topicLocked => EmptyState(
         title: PracticeCopy.title,
         message: PracticeCopy.lockedBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       ErrorCodes.poolExhausted => EmptyState(
         title: PracticeCopy.title,
         message: PracticeCopy.emptyBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       ErrorCodes.notEnrolled => EmptyState(
         title: LearningCopy.notEnrolledTitle,
         message: LearningCopy.notEnrolledBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       ErrorCodes.accessExpired => EmptyState(
         title: LearningCopy.expiredTitle,
         message: LearningCopy.expiredBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       final code => ErrorRetry(
         title: PracticeCopy.errorTitle,
         message: PracticeCopy.errorBody(code),
         onRetry: () => unawaited(context.read<PracticeCubit>().start(topicId)),
-        secondaryLabel: PracticeCopy.backButton,
+        secondaryLabel: LearningCopy.backToTopic,
         onSecondary: back,
       ),
     };

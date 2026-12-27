@@ -15,6 +15,7 @@ Future<void> showQuizTimeUpDialog(
   required String title,
   required int answered,
   required VoidCallback onContinue,
+  String? lateLine,
 }) {
   // Sheets live on the nearest navigator; dialogs and popovers on the root.
   Navigator.of(context).popUntil((route) => route is! PopupRoute);
@@ -23,6 +24,9 @@ Future<void> showQuizTimeUpDialog(
     rootNavigator: true,
   ).popUntil((route) => route is! PopupRoute);
   final body = switch (answered) {
+    _ when lateLine != null =>
+      '$lateLine The quiz was submitted automatically. '
+          'Unanswered questions count as incorrect.',
     0 =>
       "Time's up. You didn't answer any questions, "
           'so the quiz was submitted with no answers.',

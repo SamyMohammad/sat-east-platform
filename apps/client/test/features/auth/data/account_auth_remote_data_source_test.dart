@@ -355,4 +355,69 @@ void main() {
       });
     }
   });
+
+  group('ENT-07: resendConfirmation', () {
+    setUpAll(() => registerFallbackValue(OtpType.signup));
+
+    Future<Result<void>> resend({String? code}) {
+      final call = when(
+        () => auth.resend(
+          type: OtpType.signup,
+          email: 'a@b.co',
+          captchaToken: 'tok',
+        ),
+      );
+      if (code == null) {
+        call.thenAnswer((_) async => ResendResponse());
+      } else {
+        call.thenThrow(AuthApiException('server message', code: code));
+      }
+      return source.resendConfirmation('a@b.co', captchaToken: 'tok');
+    }
+
+    test('ENT-07: resends the sign-up email with the captcha token', () async {
+      expect(await resend(), isA<Success<void>>());
+      verify(
+        () => auth.resend(
+          type: OtpType.signup,
+          email: 'a@b.co',
+          captchaToken: 'tok',
+        ),
+      ).called(1);
+    });
+
+    for (final code in ['user_not_found', 'over_email_send_rate_limit']) {
+      test('ENT-07: $code does not reveal the account', () async {
+        expect(await resend(code: code), isA<Success<void>>());
+      });
+    }
+
+    test('ENT-07: a failed captcha is reported', () async {
+      final result = await resend(code: 'captcha_failed');
+      expect(
+        (result as Failure<void>).error.code,
+        ErrorCodes.captchaFailed,
+      );
+    });
+  });
+
+  test('ENT-01: a missing PKCE verifier has its own code', () async {
+    final events = StreamController<AuthState>();
+    addTearDown(events.close);
+    when(() => auth.onAuthStateChange).thenAnswer((_) => events.stream);
+    final assertion = expectLater(
+      source.passwordRecovery,
+      emitsError(
+        isA<AppError>().having(
+          (e) => e.code,
+          'code',
+          ErrorCodes.linkOtherDevice,
+        ),
+      ),
+    );
+    events.addError(
+      const AuthException('Code verifier could not be found in local storage.'),
+    );
+    await assertion;
+  });
 }

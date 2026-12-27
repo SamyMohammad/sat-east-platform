@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/attempts/answer_save_queue.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
+import 'package:sat_east_client/core/attempts/toggle_eliminated.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/time/ticker.dart';
@@ -26,6 +28,7 @@ class QuizCubit extends Cubit<QuizState> {
   Future<void>? _submission;
   int _generation = 0;
   bool _autoSubmitted = false;
+  Map<String, String> _accepted = {};
 
   Future<void> start(String topicId) async {
     if (isClosed) return;
@@ -60,6 +63,11 @@ class QuizCubit extends Cubit<QuizState> {
     final clock = QuizAttemptClock(session, _now)
       ..show(session.questions.first.id);
     _clock = clock;
+    final accepted = <String, String>{};
+    for (final entry in session.answers.entries) {
+      recordAccepted(accepted, entry.key, entry.value.answer);
+    }
+    _accepted = accepted;
     // Unacknowledged local answers win over the server copy (R4a outbox).
     final local = _pending.forAttempt(session.attemptId);
     final answers = {
@@ -70,6 +78,8 @@ class QuizCubit extends Cubit<QuizState> {
       for (final entry in session.answers.entries)
         if (entry.value.marked) entry.key,
     };
+    // The server does not return cross-outs; only unacknowledged ones survive.
+    final eliminated = <String, Set<String>>{};
     for (final entry in local.entries) {
       answers[entry.key] = entry.value.answer;
       if (entry.value.marked) {
@@ -77,12 +87,16 @@ class QuizCubit extends Cubit<QuizState> {
       } else {
         marked.remove(entry.key);
       }
+      if (entry.value.eliminated.isNotEmpty) {
+        eliminated[entry.key] = entry.value.eliminated;
+      }
     }
     _saves = AnswerSaveQueue(
       clientSeq: session.clientSeq,
       now: _now,
       isActive: () => !isClosed && generation == _generation,
       save: _save,
+      onChanged: () => _savesChanged(generation),
       onError: (error) => _saveError(generation, error),
       onDeadlinePassed: () {
         _pending.clearAttempt(session.attemptId);
@@ -95,6 +109,7 @@ class QuizCubit extends Cubit<QuizState> {
         remaining: clock.remaining,
         answers: Map.unmodifiable(answers),
         marked: Set.unmodifiable(marked),
+        eliminated: Map.unmodifiable(eliminated),
       ),
     );
     _tickSub = _ticker(const Duration(seconds: 1)).listen((_) => _tick());
@@ -137,9 +152,14 @@ class QuizCubit extends Cubit<QuizState> {
 
   void _answer(QuizRunning current, String answer) {
     final id = current.session.questions[current.index].id;
-    if (current.answers[id] == answer) return;
+    final eliminated = restoreEliminated(current.eliminated, id, answer);
+    if (current.answers[id] == answer &&
+        identical(eliminated, current.eliminated)) {
+      return;
+    }
     final next = current.copyWith(
       answers: Map.unmodifiable({...current.answers, id: answer}),
+      eliminated: eliminated,
     );
     emit(next);
     _record(next, id);
@@ -156,6 +176,23 @@ class QuizCubit extends Cubit<QuizState> {
     _record(next, id);
   }
 
+  /// Strikes a choice out, or restores it. The chosen answer cannot be struck.
+  void toggleEliminate(String label) {
+    final current = _editable;
+    if (current == null) return;
+    final question = current.session.questions[current.index];
+    if (question.kind != QuizKind.mcq ||
+        !question.choices.any((choice) => choice.label == label) ||
+        current.answers[question.id] == label) {
+      return;
+    }
+    final next = current.copyWith(
+      eliminated: toggleEliminated(current.eliminated, question.id, label),
+    );
+    emit(next);
+    _record(next, question.id);
+  }
+
   /// Persists the change before queueing the save, so a reload cannot lose it.
   void _record(QuizRunning next, String id) {
     _pending.put(
@@ -164,6 +201,7 @@ class QuizCubit extends Cubit<QuizState> {
       answer: next.answers[id],
       marked: next.marked.contains(id),
       timeMs: _clock?.timeMs(id) ?? 0,
+      eliminated: next.eliminated[id] ?? const {},
     );
     _saves?.enqueue(id);
   }
@@ -207,22 +245,34 @@ class QuizCubit extends Cubit<QuizState> {
     // A newer local edit made while this call is in flight bumps the rev, so
     // the ack below leaves it in the outbox.
     final rev = _pending.revOf(attemptId, id);
+    final answer = current.answers[id];
+    final accepted = _accepted;
     // save_answer overwrites time_ms; after a reload the clock restarts at 0,
     // so never send less than the time already recorded in the outbox.
     final stored = _pending.forAttempt(attemptId)[id]?.timeMs ?? 0;
     final result = await _repository.save(
       attemptId: attemptId,
       questionId: id,
-      answer: current.answers[id],
+      answer: answer,
       marked: current.marked.contains(id),
       timeMs: math.max(stored, clock.timeMs(id)),
-      eliminated: const [],
+      eliminated: (current.eliminated[id] ?? const <String>{}).toList()..sort(),
       clientSeq: seq,
     );
-    if (result is Success<SaveOutcome> && rev != null) {
-      _pending.ack(attemptId, id, rev);
+    if (result is Success<SaveOutcome>) {
+      recordAccepted(accepted, id, answer);
+      if (rev != null) _pending.ack(attemptId, id, rev);
     }
     return result;
+  }
+
+  void _savesChanged(int generation) {
+    if (isClosed || generation != _generation) return;
+    final current = _running;
+    final saves = _saves;
+    if (current != null && saves != null) {
+      emit(current.copyWith(unsaved: saves.isSaving));
+    }
   }
 
   void _saveError(int generation, AppError? error) {
@@ -280,6 +330,11 @@ class QuizCubit extends Cubit<QuizState> {
       case Failure(:final error):
         _submissionFailed(error, session, saves);
       case Success(:final value):
+        final lost = LateAnswers.from(
+          accepted: _accepted,
+          local: _running?.answers ?? const {},
+          unaccepted: saves.unaccepted,
+        );
         _pending.clearAttempt(session.attemptId);
         saves.dispose();
         final cancelTicker = _tickSub?.cancel();
@@ -288,7 +343,7 @@ class QuizCubit extends Cubit<QuizState> {
           await cancelTicker;
           if (isClosed || generation != _generation) return;
         }
-        emit(QuizSubmitted(value));
+        emit(QuizSubmitted(value, lost: lost));
     }
   }
 

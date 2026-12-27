@@ -48,14 +48,39 @@ void main() {
       final controller = CaptchaController();
       addTearDown(controller.dispose);
       var viewResets = 0;
+      void onReset() => viewResets++;
       controller
-        ..bindView(() => viewResets++)
-        ..unbindView()
+        ..bindView(onReset)
+        ..unbindView(onReset)
         ..setToken('tok')
         ..reset();
 
       expect(controller.token, isNull);
       expect(viewResets, 0);
+    });
+
+    test('P3-1: a replacement view survives the old one going away', () {
+      final controller = CaptchaController();
+      addTearDown(controller.dispose);
+      var first = 0;
+      var second = 0;
+      var notified = 0;
+      void resetFirst() => first++;
+      void resetSecond() => second++;
+      controller
+        ..bindView(resetFirst)
+        ..setToken('tok')
+        ..addListener(() => notified++)
+        ..bindView(resetSecond);
+
+      expect(controller.token, isNull);
+      expect(notified, 0);
+
+      controller
+        ..unbindView(resetFirst)
+        ..reset();
+
+      expect((first, second), (0, 1));
     });
 
     test('P3-1: an expired or errored challenge clears the token', () {

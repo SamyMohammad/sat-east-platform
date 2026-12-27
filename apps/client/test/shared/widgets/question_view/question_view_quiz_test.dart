@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/shared/widgets/app_dialog.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:sat_east_client/shared/widgets/question_view/answer_state.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/exam_bar.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/exercise_header.dart';
@@ -142,6 +145,65 @@ Future<void> _shiftKey(WidgetTester t, LogicalKeyboardKey key) async {
 }
 
 void main() {
+  for (final (remaining, running) in [
+    (const Duration(minutes: 14), true),
+    (Duration.zero, false),
+  ]) {
+    testWidgets(
+      'F-4: with $remaining left, the cover is told the clock runs: $running',
+      (t) async {
+        await _pump(
+          t,
+          size: _wide,
+          mode: _mode(remaining: remaining),
+        );
+
+        expect(
+          t
+              .widget<ProtectedContent>(find.byType(ProtectedContent))
+              .examClockRunning,
+          running,
+        );
+      },
+    );
+  }
+
+  testWidgets('QUZ-01: the exam bar spans a student page', (t) async {
+    _setSize(t, const Size(1264, 800));
+    late final GoRouter router;
+    router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, state) => StudentPage(
+            router: router,
+            pageKey: state.pageKey,
+            blocked: () => false,
+            child: Scaffold(
+              body: QuestionView(
+                title: _fullTitle,
+                question: _mcq,
+                mode: _mode(remaining: const Duration(minutes: 4)),
+                answer: const AnswerState(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await t.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await t.pumpAndSettle();
+
+    for (final type in [ExamBar, ExamWarningBanner]) {
+      final rect = t.getRect(find.byType(type));
+      expect(rect.left, 0, reason: '$type');
+      expect(rect.width, 1264, reason: '$type');
+    }
+  });
+
   for (final size in [_phone, _wide]) {
     final w = size.width.toInt();
     final compact = size == _phone;

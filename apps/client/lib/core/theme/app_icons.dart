@@ -24,6 +24,7 @@ abstract final class AppIcons {
   static const IconData home = LucideIcons.house;
   static const IconData skills = LucideIcons.chartNoAxesCombined;
   static const IconData courses = LucideIcons.bookOpen;
+  static const IconData reference = LucideIcons.bookOpen;
   static const IconData profile = LucideIcons.user;
   static const IconData mockExams = LucideIcons.timer;
   static const IconData swap = LucideIcons.arrowLeftRight;
@@ -49,6 +50,7 @@ abstract final class AppIcons {
   static const IconData unanswered = LucideIcons.circleMinus;
   static const IconData collapse = LucideIcons.chevronUp;
   static const IconData backspace = LucideIcons.deleteDir;
+  static const IconData keyboard = LucideIcons.keyboard;
   static const IconData hideKeyboard = LucideIcons.keyboardOff;
   static const IconData more = LucideIcons.ellipsisVertical;
   static const IconData editNote = LucideIcons.notebookPen;
@@ -61,11 +63,15 @@ abstract final class AppIcons {
   static const IconData delete = LucideIcons.trash2;
   static const IconData upload = LucideIcons.fileUp;
   static const IconData search = LucideIcons.search;
+  static const IconData zoomIn = LucideIcons.zoomIn;
+  static const IconData zoomOut = LucideIcons.zoomOut;
   static const IconData courseBuilder = LucideIcons.network;
   static const IconData reviewQueue = LucideIcons.listChecks;
   static const IconData sales = LucideIcons.banknote;
   static const IconData signOut = LucideIcons.logOut;
   static const IconData settings = LucideIcons.settings;
+  static const IconData volume = LucideIcons.volume2;
+  static const IconData muted = LucideIcons.volumeX;
   static const IconData fullscreen = LucideIcons.maximize;
   static const IconData exitFullscreen = LucideIcons.minimize;
   static const IconData pause = LucideIcons.pause;

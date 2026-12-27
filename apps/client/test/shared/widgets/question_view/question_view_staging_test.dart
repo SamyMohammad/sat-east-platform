@@ -20,7 +20,7 @@ const _quiz = QuizMode(
 );
 
 void main() {
-  testWidgets('PRC-01: staging practice target unlocks the quiz', (
+  testWidgets('PRC-01: staging practice shows the set progress', (
     tester,
   ) async {
     await _pump(tester, 'q1', _practice);
@@ -28,10 +28,7 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is Semantics &&
-            (widget.properties.label?.contains(
-                  'Rep 2 of 10 \u2014 Quiz unlocks at 10',
-                ) ??
-                false),
+            (widget.properties.label?.endsWith('Rep 2 of 10') ?? false),
       ),
       findsOneWidget,
     );

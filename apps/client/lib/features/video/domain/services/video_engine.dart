@@ -15,6 +15,9 @@ abstract interface class VideoEngine {
   void seek(double s);
   void setRate(double r);
 
+  /// From 0 (silent) to 1.
+  void setVolume(double v);
+
   /// Asks for full screen and returns whether it is on afterwards. An engine
   /// that cannot reach the state it was asked for answers with the state it is
   /// really in, never with the one that was requested.

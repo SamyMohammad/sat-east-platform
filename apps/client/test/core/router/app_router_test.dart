@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -10,9 +13,11 @@ import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/placeholder_screen.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
@@ -31,6 +36,7 @@ import 'package:sat_east_client/features/practice/presentation/screens/review_sc
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
@@ -49,6 +55,7 @@ import 'package:sat_east_client/features/teacher/settings/presentation/cubit/tea
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/app_shell_destination.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_header.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_view.dart';
 
 import '../../features/auth/presentation/screens/auth_screen_harness.dart'
@@ -73,11 +80,12 @@ import 'fake_skills_cubit.dart';
 import 'fake_topic_cubit.dart';
 
 part 'fake_quiz_cubit.dart';
+part 'quiz_leave_cases.dart';
 
 /// Opens the finished practice row of the topic fixture, then presses
 /// Practice more.
 Future<void> _openPractice(WidgetTester tester) async {
-  await tester.tap(find.text('10 questions answered'));
+  await tester.tap(find.text('Practice'));
   await tester.pumpAndSettle();
   await tester.tap(
     find.ancestor(
@@ -101,6 +109,224 @@ void main() {
 
   setUp(registerFakeHomeCubit);
   tearDown(unregisterFakeHomeCubit);
+  testWidgets('F-4: pushed route updates shell chrome and pop restores it', (
+    tester,
+  ) async {
+    _viewport(tester, 1280);
+    final router = createRouter(initialLocation: AppRoutes.topic('free'));
+    addTearDown(router.dispose);
+    await _pumpRouter(tester, router);
+    expect(find.byTooltip('Back to Courses'), findsOneWidget);
+    unawaited(router.push<void>(AppRoutes.practice('free')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShellHeader), findsNothing);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Back to Courses'), findsOneWidget);
+  });
+
+  testWidgets(
+    'PRC-03: F5 refreshes the visible topic',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (
+      tester,
+    ) async {
+      var loads = 0;
+      await registerFakeTopicCubit(onLoad: (_) => loads++);
+      final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+    },
+  );
+
+  testWidgets(
+    'F-4: browser-back key leaves an open dialog in place',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(TopicScreen)),
+          builder: (_) => const AlertDialog(title: Text('Dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.browserBack);
+      await tester.pumpAndSettle();
+      expect(find.text('Dialog'), findsOneWidget);
+      expect(router.state.matchedLocation, AppRoutes.topic('t1'));
+    },
+  );
+  testWidgets(
+    'F-4: Ctrl+2 opens Courses from Home',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.home);
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.courses);
+    },
+  );
+
+  testWidgets('PRC-03: freshly opened topic scrolls by keyboard', (
+    tester,
+  ) async {
+    _viewport(tester, 360);
+    tester.view.physicalSize = const Size(360, 480);
+    final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+    addTearDown(router.dispose);
+    await _pumpRouter(tester, router);
+    final scrollable = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(TopicScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final position = scrollable.position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(position.pixels, position.maxScrollExtent);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);
+    await tester.pumpAndSettle();
+    expect(position.pixels, position.minScrollExtent);
+  });
+
+  testWidgets(
+    'PRC-01: F5 leaves a pushed practice session alone',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (
+      tester,
+    ) async {
+      var loads = 0;
+      await registerFakeTopicCubit(onLoad: (_) => loads++);
+      final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      unawaited(router.push<void>(AppRoutes.practice('t1')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pumpAndSettle();
+      expect(find.byType(PracticeScreen), findsOneWidget);
+      expect(loads, 1);
+    },
+  );
+
+  testWidgets(
+    'F-4: Alt+Left returns from a topic to Courses',
+    (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      await _pressAltLeft(tester);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.courses);
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'F-4: mouse Back returns from a topic to Courses',
+    (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      final mouse = await tester.startGesture(
+        tester.getCenter(find.byType(TopicScreen)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kBackMouseButton,
+      );
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.courses);
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'F-4: Android system Back returns from a topic to Courses',
+    (tester) async {
+      final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.courses);
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'F-4: Alt+Left stays on the page while editing an answer',
+    (
+      tester,
+    ) async {
+      final router = await _pumpRunningQuiz(tester);
+      final field = find.byType(EditableText);
+      await tester.enterText(field, '1');
+      expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+      await _pressAltLeft(tester);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.quiz('t1'));
+      expect(field, findsOneWidget);
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'F-4: Ctrl+1 through Ctrl+5 leave a running quiz open',
+    (
+      tester,
+    ) async {
+      final router = await _pumpRunningQuiz(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      for (final key in [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+        LogicalKeyboardKey.digit4,
+        LogicalKeyboardKey.digit5,
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(router.state.matchedLocation, AppRoutes.quiz('t1'));
+      }
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets(
     'CRS-06: preview map survives topic return and Courses reselect',
     (tester) async {
@@ -224,6 +450,25 @@ void main() {
   tearDown(() => getIt.unregister<QuestionRegradeCubit>());
   tearDown(() => getIt.unregister<MockOverviewCubit>());
   tearDown(() => getIt.unregister<MockFormCubit>());
+
+  testWidgets(
+    'L-3: desktop Back returns from notes opened with go to topic',
+    (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.courses);
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      router.go(AppRoutes.notes('t1', 'a1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Notes'), findsOneWidget);
+      await _pressAltLeft(tester);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.topic('t1'));
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   for (final signedIn in [false, true]) {
     testWidgets('L-3: notes route requires sign-in: $signedIn', (tester) async {
@@ -650,6 +895,11 @@ void main() {
         addTearDown(router.dispose);
         await _pumpRouter(tester, router);
         expect(loads, 1);
+        final fromTopic = page == 'quiz' && back == 'Courses tab';
+        if (fromTopic) {
+          router.go(AppRoutes.topic('x'));
+          await tester.pumpAndSettle();
+        }
         unawaited(router.push<void>(path, extra: extra));
         await tester.pumpAndSettle();
         expect(
@@ -665,6 +915,12 @@ void main() {
         } else if (back == 'go') {
           router.go(AppRoutes.courses);
         } else {
+          if (fromTopic) {
+            // The quiz has no shell header; a failed load has its own button.
+            await tester.tap(find.text('Back to topic'));
+            await tester.pumpAndSettle();
+            expect(router.state.matchedLocation, AppRoutes.topic('x'));
+          }
           await tester.tap(
             find.descendant(
               of: _navigationFinder(),
@@ -816,6 +1072,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.widget<QuizScreen>(find.byType(QuizScreen)).topicId, 'x');
+      expect(_navigationFinder(), findsNothing);
       expect(started, 'x');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -1343,6 +1600,7 @@ void main() {
       throwsAssertionError,
     );
   });
+  group('leaving a quiz', _quizLeaveCases);
 }
 
 void _viewport(WidgetTester tester, double width) {
@@ -1381,3 +1639,49 @@ int? _selectedIndex(WidgetTester tester) =>
       NavigationDrawer(:final selectedIndex) => selectedIndex,
       _ => throw StateError('Expected native navigation'),
     };
+
+Future<void> _pressAltLeft(WidgetTester tester) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+}
+
+Future<GoRouter> _pumpRunningQuiz(WidgetTester tester) async {
+  await registerFakeQuizCubit(
+    state: QuizRunning(
+      session: QuizSession(
+        attemptId: 'a1',
+        title: 'Quiz',
+        timeLimit: const Duration(minutes: 20),
+        deadline: DateTime.utc(2026, 12, 27, 12, 20),
+        serverNow: DateTime.utc(2026, 12, 27, 12),
+        warnAt: const Duration(seconds: 90),
+        clientSeq: 0,
+        answers: const {},
+        questions: const [
+          QuizQuestion(
+            id: 'q1',
+            kind: QuizKind.spr,
+            difficulty: 'M',
+            stemMd: 'Enter an integer.',
+            choices: [],
+          ),
+        ],
+      ),
+      remaining: const Duration(minutes: 20),
+    ),
+  );
+  _viewport(tester, 1280);
+  final router = createRouter(initialLocation: AppRoutes.topic('t1'));
+  addTearDown(router.dispose);
+  await _pumpRouter(tester, router);
+  unawaited(
+    router.push<void>(
+      AppRoutes.quiz('t1'),
+      extra: QuizEntry.startOrResume,
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(find.byType(QuizScreen), findsOneWidget);
+  return router;
+}

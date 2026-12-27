@@ -9,12 +9,12 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/access_notice.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_cubit.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_state.dart';
@@ -29,6 +29,7 @@ import 'package:sat_east_client/features/skills/presentation/widgets/skills_head
 import 'package:sat_east_client/features/skills/presentation/widgets/skills_section.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/topic_level_row.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -55,11 +56,23 @@ class SkillsView extends StatelessWidget {
   /// `Env.isAccessApp`).
   final bool? accessApp;
 
+  void _onResume(BuildContext context) {
+    final cubit = context.read<SkillsCubit>();
+    if (cubit.state case SkillsFailed(
+      error: AppError(
+        code: ErrorCodes.notEnrolled || ErrorCodes.accessExpired,
+      ),
+    )) {
+      unawaited(cubit.refresh());
+    }
+  }
+
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
     location: AppRoutes.skills,
     refreshOnReselect: true,
     onRefresh: () => unawaited(context.read<SkillsCubit>().retry()),
+    onResume: accessApp ?? Env.isAccessApp ? () => _onResume(context) : null,
     child: BlocBuilder<SkillsCubit, SkillsState>(
       builder: (context, state) => switch (state) {
         SkillsLoading() => const _Page(
@@ -71,7 +84,16 @@ class SkillsView extends StatelessWidget {
             AppSkeleton(label: 'Loading all skills'),
           ],
         ),
-        SkillsLoaded(:final overview) => _Loaded(overview: overview),
+        SkillsLoaded(
+          :final overview,
+          :final practiceOpen,
+          :final lockedTopics,
+        ) =>
+          _Loaded(
+            overview: overview,
+            practiceOpen: practiceOpen,
+            lockedTopics: lockedTopics,
+          ),
         SkillsEmpty() => const _Empty(),
         SkillsFailed(:final error) => _Failed(
           error: error,
@@ -87,26 +109,39 @@ class SkillsView extends StatelessWidget {
 /// widgets side by side from [SkillsLayout.twoColumnWidth], or stacked below
 /// it. [side] gets whether the page is wide enough for two columns.
 class _Page extends StatelessWidget {
-  const _Page({required this.main, this.side = _noSide, this.summary});
+  const _Page({
+    required this.main,
+    this.side = _noSide,
+    this.summary,
+    this.footer,
+  });
 
   final List<Widget> main;
   final List<Widget> Function({required bool wide}) side;
   final SkillsSummary? summary;
+  final Widget Function({required bool wide})? footer;
 
   static List<Widget> _noSide({required bool wide}) => const [];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= SkillsLayout.twoColumnWidth;
+      final gutters = pageGutters(context);
+      final wide =
+          constraints.maxWidth - gutters.horizontal >=
+          SkillsLayout.twoColumnWidth;
       final side = this.side(wide: wide);
       final split = wide && side.isNotEmpty;
       return SingleChildScrollView(
-        padding: EdgeInsets.only(
-          left: wide ? AppSpace.s8 : AppSpace.s4,
-          right: wide ? AppSpace.s8 : AppSpace.s4,
-          bottom: AppSpace.s8,
-        ),
+        primary: true,
+        padding:
+            gutters +
+            EdgeInsets.fromLTRB(
+              wide ? AppSpace.s8 : AppSpace.s4,
+              0,
+              wide ? AppSpace.s8 : AppSpace.s4,
+              AppSpace.s8,
+            ),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -134,6 +169,7 @@ class _Page extends StatelessWidget {
                   )
                 else
                   _Stack(children: [...main, ...side]),
+                if (footer case final footer?) footer(wide: split),
               ],
             ),
           ),
@@ -156,9 +192,15 @@ class _Stack extends StatelessWidget {
 }
 
 class _Loaded extends StatefulWidget {
-  const _Loaded({required this.overview});
+  const _Loaded({
+    required this.overview,
+    required this.practiceOpen,
+    required this.lockedTopics,
+  });
 
   final SkillsOverview overview;
+  final Set<String> practiceOpen;
+  final Set<String> lockedTopics;
 
   @override
   State<_Loaded> createState() => _LoadedState();
@@ -184,21 +226,31 @@ class _LoadedState extends State<_Loaded> {
     );
   }
 
-  /// "Focus next": practise the domain's weak skill when there is one,
-  /// otherwise show the domain's skills.
+  /// "Focus next": practise the domain's weak skill when one has an open
+  /// topic, otherwise show the domain's skills.
   void _focus(String domain) {
     final overview = widget.overview;
     final inDomain = {
       for (final s in overview.skills)
         if (s.domain == domain) s.code,
     };
-    final weak = overview.weak.where((w) => inDomain.contains(w.code));
+    final weak = overview
+        .openWeak(widget.lockedTopics)
+        .where((w) => inDomain.contains(w.code));
     if (weak.isEmpty) {
       _scrollTo(domain);
     } else {
-      context.go(AppRoutes.topic(weak.first.topicId));
+      context.go(_practiceRoute(weak.first.topicId));
     }
   }
+
+  String _practiceRoute(String topicId) => widget.practiceOpen.contains(topicId)
+      ? AppRoutes.practice(topicId)
+      : AppRoutes.topic(topicId);
+
+  /// The open topic a skill leads to; null when none is known.
+  String? _linkedTopic(String code) =>
+      widget.overview.practiseTopicFor(code, locked: widget.lockedTopics);
 
   @override
   Widget build(BuildContext context) {
@@ -211,11 +263,15 @@ class _LoadedState extends State<_Loaded> {
           CostlySkillBlock(
             key: const ValueKey('skills-costly'),
             skill: costly,
-            topicId: overview.practiseTopicFor(costly.code),
+            topicId: _linkedTopic(costly.code),
+            routeForPractice: _practiceRoute,
             // The server lists weak skills weakest first.
-            weakest: overview.weak.firstOrNull,
+            weakest: overview.openWeak(widget.lockedTopics).firstOrNull,
           ),
-        MissedAnswersSection(skills: overview.skills),
+        MissedAnswersSection(
+          skills: overview.skills,
+          topicForSkill: _linkedTopic,
+        ),
         if (overview.domains.isNotEmpty)
           DomainRadarCard(
             domains: overview.domains,
@@ -232,18 +288,33 @@ class _LoadedState extends State<_Loaded> {
           summary: overview.summary,
           rule: wide ? SkillsSectionRule.strong : SkillsSectionRule.thin,
         ),
-        _SkillsByDomain(skills: overview.skills, headingKey: _keyFor),
-        if (overview.topics.isNotEmpty) _Topics(topics: overview.topics),
+        _SkillsByDomain(
+          skills: overview.skills,
+          headingKey: _keyFor,
+          topicForSkill: _linkedTopic,
+        ),
       ],
+      footer: overview.topics.isEmpty
+          ? null
+          : ({required wide}) => _Topics(
+              topics: overview.topics,
+              lockedTopics: widget.lockedTopics,
+              wide: wide,
+            ),
     );
   }
 }
 
 class _SkillsByDomain extends StatelessWidget {
-  const _SkillsByDomain({required this.skills, required this.headingKey});
+  const _SkillsByDomain({
+    required this.skills,
+    required this.headingKey,
+    required this.topicForSkill,
+  });
 
   final List<SkillMastery> skills;
   final GlobalKey Function(String domain) headingKey;
+  final String? Function(String code) topicForSkill;
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +356,11 @@ class _SkillsByDomain extends StatelessWidget {
               ),
             ),
             for (final skill in value)
-              SkillRow(key: ValueKey(skill.code), skill: skill),
+              SkillRow(
+                key: ValueKey(skill.code),
+                skill: skill,
+                topicId: topicForSkill(skill.code),
+              ),
           ],
         ],
       ),
@@ -294,9 +369,21 @@ class _SkillsByDomain extends StatelessWidget {
 }
 
 class _Topics extends StatelessWidget {
-  const _Topics({required this.topics});
+  const _Topics({
+    required this.topics,
+    required this.lockedTopics,
+    required this.wide,
+  });
 
   final List<TopicLevel> topics;
+  final Set<String> lockedTopics;
+  final bool wide;
+
+  Widget _row(TopicLevel topic) => TopicLevelRow(
+    key: ValueKey(topic.topicId),
+    topic: topic,
+    locked: lockedTopics.contains(topic.topicId),
+  );
 
   @override
   Widget build(BuildContext context) => SkillsSection(
@@ -305,8 +392,22 @@ class _Topics extends StatelessWidget {
       children: [
         const SkillsSectionTitle(SkillsCopy.topicsTitle),
         const SizedBox(height: AppSpace.s1),
-        for (final topic in topics)
-          TopicLevelRow(key: ValueKey(topic.topicId), topic: topic),
+        if (wide)
+          for (var i = 0; i < topics.length; i += 2)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpace.s12,
+              children: [
+                Expanded(child: _row(topics[i])),
+                Expanded(
+                  child: i + 1 < topics.length
+                      ? _row(topics[i + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            )
+        else
+          for (final topic in topics) _row(topic),
       ],
     ),
   );
@@ -339,9 +440,10 @@ class _Failed extends StatelessWidget {
   Widget build(BuildContext context) => _Page(
     main: [
       switch (error.code) {
-        ErrorCodes.notEnrolled when accessApp => const EmptyState(
-          title: LearningCopy.accessAppNoCourses,
-          message: '',
+        ErrorCodes.notEnrolled ||
+        ErrorCodes.accessExpired when accessApp => AccessNotice(
+          expired: error.code == ErrorCodes.accessExpired,
+          onCheckAgain: () => unawaited(context.read<SkillsCubit>().retry()),
         ),
         ErrorCodes.notEnrolled => EmptyState(
           title: SkillsCopy.notEnrolledTitle,
@@ -350,11 +452,6 @@ class _Failed extends StatelessWidget {
           onAction: () => context.go(AppRoutes.activate),
           secondaryActionLabel: SkillsCopy.browseAction,
           onSecondaryAction: () => context.go(AppRoutes.catalogue),
-        ),
-        ErrorCodes.accessExpired when accessApp => ErrorRetry(
-          title: SkillsCopy.expiredTitle,
-          message: SkillsCopy.expiredBody,
-          onRetry: () => unawaited(context.read<SkillsCubit>().retry()),
         ),
         ErrorCodes.accessExpired => EmptyState(
           title: SkillsCopy.expiredTitle,

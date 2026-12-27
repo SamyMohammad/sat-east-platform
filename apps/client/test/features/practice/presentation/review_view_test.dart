@@ -193,7 +193,10 @@ void main() {
       'This topic is locked. Pass the previous quiz first.',
     ),
     (ErrorCodes.notEnrolled, "You're not enrolled in a course yet."),
-    (ErrorCodes.accessExpired, 'Your access has ended. Contact your teacher.'),
+    (
+      ErrorCodes.accessExpired,
+      'Your access has ended. Your progress is saved. Contact your teacher.',
+    ),
   ]) {
     testWidgets('LRN-04: $code shows its copy and goes back to the topic', (
       tester,

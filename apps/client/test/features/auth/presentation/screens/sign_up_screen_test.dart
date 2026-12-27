@@ -41,6 +41,26 @@ void main() {
       bool enabled(WidgetTester tester) =>
           buttonOf(tester, loadingButton('Create account')).onPressed != null;
 
+      testWidgets('ACC-02: access app says the teacher opens the course', (
+        tester,
+      ) async {
+        await pumpAuthScreen(
+          tester,
+          cubit: mockCubit(const AuthSignedOut()),
+          screen: const SignUpScreen(accessApp: true),
+          path: '/sign-up',
+          size: size,
+        );
+
+        expect(
+          find.text(
+            'Your teacher opens your course after you create an account.',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('P1-2: shows the heading, subtitle, fields and legal', (
         tester,
       ) async {
@@ -290,6 +310,8 @@ void main() {
           const AuthSignedOut(error: AppError(ErrorCodes.emailTaken)),
         );
 
+        await tester.ensureVisible(find.text('Sign in instead'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Sign in instead'));
         await tester.pumpAndSettle();
 
@@ -338,12 +360,27 @@ void main() {
         });
       }
 
-      testWidgets('P1-2: calls clearError once after the first frame', (
+      testWidgets("ENT-02: drops only the other form's error on entry", (
         tester,
       ) async {
         final cubit = await pump(tester, const AuthSignedOut());
 
-        verify(cubit.clearError).called(1);
+        verify(cubit.clearFormError).called(1);
+        verifyNever(cubit.clearError);
+      });
+
+      testWidgets("ENT-02: another form's late failure is not shown", (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          const AuthSignedOut(
+            error: AppError(ErrorCodes.network),
+            form: AuthForm.signIn,
+          ),
+        );
+
+        expect(find.byType(AppBanner), findsNothing);
       });
 
       testWidgets('P1-2: keyboard submit while busy does not call signUp', (

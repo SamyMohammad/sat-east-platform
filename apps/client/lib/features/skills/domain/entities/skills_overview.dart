@@ -112,6 +112,9 @@ extension SkillMisses on SkillMastery {
     final correct = this.correct;
     return correct == null ? 0 : math.max(0, attempts - correct);
   }
+
+  double get missShare =>
+      attempts <= 0 ? 0 : (misses / attempts).clamp(0.0, 1.0);
 }
 
 /// Where the student loses answers, for the "costs you the most" block and
@@ -142,12 +145,6 @@ extension SkillsByMisses on List<SkillMastery> {
       if (skill.band != MasteryBand.thin) return skill;
     }
     return null;
-  }
-
-  /// [skill]'s misses as a share (0-1) of the most misses in this list.
-  double missShare(SkillMastery skill) {
-    final most = fold(0, (most, s) => math.max(most, s.misses));
-    return most == 0 ? 0 : skill.misses / most;
   }
 }
 
@@ -286,12 +283,16 @@ class SkillsOverview extends Equatable {
 
   /// Topic to practise skill [code] in, when the server named one (only weak
   /// skills carry a topic).
-  String? practiseTopicFor(String code) {
-    for (final w in weak) {
+  String? practiseTopicFor(String code, {Set<String> locked = const {}}) {
+    for (final w in openWeak(locked)) {
       if (w.code == code) return w.topicId;
     }
     return null;
   }
+
+  /// [weak] without the skills whose topic is [locked], in the same order.
+  Iterable<WeakSkill> openWeak(Set<String> locked) =>
+      weak.where((w) => !locked.contains(w.topicId));
 
   @override
   List<Object?> get props => [summary, skills, weak, trend, topics, domains];

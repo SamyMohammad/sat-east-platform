@@ -20,6 +20,7 @@ class UnitSection extends StatelessWidget {
     required this.onUnlockComplete,
     super.key,
     this.accessApp,
+    this.currentCardKey,
   });
 
   final MapUnit unit;
@@ -28,6 +29,7 @@ class UnitSection extends StatelessWidget {
   final Set<String> justUnlocked;
   final VoidCallback onUnlockComplete;
   final bool? accessApp;
+  final Key? currentCardKey;
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +77,7 @@ class UnitSection extends StatelessWidget {
                       topic: topic,
                       mark: topicMarkOf(topic, continueTopic),
                       step: step,
+                      currentCardKey: currentCardKey,
                       justUnlocked: justUnlocked.contains(topic.id),
                       onUnlockComplete: onUnlockComplete,
                       accessApp: accessApp,

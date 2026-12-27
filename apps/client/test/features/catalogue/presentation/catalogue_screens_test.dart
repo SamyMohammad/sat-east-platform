@@ -81,7 +81,12 @@ Future<GoRouter> _pump(
           body: Text('preview:${state.uri.queryParameters['course']}'),
         ),
       ),
-      for (final path in ['/activate', '/sign-up', '/catalogue/sat-math/buy'])
+      for (final path in [
+        '/activate',
+        '/sign-in',
+        '/sign-up',
+        '/catalogue/sat-math/buy',
+      ])
         GoRoute(
           path: path,
           builder: (_, _) => Scaffold(body: Text('destination:$path')),
@@ -151,6 +156,35 @@ void main() {
         expect(find.textContaining('240'), findsNothing);
       });
     }
+    testWidgets('ACC-02: signed out is offered sign-in for the free topic', (
+      tester,
+    ) async {
+      final router = await _pump(
+        tester,
+        _repository(),
+        page: true,
+        accessApp: true,
+      );
+      // Beside the Free tag, and at the end of the page.
+      expect(find.text('Sign in to try the free topic'), findsNWidgets(2));
+      await tester.ensureVisible(
+        find.text('Sign in to try the free topic').last,
+      );
+      await tester.tap(find.text('Sign in to try the free topic').last);
+      await tester.pumpAndSettle();
+      expect(router.routeInformationProvider.value.uri.path, '/sign-in');
+    });
+    testWidgets('ACC-02: no free-topic sign-in link on the web', (
+      tester,
+    ) async {
+      await _pump(tester, _repository(), page: true);
+      expect(find.text('Sign in to try the free topic'), findsNothing);
+    });
+    testWidgets('ACC-02: the list is not called yours', (tester) async {
+      await _pump(tester, _repository(), accessApp: true);
+      expect(find.text('Courses'), findsOneWidget);
+      expect(find.text('Your courses'), findsNothing);
+    });
     testWidgets('catalogue card has no price', (tester) async {
       await _pump(tester, _repository(), purchase: true, accessApp: true);
       expect(find.textContaining('EGP'), findsNothing);

@@ -42,7 +42,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _topic(practiceCount: 10));
-    await tester.tap(find.text('10 questions answered'));
+    await tester.tap(find.text('Practice'));
     await tester.pumpAndSettle();
     expect(
       find.widgetWithText(OutlinedButton, 'Practice more'),

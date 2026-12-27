@@ -9,6 +9,7 @@ import 'package:sat_east_client/features/auth/presentation/screens/check_inbox_s
 import 'package:sat_east_client/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/set_new_password_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
+import 'package:sat_east_client/shared/widgets/app_banner.dart';
 
 import 'auth_screen_harness.dart';
 
@@ -194,4 +195,26 @@ void main() {
       });
     }
   }
+
+  testWidgets("ENT-02: forgot password drops and hides another form's error", (
+    tester,
+  ) async {
+    final cubit = mockCubit(
+      const AuthSignedOut(
+        error: AppError(ErrorCodes.invalidCredentials),
+        form: AuthForm.signIn,
+      ),
+    );
+    await pumpAuthScreen(
+      tester,
+      cubit: cubit,
+      screen: const ForgotPasswordScreen(accessApp: false),
+      path: '/forgot-password',
+      size: const Size(1280, 800),
+    );
+    await tester.pump();
+
+    verify(cubit.clearFormError).called(1);
+    expect(find.byType(AppBanner), findsNothing);
+  });
 }

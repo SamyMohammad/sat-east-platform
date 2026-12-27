@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/features/auth/domain/form_rules.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
+import 'package:sat_east_client/features/auth/presentation/autofocus.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/auth_card.dart';
@@ -98,6 +99,7 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen> {
         controller: _password,
         isPassword: true,
         autofillHints: const [AutofillHints.newPassword],
+        autofocus: autofocusAuthField(context),
         textInputAction: TextInputAction.next,
         onSubmitted: (_) => _confirmFocus.requestFocus(),
       ),

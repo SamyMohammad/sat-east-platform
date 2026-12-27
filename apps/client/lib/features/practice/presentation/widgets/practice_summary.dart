@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/core/theme/app_type.dart';
@@ -51,13 +50,14 @@ class PracticeSummaryView extends StatelessWidget {
               children: [
                 Text(
                   '$correctFirstTry / $total',
+                  semanticsLabel: '$correctFirstTry of $total',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
                     fontFeatures: AppType.count.fontFeatures,
                   ),
                 ),
                 Text(
-                  PracticeCopy.summaryBody(correctFirstTry, total),
+                  'Correct on the first try',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: context.appColors.inkSecondary,
@@ -66,12 +66,13 @@ class PracticeSummaryView extends StatelessWidget {
               ],
             ),
           ),
+          const Text(PracticeCopy.summaryStatus, textAlign: TextAlign.center),
           LoadingButton(
-            label: PracticeCopy.moreButton,
+            label: PracticeCopy.nextStepButton,
             expanded: true,
-            onPressed: onPracticeMore,
+            onPressed: onBackToTopic,
           ),
-          _SecondaryActions(onBack: onBack, onBackToTopic: onBackToTopic),
+          _SecondaryActions(onBack: onBack, onPracticeMore: onPracticeMore),
         ],
       ),
     ),
@@ -79,16 +80,16 @@ class PracticeSummaryView extends StatelessWidget {
 }
 
 class _SecondaryActions extends StatelessWidget {
-  const _SecondaryActions({required this.onBack, required this.onBackToTopic});
+  const _SecondaryActions({required this.onBack, required this.onPracticeMore});
 
   final VoidCallback onBack;
-  final VoidCallback onBackToTopic;
+  final VoidCallback onPracticeMore;
 
   @override
   Widget build(BuildContext context) {
-    final topic = LoadingButton(
-      label: LearningCopy.backToTopic,
-      onPressed: onBackToTopic,
+    final practice = LoadingButton(
+      label: PracticeCopy.moreButton,
+      onPressed: onPracticeMore,
       expanded: true,
       variant: AppButtonVariant.secondary,
     );
@@ -102,13 +103,13 @@ class _SecondaryActions extends StatelessWidget {
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s4,
-            children: [topic, course],
+            children: [practice, course],
           )
         : Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: AppSpace.s4,
             children: [
-              Expanded(child: topic),
+              Expanded(child: practice),
               Expanded(child: course),
             ],
           );

@@ -10,29 +10,25 @@ class ShellHeader extends StatelessWidget {
     required this.destination,
     super.key,
     this.onNotifications,
+    this.backLabel,
+    this.onBack,
   });
 
   final AppLayout layout;
   final AppShellDestination destination;
   final VoidCallback? onNotifications;
+  final String? backLabel;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final (height, margin) = switch (layout) {
-      AppLayout.compact => (
-        AppSize.shellCompactHeader,
-        AppSpace.s4,
-      ),
-      AppLayout.medium => (
-        AppSize.shellMediumHeader,
-        AppSpace.s6,
-      ),
-      AppLayout.expanded => (
-        AppSize.shellExpandedHeader,
-        AppSpace.s8,
-      ),
+    final height = switch (layout) {
+      AppLayout.compact => AppSize.shellCompactHeader,
+      AppLayout.medium => AppSize.shellMediumHeader,
+      AppLayout.expanded => AppSize.shellExpandedHeader,
     };
+    final margin = layout.gutter;
     final verticalPadding = layout == AppLayout.compact
         ? AppSpace.s1
         : AppSpace.s2;
@@ -59,14 +55,25 @@ class ShellHeader extends StatelessWidget {
                 const ShellMonogram(compact: true),
                 const SizedBox(width: AppSpace.s3),
               ],
-              Expanded(
-                child: Text(
-                  destination.label,
-                  style: layout == AppLayout.expanded
-                      ? theme.textTheme.headlineSmall
-                      : theme.textTheme.titleLarge,
+              if (backLabel case final label?) ...[
+                Tooltip(
+                  message: label,
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    onPressed: onBack,
+                    icon: Icon(AppIcons.back, semanticLabel: label),
+                  ),
                 ),
-              ),
+                const Spacer(),
+              ] else
+                Expanded(
+                  child: Text(
+                    destination.label,
+                    style: layout == AppLayout.expanded
+                        ? theme.textTheme.headlineSmall
+                        : theme.textTheme.titleLarge,
+                  ),
+                ),
               if (onNotifications != null)
                 IconButton(
                   tooltip: 'Notifications',

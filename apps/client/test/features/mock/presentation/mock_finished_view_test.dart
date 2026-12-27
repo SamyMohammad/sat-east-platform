@@ -3,8 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
@@ -121,6 +123,23 @@ void main() {
       verify(report.load).called(1);
     });
 
+    testWidgets('MCK-04: the group headings start where the cards do', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        width: 1264,
+        _cubit(finished),
+        height: 4000,
+        report: fakeReportCubit(MockReportLoaded(fakeMockReport())),
+      );
+
+      expect(
+        tester.getTopLeft(find.text(MockCopy.missedHeading(2))).dx,
+        tester.getTopLeft(find.byType(ReviewQuestionCard).first).dx,
+      );
+    });
+
     testWidgets('MCK-04: wrong cards come before correct ones, with labels', (
       tester,
     ) async {
@@ -195,7 +214,7 @@ void main() {
       expect(find.text(MockCopy.backToHub), findsOneWidget);
       expect(
         tester.getTopLeft(find.text(MockCopy.backToHub)).dy,
-        lessThan(tester.getTopLeft(find.text(MockCopy.reportTitle)).dy),
+        lessThan(tester.getTopLeft(find.text(MockCopy.reportTitle(null))).dy),
       );
       await tester.tap(find.text(MockCopy.backToHub));
       await tester.pumpAndSettle();
@@ -224,12 +243,33 @@ void main() {
     );
   });
 
+  testWidgets('MCK-01: a loss names the module it belongs to', (
+    tester,
+  ) async {
+    const lost = LateAnswers(notArrived: 2);
+    await _pump(
+      tester,
+      _cubit(
+        MockExamFinished(
+          resultId: 'r1',
+          result: _result(),
+          lost: lost,
+          lostModuleNo: 1,
+        ),
+      ),
+    );
+    expect(
+      find.text(MockCopy.inModule(1, LearningCopy.lateAnswers(lost)!)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('MCK-01: finished shows the estimated range', (tester) async {
     await _pump(
       tester,
       _cubit(MockExamFinished(resultId: 'r1', result: _result())),
     );
-    expect(find.text(MockCopy.reportTitle), findsOneWidget);
+    expect(find.text(MockCopy.reportTitle(null)), findsOneWidget);
     expect(find.text('560\u2013620'), findsOneWidget);
     expect(find.text(MockCopy.estimateNote), findsOneWidget);
     expect(find.text(MockCopy.rangeUnavailable), findsNothing);

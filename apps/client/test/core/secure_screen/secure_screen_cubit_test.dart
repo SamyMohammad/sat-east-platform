@@ -583,6 +583,35 @@ void main() {
       ).called(2);
     });
 
+    test('SEC-13: failures count the first one and each retry', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      expect(cubit.state.failures, 1);
+      cubit.retry();
+      await settle();
+      expect(cubit.state.retriesKeepFailing, isFalse);
+
+      cubit.retry();
+      await settle();
+
+      expect(cubit.state.retriesKeepFailing, isTrue);
+    });
+
+    test('SEC-13: a confirmed retry resets the failure count', () async {
+      screen.enableError = StateError('affinity');
+      current = const AuthSignedIn(_student);
+      cubit.start();
+      await settle();
+      screen.enableError = null;
+
+      cubit.retry();
+      await settle();
+
+      expect(cubit.state.failures, 0);
+    });
+
     test('repeated retry taps make one platform call at a time', () async {
       screen.enableError = StateError('affinity');
       current = const AuthSignedIn(_student);

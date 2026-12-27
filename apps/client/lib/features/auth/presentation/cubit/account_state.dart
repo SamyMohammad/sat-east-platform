@@ -26,6 +26,7 @@ final class AccountLoaded extends AccountState {
     List<MyEnrollment> enrollments = const [],
     this.busy = false,
     this.error,
+    this.deviceError,
     this.passwordSaved = false,
   }) : devices = List.unmodifiable(devices),
        enrollments = List.unmodifiable(enrollments);
@@ -35,7 +36,12 @@ final class AccountLoaded extends AccountState {
   final List<MyEnrollment> enrollments;
   final int changesLeft;
   final bool busy;
+
+  /// The password change failed.
   final AppError? error;
+
+  /// The device removal failed; shown inside the Devices section.
+  final AppError? deviceError;
   final bool passwordSaved;
 
   @override
@@ -46,6 +52,7 @@ final class AccountLoaded extends AccountState {
     changesLeft,
     busy,
     error,
+    deviceError,
     passwordSaved,
   ];
 }

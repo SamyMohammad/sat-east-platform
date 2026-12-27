@@ -55,7 +55,9 @@ void main() {
     addTearDown(recovery.close);
     when(() => auth.passwordRecovery).thenAnswer((_) => recovery.stream);
 
-    when(auth.getCurrentUser).thenAnswer((_) async => auth.currentUser);
+    when(
+      auth.getCurrentUser,
+    ).thenAnswer((_) async => Success<AppUser?>(auth.currentUser));
     when(() => auth.currentUser).thenReturn(_user);
     when(() => auth.signOut()).thenAnswer((_) async => const Success(null));
     when(auth.clearDeviceData).thenAnswer((_) async {});
@@ -72,7 +74,9 @@ void main() {
   const teacher = AppUser(id: 'u1', email: 'a@b.co', role: UserRole.teacher);
   for (final action in ['restore', 'signIn', 'signUp']) {
     test('ADM-01: $action carries teacher role into signed-in state', () async {
-      when(auth.getCurrentUser).thenAnswer((_) async => teacher);
+      when(
+        auth.getCurrentUser,
+      ).thenAnswer((_) async => const Success<AppUser?>(teacher));
       when(
         () => auth.signIn(
           email: any(named: 'email'),
@@ -150,7 +154,7 @@ void main() {
       build: build,
       seed: () => const AuthResetLinkSent('a@b.co'),
       act: (c) => c.acknowledgeConfirmation(),
-      expect: () => [const AuthSignedOut()],
+      expect: () => [const AuthSignedOut(email: 'a@b.co')],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -296,7 +300,10 @@ void main() {
         build: build,
         seed: () => const AuthSignedOut(),
         act: (c) => c.requestPasswordReset('a@b.co'),
-        expect: () => [const AuthBusy(), AuthSignedOut(error: AppError(code))],
+        expect: () => [
+          const AuthBusy(),
+          AuthSignedOut(error: AppError(code), form: AuthForm.forgotPassword),
+        ],
       );
     }
 
@@ -431,10 +438,10 @@ void main() {
       'P1-2: emits SignedOut with the error when register fails',
       setUp: () => when(
         () => devices.register(),
-      ).thenAnswer((_) async => const Failure(_network)),
+      ).thenAnswer((_) async => const Failure(_forbidden)),
       build: build,
       act: (c) => c.start(),
-      expect: () => [const AuthBusy(), const AuthSignedOut(error: _network)],
+      expect: () => [const AuthBusy(), const AuthSignedOut(error: _forbidden)],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -529,7 +536,10 @@ void main() {
       ).thenAnswer((_) async => const Failure<AppUser>(captcha)),
       build: build,
       act: (c) => c.signIn('a@b.co', 'pw', captchaToken: 'bad'),
-      expect: () => [const AuthBusy(), const AuthSignedOut(error: captcha)],
+      expect: () => [
+        const AuthBusy(),
+        const AuthSignedOut(error: captcha, form: AuthForm.signIn),
+      ],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -544,7 +554,10 @@ void main() {
       ).thenAnswer((_) async => const Failure<SignUpOutcome>(captcha)),
       build: build,
       act: (c) => c.signUp('a@b.co', 'pw', 'Sam Ali', captchaToken: 'bad'),
-      expect: () => [const AuthBusy(), const AuthSignedOut(error: captcha)],
+      expect: () => [
+        const AuthBusy(),
+        const AuthSignedOut(error: captcha, form: AuthForm.signUp),
+      ],
     );
 
     blocTest<AuthCubit, AuthState>(
@@ -557,7 +570,10 @@ void main() {
       ).thenAnswer((_) async => const Failure<void>(captcha)),
       build: build,
       act: (c) => c.requestPasswordReset('a@b.co', captchaToken: 'bad'),
-      expect: () => [const AuthBusy(), const AuthSignedOut(error: captcha)],
+      expect: () => [
+        const AuthBusy(),
+        const AuthSignedOut(error: captcha, form: AuthForm.forgotPassword),
+      ],
     );
   });
 
@@ -592,7 +608,10 @@ void main() {
       ).thenAnswer((_) async => const Failure(_invalid)),
       build: build,
       act: (c) => c.signIn('a@b.co', 'pw'),
-      expect: () => [const AuthBusy(), const AuthSignedOut(error: _invalid)],
+      expect: () => [
+        const AuthBusy(),
+        const AuthSignedOut(error: _invalid, form: AuthForm.signIn),
+      ],
       verify: (_) => verifyNever(() => devices.register()),
     );
 
@@ -603,7 +622,10 @@ void main() {
       ).thenAnswer((_) async => const Failure(_network)),
       build: build,
       act: (c) => c.signIn('a@b.co', 'pw'),
-      expect: () => [const AuthBusy(), const AuthSignedOut(error: _network)],
+      expect: () => [
+        const AuthBusy(),
+        const AuthSignedOut(error: _network, form: AuthForm.signIn),
+      ],
     );
 
     test(
@@ -679,7 +701,10 @@ void main() {
       act: (c) => c.signUp('a@b.co', 'pw', 'Sam Ali'),
       expect: () => [
         const AuthBusy(),
-        const AuthSignedOut(error: AppError(ErrorCodes.emailTaken)),
+        const AuthSignedOut(
+          error: AppError(ErrorCodes.emailTaken),
+          form: AuthForm.signUp,
+        ),
       ],
     );
   });
@@ -1286,7 +1311,7 @@ void main() {
       build: build,
       seed: () => const AuthConfirmationSent('a@b.co'),
       act: (c) => c.acknowledgeConfirmation(),
-      expect: () => [const AuthSignedOut()],
+      expect: () => [const AuthSignedOut(email: 'a@b.co')],
     );
 
     final others = <String, AuthState>{
@@ -1645,5 +1670,465 @@ void main() {
         );
       },
     );
+  });
+
+  group('ENT-02: offline at launch', () {
+    void offline() => when(
+      () => devices.register(),
+    ).thenAnswer((_) async => const Failure(_network));
+    void online() => when(
+      () => devices.register(),
+    ).thenAnswer((_) async => const Success(_allowed));
+
+    blocTest<AuthCubit, AuthState>(
+      'ENT-02: a network failure keeps the session as AuthOffline',
+      setUp: offline,
+      build: build,
+      act: (c) => c.start(),
+      expect: () => [const AuthBusy(), const AuthOffline()],
+      verify: (_) => verifyNever(() => auth.signOut()),
+    );
+
+    test('ENT-02: Retry signs in once the network is back', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      online();
+      final states = <AuthState>[];
+      final sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      await cubit.start();
+      await pumpEventQueue();
+
+      expect(states, [
+        const AuthOffline(retrying: true),
+        const AuthSignedIn(_user),
+      ]);
+    });
+
+    blocTest<AuthCubit, AuthState>(
+      'ENT-02: a server failure at start-up keeps the session too',
+      setUp: () => when(devices.register).thenAnswer(
+        (_) async => const Failure(AppError(ErrorCodes.internal)),
+      ),
+      build: build,
+      act: (c) => c.start(),
+      expect: () => [const AuthBusy(), const AuthOffline()],
+      verify: (_) => verifyNever(() => auth.signOut()),
+    );
+
+    test('ENT-02: signing out from the retry page shows it is busy', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final states = <AuthState>[];
+      final sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      await cubit.signOut();
+      await pumpEventQueue();
+
+      expect(states, [
+        const AuthOffline(retrying: true),
+        const AuthSignedOut(),
+      ]);
+    });
+
+    void noRole(String code) => when(
+      auth.getCurrentUser,
+    ).thenAnswer((_) async => Failure<AppUser?>(AppError(code)));
+
+    for (final code in [ErrorCodes.network, ErrorCodes.internal]) {
+      test(
+        'ENT-02: a role that cannot be read ($code) stays offline',
+        () async {
+          noRole(code);
+          final cubit = build();
+          addTearDown(cubit.close);
+
+          await cubit.start();
+
+          expect(cubit.state, const AuthOffline());
+          verifyNever(() => devices.register());
+          verifyNever(() => auth.signOut());
+        },
+      );
+    }
+
+    test('ENT-02: after sign-up an unreadable role is not signed in', () async {
+      noRole(ErrorCodes.network);
+      when(
+        () => auth.signUp(email: 'a@b.co', password: 'pw', fullName: 'Sam'),
+      ).thenAnswer((_) async => const Success(SignUpOutcome.signedIn));
+      final cubit = build();
+      addTearDown(cubit.close);
+
+      await cubit.signUp('a@b.co', 'pw', 'Sam');
+
+      expect(
+        cubit.state,
+        const AuthSignedOut(error: _network, form: AuthForm.signUp),
+      );
+      verifyNever(() => devices.register());
+    });
+
+    test('ENT-02: a throw while retrying leaves Retry usable', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      online();
+      when(() => reporter.setUser(any())).thenThrow(StateError('boom'));
+
+      await expectLater(cubit.start(), throwsStateError);
+
+      expect(cubit.state, const AuthOffline());
+    });
+
+    test('ENT-02: a server refusal on Retry signs out as before', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      when(
+        () => devices.register(),
+      ).thenAnswer((_) async => const Failure(_forbidden));
+
+      await cubit.start();
+
+      expect(cubit.state, const AuthSignedOut(error: _forbidden));
+    });
+
+    test('ENT-02: the device limit on Retry opens the gate', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      when(
+        () => devices.register(),
+      ).thenAnswer((_) async => const Success(_limit));
+
+      await cubit.start();
+
+      expect(cubit.state, _gate);
+    });
+
+    test('ENT-02: app resume retries', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      online();
+
+      await cubit.checkDevice();
+
+      expect(cubit.state, const AuthSignedIn(_user));
+    });
+
+    test('ENT-02: overlapping starts register once', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      clearInteractions(devices);
+      final pending = Completer<Result<DeviceRegistration>>();
+      when(() => devices.register()).thenAnswer((_) => pending.future);
+
+      final first = cubit.start();
+      final second = cubit.start();
+      final third = cubit.checkDevice();
+      await pumpEventQueue();
+      pending.complete(const Success(_allowed));
+      await Future.wait([first, second, third]);
+
+      verify(() => devices.register()).called(1);
+      expect(cubit.state, const AuthSignedIn(_user));
+    });
+
+    test('ENT-02: a late start never leaves AuthSignedIn', () async {
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      clearInteractions(devices);
+
+      await cubit.start();
+
+      expect(cubit.state, const AuthSignedIn(_user));
+      verifyNever(() => devices.register());
+    });
+
+    test('ENT-02: a session lost while offline signs out', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      users.add(null);
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedOut());
+      verify(auth.clearDeviceData).called(1);
+    });
+
+    test('ENT-02: sign out from AuthOffline ignores a late retry', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final pending = Completer<Result<DeviceRegistration>>();
+      when(() => devices.register()).thenAnswer((_) => pending.future);
+      final retry = cubit.start();
+      await pumpEventQueue();
+
+      await cubit.signOut();
+      pending.complete(const Success(_allowed));
+      await retry;
+
+      expect(cubit.state, const AuthSignedOut());
+    });
+
+    blocTest<AuthCubit, AuthState>(
+      'ENT-02: a network failure after sign-in stays a signed-out error',
+      setUp: () {
+        offline();
+        when(
+          () => auth.signIn(email: 'a@b.co', password: 'pw'),
+        ).thenAnswer((_) async => const Success(_user));
+      },
+      build: build,
+      act: (c) => c.signIn('a@b.co', 'pw'),
+      expect: () => [
+        const AuthBusy(),
+        const AuthSignedOut(error: _network, form: AuthForm.signIn),
+      ],
+    );
+  });
+
+  group('ENT-02: clearFormError', () {
+    Future<AuthCubit> failedSignIn() async {
+      when(
+        () => auth.signIn(email: 'a@b.co', password: 'pw'),
+      ).thenAnswer((_) async => const Failure(_invalid));
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.signIn('a@b.co', 'pw');
+      return cubit;
+    }
+
+    test("ENT-02: a form's error does not survive reopening a form", () async {
+      final cubit = await failedSignIn();
+      cubit.clearFormError();
+      expect(cubit.state, const AuthSignedOut());
+    });
+
+    test('ENT-02: a late failure belongs to the form that sent it', () async {
+      final cubit = await failedSignIn();
+      final state = cubit.state as AuthSignedOut;
+
+      expect(state.errorFor(AuthForm.signIn), _invalid);
+      expect(state.errorFor(AuthForm.signUp), isNull);
+      expect(state.errorFor(AuthForm.forgotPassword), isNull);
+    });
+
+    test('ENT-02: keeps a start-up error', () async {
+      when(
+        () => devices.register(),
+      ).thenAnswer((_) async => const Failure(_forbidden));
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      cubit.clearFormError();
+      expect(cubit.state, const AuthSignedOut(error: _forbidden));
+    });
+  });
+
+  group('ENT-01: recovery link opened on another device', () {
+    const other = AppError(ErrorCodes.linkOtherDevice);
+    AuthCubit at(String url) => AuthCubit(
+      auth,
+      devices,
+      reporter,
+      ticker: (_) => ticks.stream,
+      initialUri: Uri.parse(url),
+    );
+
+    test('ENT-01: replayed at start-up it is shown, not dropped', () async {
+      when(() => auth.currentUser).thenReturn(null);
+      when(
+        () => auth.passwordRecovery,
+      ).thenAnswer((_) => Stream<void>.error(other));
+      final cubit = at('https://app.test/?flow=recovery&code=x');
+      addTearDown(cubit.close);
+
+      await cubit.start();
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedOut(error: other));
+    });
+
+    test('ENT-01: arriving after start-up it is still shown', () async {
+      when(() => auth.currentUser).thenReturn(null);
+      final cubit = at('https://app.test/?flow=recovery&code=x');
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      recovery.addError(other);
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedOut(error: other));
+    });
+
+    test('ENT-01: any other link stays silent', () async {
+      when(() => auth.currentUser).thenReturn(null);
+      final cubit = at('https://app.test/?code=x');
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      recovery.addError(other);
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedOut());
+    });
+
+    test('ENT-01: it never overrides a signed-in session', () async {
+      final cubit = at('https://app.test/?flow=recovery&code=x');
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      recovery.addError(other);
+      await pumpEventQueue();
+
+      expect(cubit.state, const AuthSignedIn(_user));
+    });
+  });
+
+  group('ENT-07: resend confirmation', () {
+    var now = DateTime.utc(2026);
+    AuthCubit timed() => AuthCubit(
+      auth,
+      devices,
+      reporter,
+      ticker: (_) => ticks.stream,
+      now: () => now,
+    );
+    void answer(Result<void> result) => when(
+      () => auth.resendConfirmation(
+        any(),
+        captchaToken: any(named: 'captchaToken'),
+        returnTo: any(named: 'returnTo'),
+      ),
+    ).thenAnswer((_) async => result);
+    void sent(int times) => verify(
+      () => auth.resendConfirmation('a@b.co', captchaToken: 't'),
+    ).called(times);
+
+    setUp(() => now = DateTime.utc(2026));
+
+    test('ENT-07: sends once, then waits 60 seconds', () async {
+      answer(const Success(null));
+      final cubit = timed();
+      addTearDown(cubit.close);
+
+      expect(
+        await cubit.resendConfirmation('a@b.co', captchaToken: 't'),
+        isNull,
+      );
+      expect(cubit.resendWait, const Duration(seconds: 60));
+      now = now.add(const Duration(seconds: 59));
+      expect(
+        (await cubit.resendConfirmation('a@b.co', captchaToken: 't'))?.code,
+        ErrorCodes.rateLimited,
+      );
+      sent(1);
+
+      now = now.add(const Duration(seconds: 1));
+      expect(cubit.resendWait, Duration.zero);
+      await cubit.resendConfirmation('a@b.co', captchaToken: 't');
+      sent(1);
+    });
+
+    test('ENT-07: a failure returns the error and allows a retry', () async {
+      answer(const Failure(_network));
+      final cubit = timed();
+      addTearDown(cubit.close);
+
+      expect(
+        await cubit.resendConfirmation('a@b.co', captchaToken: 't'),
+        _network,
+      );
+      expect(cubit.resendWait, Duration.zero);
+    });
+
+    test('ENT-07: keeps the checkout return of the sign-up', () async {
+      when(
+        () => auth.signUp(
+          email: 'a@b.co',
+          password: 'pw',
+          fullName: 'Sam',
+          returnTo: '/catalogue/sat/buy',
+        ),
+      ).thenAnswer((_) async => const Success(SignUpOutcome.confirmationSent));
+      answer(const Success(null));
+      final cubit = timed();
+      addTearDown(cubit.close);
+      await cubit.signUp('a@b.co', 'pw', 'Sam', returnTo: '/catalogue/sat/buy');
+      now = now.add(AuthCubit.resendCooldown);
+
+      await cubit.resendConfirmation('a@b.co', captchaToken: 't');
+
+      verify(
+        () => auth.resendConfirmation(
+          'a@b.co',
+          captchaToken: 't',
+          returnTo: '/catalogue/sat/buy',
+        ),
+      ).called(1);
+    });
+
+    Future<AuthCubit> signedUp({String? returnTo}) async {
+      when(
+        () => auth.signUp(
+          email: 'a@b.co',
+          password: 'pw',
+          fullName: 'Sam',
+          returnTo: returnTo,
+        ),
+      ).thenAnswer((_) async => const Success(SignUpOutcome.confirmationSent));
+      answer(const Success(null));
+      final cubit = timed();
+      addTearDown(cubit.close);
+      await cubit.signUp('a@b.co', 'pw', 'Sam', returnTo: returnTo);
+      return cubit;
+    }
+
+    test('ENT-07: sign-up starts the cooldown', () async {
+      final cubit = await signedUp();
+
+      expect(cubit.resendWait, AuthCubit.resendCooldown);
+      expect(
+        (await cubit.resendConfirmation('a@b.co', captchaToken: 't'))?.code,
+        ErrorCodes.rateLimited,
+      );
+      verifyNever(
+        () => auth.resendConfirmation(
+          any(),
+          captchaToken: any(named: 'captchaToken'),
+          returnTo: any(named: 'returnTo'),
+        ),
+      );
+    });
+
+    test('PAY-02: the checkout return ends with its confirmation', () async {
+      final cubit = await signedUp(returnTo: '/catalogue/sat/buy');
+      cubit.acknowledgeConfirmation();
+      now = now.add(AuthCubit.resendCooldown);
+
+      await cubit.resendConfirmation('a@b.co', captchaToken: 't');
+
+      sent(1);
+    });
   });
 }

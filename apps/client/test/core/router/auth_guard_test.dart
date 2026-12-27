@@ -13,6 +13,7 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
+import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
@@ -559,6 +560,113 @@ void main() {
       await tester.pump();
 
       expect(harness._controller.hasListener, isFalse);
+    });
+  });
+
+  group('ENT-02: offline guard', () {
+    const offline = AuthOffline();
+    String? to(AuthState state, String path, {bool accessApp = false}) =>
+        authRedirect(
+          state,
+          path,
+          galleryEnabled: false,
+          purchaseEnabled: false,
+          accessApp: accessApp,
+        );
+
+    for (final path in [
+      AppRoutes.home,
+      AppRoutes.courses,
+      AppRoutes.topic('t1'),
+      AppRoutes.profile,
+      AppRoutes.catalogue,
+      AppRoutes.signIn,
+      AppRoutes.devices,
+      AppRoutes.teacher,
+    ]) {
+      test('ENT-02: offline, $path goes to the offline page', () {
+        expect(to(offline, path), AppRoutes.offline);
+      });
+    }
+
+    test('ENT-02: offline, the offline page stays', () {
+      expect(to(offline, AppRoutes.offline), isNull);
+    });
+
+    test('ENT-02: leaving offline follows the new state', () {
+      expect(to(_signedIn, AppRoutes.offline), AppRoutes.home);
+      expect(
+        to(_signedIn, AppRoutes.offline, accessApp: true),
+        AppRoutes.home,
+      );
+      expect(to(_signedOut, AppRoutes.offline), AppRoutes.signIn);
+      expect(to(_gate, AppRoutes.offline), AppRoutes.devices);
+    });
+
+    test('ENT-02: a checkout return path survives the retry screen', () {
+      const buy = '/catalogue/sat/buy';
+      String? buying(AuthState state, String path, {String? from}) =>
+          authRedirect(
+            state,
+            path,
+            galleryEnabled: false,
+            purchaseEnabled: true,
+            from: from,
+          );
+      final waiting = withReturnTo(AppRoutes.offline, buy);
+
+      expect(buying(offline, buy), waiting);
+      expect(buying(offline, AppRoutes.signIn, from: buy), waiting);
+      expect(buying(_signedIn, AppRoutes.offline, from: buy), buy);
+      expect(
+        buying(_signedOut, AppRoutes.offline, from: buy),
+        withReturnTo(AppRoutes.signIn, buy),
+      );
+      expect(buying(offline, AppRoutes.offline, from: buy), isNull);
+      // Through the device-limit gate too.
+      final gate = withReturnTo(AppRoutes.devices, buy);
+      expect(buying(_gate, AppRoutes.offline, from: buy), gate);
+      expect(buying(_gate, AppRoutes.signIn, from: buy), gate);
+      expect(buying(_gate, buy), gate);
+      expect(buying(_gate, AppRoutes.devices, from: buy), isNull);
+      expect(buying(_gate, '/profile'), AppRoutes.devices);
+      expect(
+        buying(_signedIn, AppRoutes.devices, from: 'https://evil.example'),
+        AppRoutes.home,
+      );
+      expect(buying(_signedIn, AppRoutes.devices, from: buy), buy);
+      expect(
+        buying(_signedOut, AppRoutes.devices, from: buy),
+        withReturnTo(AppRoutes.signIn, buy),
+      );
+      expect(
+        buying(_signedIn, AppRoutes.offline, from: '/profile'),
+        AppRoutes.home,
+      );
+    });
+
+    testWidgets('ENT-02: the offline page offers Retry and Sign out', (
+      tester,
+    ) async {
+      final harness = _Harness(offline);
+      when(harness.cubit.start).thenAnswer((_) async {});
+      final router = await _pump(tester, harness, AppRoutes.home, 360);
+
+      expect(_path(router), AppRoutes.offline);
+      expect(find.text("Couldn't connect."), findsOneWidget);
+      expect(
+        find.text(
+          "You're still signed in. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.tap(find.text('Retry'));
+      await tester.ensureVisible(find.text('Sign out'));
+      await tester.tap(find.text('Sign out'));
+
+      verify(harness.cubit.start).called(1);
+      verify(harness.cubit.signOut).called(1);
     });
   });
 }

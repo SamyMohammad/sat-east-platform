@@ -41,6 +41,25 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('ACC-02: access app says the website account works', (
+        tester,
+      ) async {
+        await pumpAuthScreen(
+          tester,
+          cubit: mockCubit(const AuthSignedOut()),
+          screen: const SignInScreen(accessApp: true),
+          path: '/sign-in',
+          size: size,
+        );
+
+        expect(
+          find.text('Use the same account as on the website.'),
+          findsOneWidget,
+        );
+        expect(find.text('Your path is where you left it.'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('PAY-02: Create an account keeps from when set', (
         tester,
       ) async {
@@ -99,6 +118,7 @@ void main() {
 
         await tester.enterText(find.byType(TextField).at(0), 'a@b.co');
         await tester.enterText(find.byType(TextField).at(1), 'Password1');
+        await tester.pump();
         await tester.tap(loadingButton('Sign in'));
         await tester.pump();
 
@@ -246,12 +266,13 @@ void main() {
         );
       });
 
-      testWidgets('P1-2: calls clearError once after the first frame', (
+      testWidgets("ENT-02: drops only the other form's error on entry", (
         tester,
       ) async {
         final cubit = await pump(tester, const AuthSignedOut());
 
-        verify(cubit.clearError).called(1);
+        verify(cubit.clearFormError).called(1);
+        verifyNever(cubit.clearError);
       });
 
       testWidgets('P1-2: shows no banner by default', (tester) async {

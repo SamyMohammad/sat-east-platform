@@ -4,13 +4,15 @@ import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
 
 class CatalogueGreeting extends StatelessWidget {
-  const CatalogueGreeting({super.key});
+  const CatalogueGreeting({required this.title, super.key});
+
+  final String title;
 
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final heading = Text(
-      'Your courses',
+      title,
       style: Theme.of(context).textTheme.headlineLarge,
     );
     final illustration = AppIllustration(

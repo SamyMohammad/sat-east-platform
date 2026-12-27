@@ -10,8 +10,7 @@ import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:sat_east_client/shared/widgets/step_segments.dart';
 
 /// The inline card under the current topic: a mini step bar, the step line
-/// and Continue. Without a [step] (the topic could not be read) it shows
-/// Continue alone.
+/// and its topic action. Without a [step], it shows the action alone.
 class CurrentTopicCard extends StatelessWidget {
   const CurrentTopicCard({
     required this.topicId,
@@ -60,7 +59,7 @@ class CurrentTopicCard extends StatelessWidget {
                     ),
                   ),
                 LoadingButton(
-                  label: CourseMapCopy.continueButton,
+                  label: CourseMapCopy.openTopic,
                   icon: AppIcons.forward,
                   onPressed: () =>
                       context.go(AppRoutes.topic(topicId), extra: topicTitle),

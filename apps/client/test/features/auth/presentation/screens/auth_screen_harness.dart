@@ -57,6 +57,15 @@ MockAuthCubit mockCubit(AuthState state) {
   when(cubit.signOut).thenAnswer((_) async {});
   when(cubit.checkDevice).thenAnswer((_) async {});
   when(cubit.acknowledgeConfirmation).thenAnswer((_) async {});
+  when(cubit.start).thenAnswer((_) async {});
+  when(() => cubit.resendWait).thenReturn(Duration.zero);
+  when(
+    () => cubit.resendConfirmation(
+      any(),
+      captchaToken: any(named: 'captchaToken'),
+      returnTo: any(named: 'returnTo'),
+    ),
+  ).thenAnswer((_) async => null);
   return cubit;
 }
 

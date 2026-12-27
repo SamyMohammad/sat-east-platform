@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/licenses/open_source_licences_page.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
 import 'package:sat_east_client/core/router/deferred_route.dart';
 import 'package:sat_east_client/core/router/mock_routes.dart'
     deferred as mock_routes;
 import 'package:sat_east_client/core/router/return_path.dart';
+import 'package:sat_east_client/core/router/shell_chrome.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
+import 'package:sat_east_client/core/router/student_shortcuts.dart';
 import 'package:sat_east_client/core/router/teacher_routes.dart'
     deferred as teacher_routes;
 import 'package:sat_east_client/core/router/transitions.dart';
@@ -21,6 +25,7 @@ import 'package:sat_east_client/features/auth/presentation/screens/account_scree
 import 'package:sat_east_client/features/auth/presentation/screens/check_inbox_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/device_gate_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/forgot_password_screen.dart';
+import 'package:sat_east_client/features/auth/presentation/screens/offline_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/set_new_password_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_up_screen.dart';
@@ -49,6 +54,7 @@ import 'package:sat_east_client/features/video/presentation/screens/video_player
 import 'package:sat_east_client/features/video/presentation/video_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/app_shell.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/app_shell_destination.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_back_fallback.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/shell_branch_stack.dart';
 import 'package:sat_east_client/shared/widgets/app_splash.dart';
 
@@ -111,6 +117,7 @@ abstract final class AppRoutes {
       '$teacherMockExams/$setNo/$formNo';
   static const resetPassword = '/reset-password';
   static const webOnly = '/web-only';
+  static const offline = '/offline';
 }
 
 /// [refresh] is owned (and disposed) by the caller; when omitted with [auth],
@@ -138,7 +145,6 @@ GoRouter createRouter({
   final purchaseEnabled =
       !isAccessApp && (includePurchase ?? Env.enablePurchase);
   final licensesEnabled = windowsApp ?? Env.isWindowsApp;
-  final videoKey = GlobalKey<_DeferredVideoPlayerState>();
   // The teacher area and the mock hub are deferred (ADR-011): their code
   // and DI load on first visit. One loader per router shares that load.
   final teacher = DeferredLoader(
@@ -181,11 +187,47 @@ GoRouter createRouter({
     return await confirmMockLeave?.call() ?? true;
   }
 
+  // Set by the open quiz screen.
+  Future<bool> Function()? confirmQuizLeave;
+  Future<bool> confirmQuizExit() async {
+    if (auth != null && auth.state is! AuthSignedIn) return true;
+    return await confirmQuizLeave?.call() ?? true;
+  }
+
+  // Set by the newest video page. A route is asked to leave before the page
+  // that replaces it is built, so this is always the leaving one's.
+  Future<void> Function()? prepareVideoExit;
+
+  final rootOverlays = RouteOverlayObserver();
+  final branchOverlays = [
+    for (final _ in AppShellDestination.values) RouteOverlayObserver(),
+  ];
   late final GoRouter router;
+
+  Widget studentPage(GoRouterState state, Widget child) => StudentPage(
+    key: ValueKey(state.matchedLocation),
+    router: router,
+    pageKey: state.pageKey,
+    usesSdkScrollViews: state.matchedLocation == AppRoutes.licenses,
+    blocked: () => rootOverlays.blocked,
+    child: child,
+  );
+
+  Page<void> studentAxisPage(
+    BuildContext context,
+    GoRouterState state, {
+    required Widget child,
+  }) => sharedAxisPage(
+    context,
+    key: state.pageKey,
+    child: studentPage(state, child),
+  );
+
   // The redirect closure reads the router itself, so it cannot be inlined.
   // ignore: join_return_with_assignment
   router = GoRouter(
     initialLocation: initialLocation,
+    observers: [rootOverlays],
     refreshListenable:
         refresh ?? (auth == null ? null : GoRouterRefreshStream(auth.stream)),
     redirect: (context, state) {
@@ -370,10 +412,14 @@ GoRouter createRouter({
         pageBuilder: (context, state) => sharedAxisPage(
           context,
           key: state.pageKey,
-          child: mockRoute(
-            () => mock_routes.mockRun(
-              groupId: state.pathParameters['groupId']!,
-              onConfirmLeave: (confirm) => confirmMockLeave = confirm,
+          child: StudentShortcuts(
+            router: router,
+            blocked: () => rootOverlays.blocked,
+            child: mockRoute(
+              () => mock_routes.mockRun(
+                groupId: state.pathParameters['groupId']!,
+                onConfirmLeave: (confirm) => confirmMockLeave = confirm,
+              ),
             ),
           ),
         ),
@@ -386,16 +432,31 @@ GoRouter createRouter({
               children: children,
             ),
         builder: (context, state, shell) {
-          final appShell = AppShell(
-            selectedIndex: shell.currentIndex,
-            onDestinationSelected: (index) => shell.goBranch(
-              index,
-              initialLocation:
-                  index == shell.currentIndex &&
-                  AppShellDestination.values[index] ==
-                      AppShellDestination.courses,
+          final chrome = shellChromeFor(
+            visibleLeafPath(router) ?? AppRoutes.home,
+          );
+          bool blocked() =>
+              rootOverlays.blocked ||
+              branchOverlays[shell.currentIndex].blocked;
+          void select(int index) => shell.goBranch(
+            index,
+            initialLocation:
+                index == shell.currentIndex &&
+                AppShellDestination.values[index] ==
+                    AppShellDestination.courses,
+          );
+          final appShell = StudentShortcuts(
+            router: router,
+            blocked: blocked,
+            onDestinationSelected: select,
+            child: AppShell(
+              chrome: chrome,
+              selectedIndex: shell.currentIndex,
+              onDestinationSelected: select,
+              onBack: () =>
+                  navigateBack(router, chrome.back, blocked: blocked()),
+              child: shell,
             ),
-            child: shell,
           );
           if (auth == null) return appShell;
           // AuthBusy is only emitted at boot/sign-in/sign-up, never while on
@@ -403,20 +464,22 @@ GoRouter createRouter({
           // and reset the branch stacks.
           return BlocSelector<AuthCubit, AuthState, bool>(
             bloc: auth,
-            selector: (s) => s is AuthUnknown || s is AuthBusy,
+            selector: (s) =>
+                s is AuthUnknown || s is AuthBusy || s is AuthOffline,
             builder: (_, busy) => busy ? const AppSplash() : appShell,
           );
         },
         branches: [
           for (final destination in AppShellDestination.values)
             StatefulShellBranch(
+              observers: [branchOverlays[destination.index]],
               routes: [
                 GoRoute(
                   path: _pathFor(destination),
                   pageBuilder: (context, state) => fadeThroughPage(
                     context,
                     key: state.pageKey,
-                    child: switch (destination) {
+                    child: studentPage(state, switch (destination) {
                       AppShellDestination.courses => CourseMapScreen(
                         slug: state.uri.queryParameters['course'],
                       ),
@@ -426,15 +489,15 @@ GoRouter createRouter({
                         () => mock_routes.mockHub(),
                       ),
                       AppShellDestination.profile => const AccountScreen(),
-                    },
+                    }),
                   ),
                   routes: [
                     if (destination == AppShellDestination.mockExams)
                       GoRoute(
                         path: 'start',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: mockRoute(() => mock_routes.mockPreExam()),
                         ),
                       ),
@@ -442,20 +505,18 @@ GoRouter createRouter({
                         licensesEnabled)
                       GoRoute(
                         path: 'licenses',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
-                          child: const LicensePage(
-                            applicationName: 'Elmenshawy Math',
-                          ),
+                          state,
+                          child: const OpenSourceLicencesPage(),
                         ),
                       ),
                     if (destination == AppShellDestination.courses) ...[
                       GoRoute(
                         path: 'topics/:topicId',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: TopicScreen(
                             topicId: state.pathParameters['topicId']!,
                             title: switch (state.extra) {
@@ -467,23 +528,24 @@ GoRouter createRouter({
                       ),
                       GoRoute(
                         path: 'topics/:topicId/video/:assetId',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: _DeferredVideoPlayer(
-                            key: videoKey,
                             topicId: state.pathParameters['topicId']!,
                             assetId: state.pathParameters['assetId']!,
+                            onPrepareExit: (prepare) =>
+                                prepareVideoExit = prepare,
                           ),
                         ),
                         onExit: (_, _) =>
-                            videoKey.currentState?.confirmExit() ?? true,
+                            prepareVideoExit?.call().then((_) => true) ?? true,
                       ),
                       GoRoute(
                         path: 'topics/:topicId/notes/:assetId',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: _DeferredNotesViewer(
                             topicId: state.pathParameters['topicId']!,
                             assetId: state.pathParameters['assetId']!,
@@ -492,9 +554,9 @@ GoRouter createRouter({
                       ),
                       GoRoute(
                         path: 'topics/:topicId/practice',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: PracticeScreen(
                             topicId: state.pathParameters['topicId']!,
                             title: switch (state.extra) {
@@ -506,9 +568,9 @@ GoRouter createRouter({
                       ),
                       GoRoute(
                         path: 'topics/:topicId/review',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: ReviewScreen(
                             topicId: state.pathParameters['topicId']!,
                             title: switch (state.extra) {
@@ -520,9 +582,9 @@ GoRouter createRouter({
                       ),
                       GoRoute(
                         path: 'topics/:topicId/homework',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: HomeworkScreen(
                             topicId: state.pathParameters['topicId']!,
                           ),
@@ -530,11 +592,15 @@ GoRouter createRouter({
                       ),
                       GoRoute(
                         path: 'attempts/:attemptId/review',
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: AttemptReviewScreen(
                             attemptId: state.pathParameters['attemptId']!,
+                            topicTitle: switch (state.extra) {
+                              final String t => t,
+                              _ => null,
+                            },
                           ),
                         ),
                       ),
@@ -544,13 +610,16 @@ GoRouter createRouter({
                             state.extra == QuizEntry.startOrResume
                             ? null
                             : AppRoutes.topic(state.pathParameters['topicId']!),
-                        pageBuilder: (context, state) => sharedAxisPage(
+                        pageBuilder: (context, state) => studentAxisPage(
                           context,
-                          key: state.pageKey,
+                          state,
                           child: QuizScreen(
                             topicId: state.pathParameters['topicId']!,
+                            onConfirmLeave: (confirm) =>
+                                confirmQuizLeave = confirm,
                           ),
                         ),
+                        onExit: (context, state) => confirmQuizExit(),
                       ),
                       GoRoute(
                         path: 'topics/:topicId/quiz/result',
@@ -567,9 +636,9 @@ GoRouter createRouter({
                               report: report! as QuizReport,
                             ),
                           };
-                          return sharedAxisPage(
+                          return studentAxisPage(
                             context,
-                            key: state.pageKey,
+                            state,
                             child: QuizResultScreen(
                               topicId: state.pathParameters['topicId']!,
                               report: args.report,
@@ -603,6 +672,14 @@ GoRouter createRouter({
             child: const WebOnlyScreen(),
           ),
         ),
+      GoRoute(
+        path: AppRoutes.offline,
+        pageBuilder: (context, state) => fadeThroughPage(
+          context,
+          key: state.pageKey,
+          child: const OfflineScreen(),
+        ),
+      ),
       GoRoute(
         path: AppRoutes.signIn,
         pageBuilder: (context, state) => fadeThroughPage(
@@ -791,7 +868,16 @@ String? authRedirect(
   if (state is AuthRecovery) {
     return path == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
   }
-  if (state is AuthSignedOut && state.error?.code == ErrorCodes.linkExpired) {
+  // Nothing else is reachable until the device could be registered.
+  if (state is AuthOffline) {
+    // A checkout path waits here, to be resumed once registered.
+    return path == AppRoutes.offline
+        ? null
+        : withReturnTo(AppRoutes.offline, safeReturnPath(path) ?? from);
+  }
+  if (state is AuthSignedOut &&
+      (state.error?.code == ErrorCodes.linkExpired ||
+          state.error?.code == ErrorCodes.linkOtherDevice)) {
     return path == AppRoutes.forgotPassword ? null : AppRoutes.forgotPassword;
   }
   if (accessApp && state is AuthSignedIn) {
@@ -820,18 +906,29 @@ String? authRedirect(
   }
   return switch (state) {
     AuthUnknown() || AuthBusy() => null,
-    AuthRecovery() => null,
+    AuthRecovery() || AuthOffline() => null,
     AuthSignedOut() =>
       _signedOutPaths.contains(path)
           ? null
-          : withReturnTo(AppRoutes.signIn, safeReturnPath(path)),
+          : withReturnTo(
+              AppRoutes.signIn,
+              safeReturnPath(
+                path == AppRoutes.offline || path == AppRoutes.devices
+                    ? from
+                    : path,
+              ),
+            ),
     AuthConfirmationSent() || AuthResetLinkSent() =>
       path == AppRoutes.checkInbox ? null : AppRoutes.checkInbox,
-    AuthDeviceGate() => path == AppRoutes.devices ? null : AppRoutes.devices,
+    AuthDeviceGate() =>
+      path == AppRoutes.devices
+          ? null
+          : withReturnTo(AppRoutes.devices, safeReturnPath(path) ?? from),
     AuthSignedIn(:final user) =>
       _signedOutPaths.contains(path) ||
               path == AppRoutes.checkInbox ||
-              path == AppRoutes.devices
+              path == AppRoutes.devices ||
+              path == AppRoutes.offline
           ? (user.isTeacher
                 ? AppRoutes.teacher
                 : _studentReturn(path, from, purchaseEnabled && !accessApp))
@@ -839,11 +936,16 @@ String? authRedirect(
   };
 }
 
-/// A student leaving sign-in or sign-up returns to the checkout they came
-/// from (PAY-02) when purchase is on; otherwise home.
+/// A student leaving sign-in, sign-up, the retry screen or the device gate
+/// returns to the checkout they came from (PAY-02) when purchase is on;
+/// otherwise home.
 String _studentReturn(String path, String? from, bool purchaseOn) {
   final target =
-      purchaseOn && (path == AppRoutes.signIn || path == AppRoutes.signUp)
+      purchaseOn &&
+          (path == AppRoutes.signIn ||
+              path == AppRoutes.signUp ||
+              path == AppRoutes.offline ||
+              path == AppRoutes.devices)
       ? safeReturnPath(from)
       : null;
   return target ?? AppRoutes.home;
@@ -893,23 +995,27 @@ class _DeferredNotesViewerState extends State<_DeferredNotesViewer> {
     future: _loaded,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text("Couldn't load the notes viewer."),
-              TextButton(
-                onPressed: () => setState(() {
-                  _loaded = notes_viewer.loadLibrary();
-                }),
-                child: const Text('Retry'),
-              ),
-            ],
+        return ShellBackFallback(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text("Couldn't load the notes viewer."),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _loaded = notes_viewer.loadLibrary();
+                  }),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
         );
       }
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
+        return const ShellBackFallback(
+          child: Center(child: CircularProgressIndicator()),
+        );
       }
       return notes_viewer.NotesViewerScreen(
         topicId: widget.topicId,
@@ -923,26 +1029,21 @@ class _DeferredVideoPlayer extends StatefulWidget {
   const _DeferredVideoPlayer({
     required this.topicId,
     required this.assetId,
-    super.key,
+    required this.onPrepareExit,
   });
   final String topicId;
   final String assetId;
+  final ValueChanged<Future<void> Function()> onPrepareExit;
   @override
   State<_DeferredVideoPlayer> createState() => _DeferredVideoPlayerState();
 }
 
 class _DeferredVideoPlayerState extends State<_DeferredVideoPlayer> {
   late Future<void> _loaded;
-  Future<void> Function()? _prepareExit;
   @override
   void initState() {
     super.initState();
     _loaded = video_player.loadLibrary();
-  }
-
-  Future<bool> confirmExit() async {
-    await _prepareExit?.call();
-    return true;
   }
 
   @override
@@ -950,26 +1051,30 @@ class _DeferredVideoPlayerState extends State<_DeferredVideoPlayer> {
     future: _loaded,
     builder: (context, snapshot) {
       if (snapshot.hasError) {
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(VideoCopy.error(ErrorCodes.internal)),
-              TextButton(
-                onPressed: () => setState(() {
-                  _loaded = video_player.loadLibrary();
-                }),
-                child: const Text(VideoCopy.retry),
-              ),
-            ],
+        return ShellBackFallback(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(VideoCopy.error(ErrorCodes.internal)),
+                TextButton(
+                  onPressed: () => setState(() {
+                    _loaded = video_player.loadLibrary();
+                  }),
+                  child: const Text(VideoCopy.retry),
+                ),
+              ],
+            ),
           ),
         );
       }
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Center(child: CircularProgressIndicator());
+        return const ShellBackFallback(
+          child: Center(child: CircularProgressIndicator()),
+        );
       }
       return video_player.VideoPlayerScreen(
-        onPrepareExit: (prepareExit) => _prepareExit = prepareExit,
+        onPrepareExit: widget.onPrepareExit,
         topicId: widget.topicId,
         assetId: widget.assetId,
       );

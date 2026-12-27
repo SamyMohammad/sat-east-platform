@@ -12,13 +12,14 @@ import 'package:sat_east_client/features/course_map/presentation/widgets/current
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_unlock.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_chip.dart';
+import 'package:sat_east_client/shared/widgets/focus_ring.dart';
 import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
 /// Space above a row's disc; the unit rail starts from the first disc centre.
 const double topicRowTop = AppSpace.s2;
 
 /// One topic on the unit's path rail: disc, title, status line and, for the
-/// current topic, the inline card with its step and Continue.
+/// current topic, the inline card with its step and topic action.
 class TopicRow extends StatelessWidget {
   const TopicRow({
     required this.topic,
@@ -28,6 +29,7 @@ class TopicRow extends StatelessWidget {
     this.justUnlocked = false,
     this.onUnlockComplete,
     this.accessApp,
+    this.currentCardKey,
   });
 
   final MapTopic topic;
@@ -41,6 +43,7 @@ class TopicRow extends StatelessWidget {
   /// Access app: a locked-for-access topic is neutral, not a way to
   /// /activate (null follows [Env.isAccessApp]).
   final bool? accessApp;
+  final Key? currentCardKey;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +137,7 @@ class TopicRow extends StatelessWidget {
                       ExcludeSemantics(child: header),
                       const SizedBox(height: AppSpace.s3),
                       CurrentTopicCard(
+                        key: currentCardKey,
                         topicId: topic.id,
                         topicTitle: topic.title,
                         step: step,
@@ -166,7 +170,7 @@ class TopicRow extends StatelessWidget {
       discTop: topicRowTop,
       onComplete: onUnlockComplete,
       child: current
-          // The card keeps its own semantics so Continue stays reachable.
+          // The card keeps its own semantics so its action stays reachable.
           ? Semantics(container: true, label: label, child: row)
           : Semantics(
               container: true,
@@ -175,7 +179,11 @@ class TopicRow extends StatelessWidget {
               enabled: actionable,
               excludeSemantics: true,
               onTap: actionable ? onTap : null,
-              child: actionable ? InkWell(onTap: onTap, child: row) : row,
+              child: actionable
+                  ? FocusRingScope(
+                      child: InkWell(onTap: onTap, child: row),
+                    )
+                  : row,
             ),
     );
   }

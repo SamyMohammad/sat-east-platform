@@ -7,7 +7,9 @@ import 'package:sat_east_client/features/topic/domain/entities/current_step.dart
 abstract final class CourseMapCopy {
   static const headSubtitle =
       'Learn, practise, pass the quiz. Each pass opens the next topic.';
-  static const continueButton = 'Continue';
+  static const String openTopic = LearningCopy.openTopic;
+  static String continueTopic(String number, String title) =>
+      'Continue: $number $title';
   static const previewBanner =
       "You're previewing this course. "
       'Enter an activation code to unlock every topic.';
@@ -29,7 +31,6 @@ abstract final class CourseMapCopy {
   static const String notEnrolledTitle = LearningCopy.notEnrolledTitle;
   static const String notEnrolledBody = LearningCopy.notEnrolledBody;
   static const String expiredTitle = LearningCopy.expiredTitle;
-  static const String expiredBody = LearningCopy.expiredBody;
   static const String expiredBuyBody = LearningCopy.expiredBuyBody;
   static const browseCourses = 'Browse courses';
   static const errorTitle = "Couldn't load your course";

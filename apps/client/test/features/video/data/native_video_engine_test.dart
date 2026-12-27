@@ -54,8 +54,6 @@ class _FakePlatform extends VideoPlayerPlatform {
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
   @override
-  Future<void> setVolume(int playerId, double volume) async {}
-  @override
   Future<void> setPreventsDisplaySleepDuringVideoPlayback(
     int playerId,
     bool prevents,
@@ -73,6 +71,9 @@ class _FakePlatform extends VideoPlayerPlatform {
   @override
   Future<void> setPlaybackSpeed(int playerId, double speed) async =>
       calls.add('rate:$playerId:$speed');
+  @override
+  Future<void> setVolume(int playerId, double volume) async =>
+      calls.add('volume:$playerId:$volume');
   @override
   Future<Duration> getPosition(int playerId) async =>
       positions[playerId] ?? Duration.zero;
@@ -175,12 +176,14 @@ void main() {
       engine
         ..play()
         ..setRate(1.5)
+        ..setVolume(0.4)
         ..seek(9999)
         ..seek(-5)
         ..pause();
       await pumpEventQueue();
       expect(platform.calls, contains('play:0'));
       expect(platform.calls, contains('rate:0:1.5'));
+      expect(platform.calls, contains('volume:0:0.4'));
       expect(platform.calls, contains('seek:0:600000'));
       expect(platform.calls, contains('seek:0:0'));
       expect(platform.calls, contains('pause:0'));

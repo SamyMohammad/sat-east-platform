@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_cubit.dart';
 import 'package:sat_east_client/features/notes/presentation/screens/notes_viewer_screen.dart';
@@ -121,7 +122,17 @@ void main() {
   for (final (code, copy) in [
     ('device_revoked', 'This device was signed out. Sign in again.'),
     ('rate_limited', 'Too many tries. Wait a minute and retry.'),
-    ('forbidden', "You don't have access to these notes."),
+    ('forbidden', 'Ask your teacher for access to open these notes.'),
+    ('video_needed', "Watch the topic's video to open these notes."),
+    (
+      'topic_locked',
+      "Pass the previous topic's quiz to open these notes.",
+    ),
+    ('access_expired', LearningCopy.expiredBody),
+    (
+      'not_enrolled',
+      'Ask your teacher to enroll you in this course to open these notes.',
+    ),
   ]) {
     testWidgets('SEC-12: $code shows its own message', (tester) async {
       final repo = FakeNotesRepository()
@@ -145,6 +156,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(copy), findsOneWidget);
+      // ENT-12: a rule offers the way back, never a Retry that cannot help.
+      final locked = !const {'device_revoked', 'rate_limited'}.contains(code);
+      expect(
+        find.text('Back to topic'),
+        locked ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Retry'), locked ? findsNothing : findsOneWidget);
     });
   }
 }

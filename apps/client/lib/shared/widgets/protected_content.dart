@@ -16,7 +16,8 @@ import 'package:sat_east_client/shared/widgets/tiled_watermark.dart';
 
 /// Wraps paid content (video, notes, questions). For a signed-in student it
 /// hides the content while the device reports a capture risk (window out of
-/// focus, PrintScreen, recording) and can lay the tiled watermark over it.
+/// focus, PrintScreen, recording), takes it out of focus meanwhile, and can
+/// lay the tiled watermark over it.
 /// Teachers, signed-out screens and tests without a `SecureScreenScope` see
 /// the child untouched. The child stays mounted either way, so its state and
 /// platform views survive the overlay.
@@ -28,10 +29,15 @@ class ProtectedContent extends StatefulWidget {
   const ProtectedContent({
     required this.child,
     this.watermark = false,
+    this.examClockRunning = false,
     super.key,
   });
 
   final Widget child;
+
+  /// A timed quiz or mock: the cover hides the exam bar, so it says the
+  /// clock still runs.
+  final bool examClockRunning;
 
   /// Overlay the student's `name · short_id` over the content.
   final bool watermark;
@@ -45,6 +51,9 @@ class ProtectedContent extends StatefulWidget {
       'Content stays hidden until screen protection is on. '
       'Try again to continue.';
   static const retryLabel = 'Try again';
+  static const recoveryHint =
+      'Close screen recording or remote desktop apps, then restart the app.';
+  static const examClockNote = 'Your exam clock is still running.';
 
   @override
   State<ProtectedContent> createState() => _ProtectedContentState();
@@ -53,15 +62,18 @@ class ProtectedContent extends StatefulWidget {
 class _ProtectedContentState extends State<ProtectedContent> {
   SecureScreenCubit? _cubit;
   bool _menuBlocked = false;
-  bool _blocked = false;
+  bool _covered = false;
 
   /// Marks where the child's focusable widgets live, so focus can be handed
-  /// back to them after a block (excluding focus drops an autofocus request).
+  /// back to them after a cover (excluding focus drops an autofocus request).
   final _anchor = FocusNode(
     debugLabel: 'ProtectedContent',
     canRequestFocus: false,
     skipTraversal: true,
   );
+
+  /// What the child had focused when it was last covered.
+  FocusNode? _lastFocus;
 
   /// Protected widgets alive at once; the browser menu returns after the last.
   static int _blockers = 0;
@@ -71,7 +83,7 @@ class _ProtectedContentState extends State<ProtectedContent> {
     super.didChangeDependencies();
     _cubit = SecureScreenScope.maybeOf(context);
     _setMenuBlocked(blocked: _cubit?.state.enabled ?? false);
-    _blocked = _cubit?.state.contentBlocked ?? false;
+    _covered = _cubit?.state.covered ?? false;
   }
 
   @override
@@ -81,15 +93,30 @@ class _ProtectedContentState extends State<ProtectedContent> {
     super.dispose();
   }
 
-  /// The child was out of focus while blocked, so an autofocus request made
-  /// then (a question's keyboard shortcuts) was dropped. When nothing else
-  /// holds focus, give it to the child's first focusable widget.
+  /// Read before the cover takes the child out of focus. The scope keeps it
+  /// even when the window losing focus has already moved the primary focus.
+  void _rememberFocus() {
+    final focused = _anchor.enclosingScope?.focusedChild;
+    _lastFocus = focused != null && focused.ancestors.contains(_anchor)
+        ? focused
+        : null;
+  }
+
+  /// The child was out of focus while covered, so whatever it had focused lost
+  /// it, and an autofocus request made then (a question's keyboard shortcuts)
+  /// was dropped. When nothing else holds focus, give it back, or else to the
+  /// child's first focusable widget.
   void _restoreFocus() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final last = _lastFocus;
+      _lastFocus = null;
       final primary = FocusManager.instance.primaryFocus;
       if (primary != null && primary is! FocusScopeNode) return;
-      _anchor.traversalDescendants.firstOrNull?.requestFocus();
+      final target = last != null && _anchor.descendants.contains(last)
+          ? last
+          : _anchor.traversalDescendants.firstOrNull;
+      target?.requestFocus();
     });
   }
 
@@ -113,13 +140,13 @@ class _ProtectedContentState extends State<ProtectedContent> {
     return BlocConsumer<SecureScreenCubit, SecureScreenState>(
       bloc: cubit,
       listenWhen: (previous, next) =>
-          previous.enabled != next.enabled ||
-          previous.contentBlocked != next.contentBlocked,
+          previous.enabled != next.enabled || previous.covered != next.covered,
       listener: (context, state) {
         _setMenuBlocked(blocked: state.enabled);
-        final wasBlocked = _blocked;
-        _blocked = state.contentBlocked;
-        if (wasBlocked && !_blocked) _restoreFocus();
+        final wasCovered = _covered;
+        _covered = state.covered;
+        if (!wasCovered && _covered) _rememberFocus();
+        if (wasCovered && !_covered) _restoreFocus();
       },
       builder: (context, state) {
         final blocked = state.contentBlocked;
@@ -132,12 +159,17 @@ class _ProtectedContentState extends State<ProtectedContent> {
             // adding a compositing layer while it is shown.
             ExcludeSemantics(
               excluding: state.obscured,
-              child: Visibility(
-                visible: !blocked,
-                maintainState: true,
-                maintainAnimation: true,
-                maintainSize: true,
-                child: Focus(focusNode: _anchor, child: widget.child),
+              // The overlay leaves the child painted, so only this takes its
+              // keys away.
+              child: ExcludeFocus(
+                excluding: state.enabled && state.obscured,
+                child: Visibility(
+                  visible: !blocked,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: Focus(focusNode: _anchor, child: widget.child),
+                ),
               ),
             ),
             if (!blocked &&
@@ -151,6 +183,8 @@ class _ProtectedContentState extends State<ProtectedContent> {
               Positioned.fill(
                 child: _BlockedCover(
                   failed: state.protection == ProtectionStatus.failed,
+                  showHint: state.retriesKeepFailing,
+                  examClockRunning: widget.examClockRunning,
                   onRetry: cubit.retry,
                 ),
               ),
@@ -165,9 +199,16 @@ class _ProtectedContentState extends State<ProtectedContent> {
 /// failure with a retry. Short containers (a 16:9 video at phone width) get a
 /// compact layout, and anything still too tall scrolls instead of overflowing.
 class _BlockedCover extends StatelessWidget {
-  const _BlockedCover({required this.failed, required this.onRetry});
+  const _BlockedCover({
+    required this.failed,
+    required this.showHint,
+    required this.examClockRunning,
+    required this.onRetry,
+  });
 
   final bool failed;
+  final bool showHint;
+  final bool examClockRunning;
   final VoidCallback onRetry;
 
   static const double _maxWidth = 320;
@@ -185,7 +226,12 @@ class _BlockedCover extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxWidth),
               child: failed
-                  ? _Failed(onRetry: onRetry, compact: compact)
+                  ? _Failed(
+                      onRetry: onRetry,
+                      compact: compact,
+                      showHint: showHint,
+                      examClockRunning: examClockRunning,
+                    )
                   : const _Securing(),
             ),
           ),
@@ -211,10 +257,17 @@ class _Securing extends StatelessWidget {
 }
 
 class _Failed extends StatelessWidget {
-  const _Failed({required this.onRetry, required this.compact});
+  const _Failed({
+    required this.onRetry,
+    required this.compact,
+    required this.showHint,
+    required this.examClockRunning,
+  });
 
   final VoidCallback onRetry;
   final bool compact;
+  final bool showHint;
+  final bool examClockRunning;
 
   @override
   Widget build(BuildContext context) {
@@ -243,12 +296,31 @@ class _Failed extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
+          if (examClockRunning) ...[
+            const SizedBox(height: AppSpace.s2),
+            Text(
+              ProtectedContent.examClockNote,
+              style: theme.textTheme.titleSmall,
+              textAlign: TextAlign.center,
+            ),
+          ],
           SizedBox(height: compact ? AppSpace.s2 : AppSpace.s4),
           LoadingButton(
             label: ProtectedContent.retryLabel,
             icon: AppIcons.retry,
             onPressed: onRetry,
           ),
+          // Below the button, so a short cover keeps "Try again" in view.
+          if (showHint) ...[
+            const SizedBox(height: AppSpace.s3),
+            Text(
+              ProtectedContent.recoveryHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
     );
@@ -300,6 +372,31 @@ class _HiddenOverlay extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Controls that act on protected content but sit outside it (a video's bar):
+/// no pointer, focus or semantics while the cover is up.
+class ProtectedControls extends StatelessWidget {
+  const ProtectedControls({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = SecureScreenScope.maybeOf(context);
+    if (cubit == null) return child;
+    return BlocSelector<SecureScreenCubit, SecureScreenState, bool>(
+      bloc: cubit,
+      selector: (state) => state.covered,
+      builder: (context, covered) => ExcludeFocus(
+        excluding: covered,
+        child: IgnorePointer(
+          ignoring: covered,
+          child: ExcludeSemantics(excluding: covered, child: child),
         ),
       ),
     );

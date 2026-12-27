@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
@@ -20,11 +22,25 @@ class MockReviewPage extends StatelessWidget {
   const MockReviewPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Column(
-    children: [
-      _ReviewBar(),
-      Expanded(child: _ReviewBody()),
-    ],
+  // Takes the focus the module view held, so Esc still reaches the reference
+  // panel's host.
+  Widget build(BuildContext context) => Focus(
+    autofocus: true,
+    skipTraversal: true,
+    child: Column(
+      children: [
+        const _ReviewBar(),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Expanded(child: _ReviewBody()),
+              ?MockReferenceHost.panelOf(context),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -52,6 +68,8 @@ class _ReviewBar extends StatelessWidget {
                   AppLayout.forWidth(constraints.maxWidth) == AppLayout.compact,
               onToggleTimer: context.read<MockExamCubit>().toggleTimer,
               trailing: const MockReferenceButton(),
+              leaveLabel: MockCopy.leaveButton,
+              onLeave: () => context.go(AppRoutes.mockExams),
             ),
           );
         },

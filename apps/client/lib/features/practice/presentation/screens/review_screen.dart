@@ -13,8 +13,9 @@ import 'package:sat_east_client/features/practice/presentation/cubit/practice_cu
 import 'package:sat_east_client/features/practice/presentation/cubit/practice_state.dart';
 import 'package:sat_east_client/features/practice/presentation/review_copy.dart';
 import 'package:sat_east_client/features/practice/presentation/widgets/practice_question.dart';
-import 'package:sat_east_client/features/practice/presentation/widgets/practice_status_content.dart';
 import 'package:sat_east_client/features/practice/presentation/widgets/review_summary.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_back_fallback.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_reading_scroll.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -51,10 +52,10 @@ class ReviewView extends StatelessWidget {
     return SafeArea(
       child: BlocBuilder<PracticeCubit, PracticeState>(
         builder: (context, state) => switch (state) {
-          PracticeLoading() => const PracticeStatusContent(
-            child: AppSkeleton(),
+          PracticeLoading() => const ShellBackFallback(
+            child: ShellReadingScroll(child: AppSkeleton()),
           ),
-          PracticeFailed(:final error) => PracticeStatusContent(
+          PracticeFailed(:final error) => ShellReadingScroll(
             child: _Failed(topicId: topicId, error: error, onBack: back),
           ),
           final PracticeInProgress progress => PracticeQuestionView(
@@ -67,7 +68,7 @@ class ReviewView extends StatelessWidget {
               progress.set.repTarget,
             ),
           ),
-          PracticeSummary(:final total) => PracticeStatusContent(
+          PracticeSummary(:final total) => ShellReadingScroll(
             child: ReviewSummaryView(total: total, onBack: back),
           ),
         },

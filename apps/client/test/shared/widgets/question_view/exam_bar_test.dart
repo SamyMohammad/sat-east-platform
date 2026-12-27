@@ -375,13 +375,16 @@ void main() {
       );
     });
 
-    testWidgets('F-4: 90 seconds rounds up to "2 minutes left."', (
+    testWidgets('PRC-03: 90 seconds reads "Less than 2 minutes left."', (
       tester,
     ) async {
       await banner(tester, const Duration(seconds: 90));
 
       expect(
-        find.textContaining('2 minutes left.', findRichText: true),
+        find.textContaining(
+          'Less than 2 minutes left.',
+          findRichText: true,
+        ),
         findsOneWidget,
       );
     });

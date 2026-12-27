@@ -1,21 +1,130 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sat_east_client/core/math_render/math_text.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
+import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_overlays.dart';
 
-/// "Reference" button for the exam bar; opens the formula sheet.
+/// Holds whether the reference side panel is open, and the focus node of the
+/// button that opens it. Esc closes the panel and returns focus there.
+class MockReferenceHost extends StatefulWidget {
+  const MockReferenceHost({required this.child, super.key});
+
+  final Widget child;
+
+  /// The open panel, or null when it is closed, there is no host, or the
+  /// window is too narrow for it.
+  static Widget? panelOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<_ReferenceScope>();
+    if (scope == null || !scope.open || !_fits(context)) return null;
+    return _ReferenceSide(onClose: scope.host.close);
+  }
+
+  static bool _fits(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= AppSize.referencePanelFrom;
+
+  @override
+  State<MockReferenceHost> createState() => _MockReferenceHostState();
+}
+
+class _MockReferenceHostState extends State<MockReferenceHost> {
+  final _node = FocusNode(
+    debugLabel: 'MockReferenceHost',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+  final buttonFocus = FocusNode(debugLabel: 'MockReferenceButton');
+  bool _open = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    buttonFocus.dispose();
+    super.dispose();
+  }
+
+  void toggle() {
+    if (_open) return close();
+    setState(() => _open = true);
+    // With focus elsewhere (the review page) Esc would never reach the host.
+    if (!_node.hasFocus) buttonFocus.requestFocus();
+  }
+
+  void close() {
+    setState(() => _open = false);
+    buttonFocus.requestFocus();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        !_open ||
+        !MockReferenceHost._fits(context)) {
+      return KeyEventResult.ignored;
+    }
+    close();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _node,
+    onKeyEvent: _onKey,
+    child: _ReferenceScope(host: this, open: _open, child: widget.child),
+  );
+}
+
+class _ReferenceScope extends InheritedWidget {
+  const _ReferenceScope({
+    required this.host,
+    required this.open,
+    required super.child,
+  });
+
+  final _MockReferenceHostState host;
+  final bool open;
+
+  @override
+  bool updateShouldNotify(_ReferenceScope oldWidget) => open != oldWidget.open;
+}
+
+/// "Reference" button for the exam bar. In a wide window it toggles the side
+/// panel of the surrounding [MockReferenceHost]; otherwise it opens the sheet.
 class MockReferenceButton extends StatelessWidget {
   const MockReferenceButton({super.key});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    // On a phone the word wraps mid-way beside the clock, so show an icon.
+    if (AppLayout.forWidth(MediaQuery.sizeOf(context).width) ==
+        AppLayout.compact) {
+      return IconButton(
+        onPressed: () => unawaited(showMockReferenceSheet(context)),
+        tooltip: MockCopy.reference,
+        color: colors.onExamBar,
+        icon: const Icon(
+          AppIcons.reference,
+          semanticLabel: MockCopy.reference,
+        ),
+      );
+    }
+    final host = context
+        .dependOnInheritedWidgetOfExactType<_ReferenceScope>()
+        ?.host;
     return OutlinedButton(
-      onPressed: () => unawaited(showMockReferenceSheet(context)),
+      focusNode: host?.buttonFocus,
+      onPressed: () {
+        if (host != null && MockReferenceHost._fits(context)) {
+          host.toggle();
+        } else {
+          unawaited(showMockReferenceSheet(context));
+        }
+      },
       style: OutlinedButton.styleFrom(
         foregroundColor: colors.onExamBar,
         side: BorderSide(color: colors.examBarRule),
@@ -24,6 +133,30 @@ class MockReferenceButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.s3),
       ),
       child: const Text(MockCopy.reference),
+    );
+  }
+}
+
+/// The non-modal panel beside the question.
+class _ReferenceSide extends StatelessWidget {
+  const _ReferenceSide({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return SizedBox(
+      key: const ValueKey('mock-reference-panel'),
+      width: AppSize.referencePanel,
+      child: Material(
+        color: colors.surface,
+        shape: Border(left: BorderSide(color: colors.line)),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.s4),
+          child: _ReferencePanel(onClose: onClose),
+        ),
+      ),
     );
   }
 }
@@ -56,7 +189,7 @@ Future<void> showMockReferenceSheet(BuildContext context) {
         side: BorderSide(color: dialogContext.appColors.line),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSize.dialogWidth),
+        constraints: const BoxConstraints(maxWidth: AppSize.referenceDialog),
         child: Padding(
           padding: const EdgeInsets.all(AppSpace.s6),
           child: _ReferencePanel(
@@ -93,7 +226,11 @@ class _ReferencePanel extends StatelessWidget {
         ],
       ),
       const Flexible(
-        child: SingleChildScrollView(child: MockReferenceContent()),
+        child: SingleChildScrollView(
+          // The question beside the panel owns the primary scroll controller.
+          primary: false,
+          child: MockReferenceContent(),
+        ),
       ),
     ],
   );
@@ -141,19 +278,20 @@ const List<_Group> _groups = [
   ),
 ];
 
-/// The formula list; scrolls inside the sheet or dialog that hosts it.
+/// The formula list, in two columns where they fit; scrolls inside the sheet,
+/// dialog or panel that hosts it.
 class MockReferenceContent extends StatelessWidget {
   const MockReferenceContent({super.key});
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Column(
+    Widget column(List<_Group> groups) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.s4,
       children: [
-        for (final (heading, lines) in _groups)
+        for (final (heading, lines) in groups)
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s2,
@@ -163,6 +301,23 @@ class MockReferenceContent extends StatelessWidget {
             ],
           ),
       ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Larger text needs wider columns.
+        final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        if (constraints.maxWidth < AppSize.referenceTwoColumns * scale) {
+          return column(_groups);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpace.s6,
+          children: [
+            Expanded(child: column(_groups.sublist(0, 2))),
+            Expanded(child: column(_groups.sublist(2))),
+          ],
+        );
+      },
     );
   }
 }

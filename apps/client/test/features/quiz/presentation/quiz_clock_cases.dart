@@ -90,7 +90,13 @@ void _clockCases() {
         save.complete(const Failure(_network));
         await _settle();
         expect(h.repo.submitted, ['attempt']);
-        expect(h.cubit.state, const QuizSubmitted(_report));
+        expect(
+          h.cubit.state,
+          const QuizSubmitted(
+            _report,
+            lost: LateAnswers(notArrived: 1),
+          ),
+        );
         await h.tick(const Duration(seconds: 10));
         expect(h.repo.saves, hasLength(2));
         expect(h.repo.submitted, hasLength(1));
@@ -106,7 +112,13 @@ void _clockCases() {
         h.cubit.select('A');
         await _settle();
         expect(h.repo.submitted, ['attempt']);
-        expect(h.cubit.state, const QuizSubmitted(_report));
+        expect(
+          h.cubit.state,
+          const QuizSubmitted(
+            _report,
+            lost: LateAnswers(notArrived: 1),
+          ),
+        );
       },
     );
 

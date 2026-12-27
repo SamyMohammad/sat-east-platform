@@ -5,8 +5,8 @@ import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 
 abstract final class HomeCopy {
-  static const continueButton = 'Continue';
-  static const openTopic = 'Open topic';
+  static String continueStep(String name) => 'Continue ${name.toLowerCase()}';
+  static const String openTopic = LearningCopy.openTopic;
   static const openContents = 'Open contents';
   static const activate = 'Enter activation code';
   static const browseCourses = 'Browse courses';

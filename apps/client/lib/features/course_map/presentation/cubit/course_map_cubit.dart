@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/usecases/get_course_map_overview.dart';
@@ -14,11 +15,13 @@ class CourseMapCubit extends Cubit<CourseMapState> {
   CourseMap? _previous;
   String? _slug;
 
-  Future<void> load({String? slug}) async {
+  /// A [quiet] load keeps what is on screen until the answer arrives, and
+  /// keeps it when the answer is only a failure to get one.
+  Future<void> load({String? slug, bool quiet = false}) async {
     if (isClosed) return;
     _slug = slug;
     final version = ++_loadVersion;
-    if (state is! CourseMapLoaded) emit(const CourseMapLoading());
+    if (!quiet && state is! CourseMapLoaded) emit(const CourseMapLoading());
     final result = await _getOverview(slug: slug);
     if (isClosed || version != _loadVersion) return;
     switch (result) {
@@ -47,9 +50,13 @@ class CourseMapCubit extends Cubit<CourseMapState> {
           ),
         );
       case Failure(:final error):
-        emit(CourseMapFailed(error));
+        if (!quiet || _isAccessAnswer(error)) emit(CourseMapFailed(error));
     }
   }
+
+  bool _isAccessAnswer(AppError error) =>
+      error.code == ErrorCodes.notEnrolled ||
+      error.code == ErrorCodes.accessExpired;
 
   void acknowledgeUnlock() {
     if (isClosed) return;
@@ -60,4 +67,6 @@ class CourseMapCubit extends Cubit<CourseMapState> {
   }
 
   Future<void> retry() => load(slug: _slug);
+
+  Future<void> refresh() => load(slug: _slug, quiet: true);
 }

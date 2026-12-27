@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:sat_east_client/core/theme/app_colors.dart';
@@ -104,7 +106,11 @@ class QuestionHeader extends StatelessWidget {
               const SizedBox(width: AppSpace.s1),
               Expanded(child: titles),
               const SizedBox(width: AppSpace.s6),
-              SizedBox(width: AppSize.headerProgress, child: progress),
+              SizedBox(
+                // Leaves the title room on medium windows.
+                width: math.min(AppSize.headerProgress, width / 3),
+                child: progress,
+              ),
               if (trailing != null) ...[
                 const SizedBox(width: AppSpace.s6),
                 trailing!,

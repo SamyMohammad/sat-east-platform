@@ -3,6 +3,10 @@ import 'package:sat_east_client/core/attempts/attempt_question.dart';
 
 enum MockFormState { locked, available, inProgress, finished }
 
+/// Why a student has no active SAT enrolment: never had a course, the access
+/// has ended, or the active course is another one.
+enum SatAbsence { none, ended, otherCourse }
+
 /// One playable form on the hub; [k] is its rank, [need] the topics to pass.
 final class MockHubForm extends Equatable {
   const MockHubForm({

@@ -62,6 +62,9 @@ abstract final class ErrorCodes {
   /// GoTrue rejected the Turnstile token (missing, expired or invalid).
   static const captchaFailed = 'captcha_failed';
   static const linkExpired = 'link_expired';
+
+  /// A recovery link opened where its PKCE verifier was never saved.
+  static const linkOtherDevice = 'link_other_device';
   static const network = 'network';
   static const unsupported = 'unsupported';
 

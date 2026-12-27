@@ -56,7 +56,6 @@ class _AccountPasswordFormState extends State<AccountPasswordForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpace.s3,
           children: [
-            Text('Password', style: Theme.of(context).textTheme.titleLarge),
             AuthTextField(
               label: 'New password',
               controller: _password,

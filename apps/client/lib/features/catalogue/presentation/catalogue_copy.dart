@@ -1,8 +1,10 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 
 abstract final class CatalogueCopy {
-  static const tryFreeTopic = 'Try the free topic';
+  static const String tryFreeTopic = LearningCopy.tryFreeTopic;
   static const title = 'Courses';
+  static const yourCourses = 'Your courses';
   static const syllabus = 'See the syllabus';
   static const contents = 'Contents';
   static const free = 'Free';

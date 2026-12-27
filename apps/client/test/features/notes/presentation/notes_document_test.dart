@@ -34,4 +34,27 @@ void main() {
     // Only the page number is drawn: the student's stamp is inside the file.
     expect(viewer.params.pageOverlaysBuilder, isNotNull);
   });
+
+  testWidgets('LRN-02: the wheel moves a full notch and keys reach the pages', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.light(), home: const SizedBox()),
+    );
+    final focus = FocusNode();
+    addTearDown(focus.dispose);
+    final viewer =
+        buildNotesDocument(
+              tester.element(find.byType(SizedBox)),
+              Uint8List.fromList([1]),
+              sourceName: 't1/a1.pdf',
+              focusNode: focus,
+            )
+            as PdfViewer;
+
+    expect(viewer.params.scrollByMouseWheel, 1);
+    expect(viewer.params.keyHandlerParams.autofocus, isTrue);
+    expect(viewer.params.keyHandlerParams.focusNode, focus);
+    expect(viewer.params.sizeDelegateProvider, isNotNull);
+  });
 }
