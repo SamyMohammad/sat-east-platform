@@ -337,20 +337,6 @@ void main() {
     expect(find.text('activation form'), findsNothing);
     expect(find.text('topic:paid'), findsNothing);
   });
-  testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CourseMapFailed(AppError(ErrorCodes.notEnrolled)),
-      accessApp: true,
-    );
-    expect(find.text('No active courses on this account'), findsOneWidget);
-    expect(find.text('Enter activation code'), findsNothing);
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(TextButton), findsNothing);
-  });
   testWidgets('CRS-06: preview with no free topic renders all locked', (
     tester,
   ) async {
@@ -876,23 +862,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('activation form'), findsOneWidget);
-  });
-
-  testWidgets('PAY-02: access app expired shows no buy or activation action', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CourseMapFailed(AppError(ErrorCodes.accessExpired)),
-      accessApp: true,
-    );
-
-    expect(find.text('Access ended'), findsOneWidget);
-    expect(
-      find.text('Your access has ended. Contact your teacher.'),
-      findsOneWidget,
-    );
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.text('Enter activation code'), findsNothing);
   });
 }

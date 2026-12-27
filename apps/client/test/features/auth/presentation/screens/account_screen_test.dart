@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
@@ -351,6 +353,70 @@ void main() {
       enablePurchase: true,
     );
     expect(find.text('My orders'), findsNothing);
+  });
+
+  for (final (accessApp, contact, matcher) in [
+    (true, 'mailto:teacher@example.com', findsOneWidget),
+    (true, '', findsNothing),
+    (false, 'mailto:teacher@example.com', findsNothing),
+  ]) {
+    testWidgets('ACC-02: teacher contact "$contact", access app $accessApp', (
+      tester,
+    ) async {
+      Env.supportContactOverride = contact;
+      addTearDown(() => Env.supportContactOverride = null);
+      await pump(
+        tester,
+        const Size(360, 800),
+        AccountLoaded(_profile, const [], 2),
+        accessApp: accessApp,
+      );
+
+      expect(find.text('Contact your teacher'), matcher);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('AUTH-02: coming back to Profile reloads it', (tester) async {
+    whenListen(
+      account,
+      const Stream<AccountState>.empty(),
+      initialState: AccountLoaded(_profile, const [], 2),
+    );
+    final router = GoRouter(
+      initialLocation: AppRoutes.profile,
+      routes: [
+        GoRoute(
+          path: AppRoutes.profile,
+          builder: (_, _) => Scaffold(
+            body: AccountView(now: () => DateTime(2026, 10, 18, 12)),
+          ),
+        ),
+        GoRoute(path: '/other', builder: (_, _) => const Text('other')),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AccountCubit>.value(value: account),
+          BlocProvider<AuthCubit>.value(value: auth),
+        ],
+        child: MaterialApp.router(
+          theme: AppTheme.light(),
+          routerConfig: router,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    verifyNever(account.load);
+
+    unawaited(router.push<void>('/other'));
+    await tester.pumpAndSettle();
+    router.pop();
+    await tester.pumpAndSettle();
+
+    verify(account.load).called(1);
   });
 
   for (final (name, size) in viewports) {

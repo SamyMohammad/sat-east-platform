@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device.dart';
@@ -289,6 +290,28 @@ void main() {
 
         verify(cubit.signOut).called(1);
       });
+
+      for (final (accessApp, changesLeft, matcher) in [
+        (true, 0, findsOneWidget),
+        (true, 1, findsNothing),
+        (false, 0, findsNothing),
+      ]) {
+        testWidgets('ACC-02: contact with $changesLeft changes left, access '
+            'app $accessApp', (tester) async {
+          Env.supportContactOverride = 'mailto:teacher@example.com';
+          addTearDown(() => Env.supportContactOverride = null);
+          await pumpAuthScreen(
+            tester,
+            cubit: mockCubit(_gate(changesLeft: changesLeft)),
+            screen: DeviceGateScreen(now: () => _now, accessApp: accessApp),
+            path: '/devices',
+            size: size,
+          );
+
+          expect(find.text('Contact your teacher'), matcher);
+          expect(tester.takeException(), isNull);
+        });
+      }
 
       testWidgets('P1-2: with no changes left it shows the exhausted copy', (
         tester,

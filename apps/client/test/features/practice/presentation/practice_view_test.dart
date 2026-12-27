@@ -329,7 +329,10 @@ void main() {
     ),
     (ErrorCodes.poolExhausted, 'No practice questions yet.'),
     (ErrorCodes.notEnrolled, "You're not enrolled in a course yet."),
-    (ErrorCodes.accessExpired, 'Your access has ended. Contact your teacher.'),
+    (
+      ErrorCodes.accessExpired,
+      'Your access has ended. Your progress is saved. Contact your teacher.',
+    ),
     (ErrorCodes.network, 'Check your connection and try again.'),
     (ErrorCodes.internal, 'Something went wrong. Try again.'),
   ]) {

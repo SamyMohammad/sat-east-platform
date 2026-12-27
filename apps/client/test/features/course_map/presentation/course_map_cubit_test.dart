@@ -60,6 +60,38 @@ void main() {
     topics = _MockTopics();
   });
 
+  for (final (name, result, expected)
+      in <(String, Result<CourseMap>, List<CourseMapState>)>[
+        ('success', const Success(_map), const [CourseMapLoaded(_map)]),
+        (
+          'access ended',
+          const Failure(AppError(ErrorCodes.accessExpired)),
+          const [CourseMapFailed(AppError(ErrorCodes.accessExpired))],
+        ),
+        ('offline', const Failure(AppError(ErrorCodes.network)), const []),
+      ]) {
+    test('LRN-01: refresh skips loading, same slug ($name)', () async {
+      Result<CourseMap> answer = const Failure(
+        AppError(ErrorCodes.notEnrolled),
+      );
+      when(
+        () => repo.getCourseMap(slug: 'est-math'),
+      ).thenAnswer((_) async => answer);
+      final cubit = cubitOf(repo);
+      addTearDown(cubit.close);
+      await cubit.load(slug: 'est-math');
+      final states = <CourseMapState>[];
+      final subscription = cubit.stream.listen(states.add);
+      addTearDown(subscription.cancel);
+      answer = result;
+
+      await cubit.refresh();
+      await pumpEventQueue();
+
+      expect(states, expected);
+    });
+  }
+
   for (final name in [
     'reload_marks_newly_unlocked_topic',
     'first_load_marks_nothing',

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
@@ -132,6 +133,12 @@ class _CourseContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final signedOut = context.select<AuthCubit, bool>(
+      (cubit) => cubit.state is AuthSignedOut,
+    );
+    final signInForFree = accessApp && signedOut && page.hasFreeTopic
+        ? () => context.go(AppRoutes.signIn)
+        : null;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpace.s6),
       child: Column(
@@ -152,7 +159,11 @@ class _CourseContent extends StatelessWidget {
           const Divider(),
           Text(CatalogueCopy.contents, style: theme.textTheme.headlineSmall),
           for (final (index, unit) in page.units.indexed)
-            SyllabusUnit(unit: unit, number: index + 1),
+            SyllabusUnit(
+              unit: unit,
+              number: index + 1,
+              onSignInForFree: signInForFree,
+            ),
           const Divider(),
           if (page.price case final price? when enablePurchase)
             Text(formatPrice(price), style: theme.textTheme.titleLarge),
@@ -167,6 +178,11 @@ class _CourseContent extends StatelessWidget {
                 ).toString(),
               ),
               child: const Text(CatalogueCopy.tryFreeTopic),
+            ),
+          if (signInForFree != null)
+            FilledButton(
+              onPressed: signInForFree,
+              child: const Text(LearningCopy.signInForFreeTopic),
             ),
           if (!accessApp) const _ActivationLink(),
         ],

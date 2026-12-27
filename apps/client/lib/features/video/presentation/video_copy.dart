@@ -1,4 +1,5 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 
 abstract final class VideoCopy {
   static const title = 'Video';
@@ -34,8 +35,8 @@ abstract final class VideoCopy {
   static String error(String code) => switch (code) {
     ErrorCodes.videoNeeded ||
     ErrorCodes.topicLocked => "This video isn't open yet.",
-    ErrorCodes.notEnrolled ||
-    ErrorCodes.accessExpired => 'Your access to this course has ended.',
+    ErrorCodes.notEnrolled => 'Your access to this course has ended.',
+    ErrorCodes.accessExpired => LearningCopy.expiredBody,
     ErrorCodes.deviceRevoked => 'This device was signed out. Sign in again.',
     ErrorCodes.rateLimited => 'Too many tries. Wait a minute and retry.',
     ErrorCodes.unsupported => 'Video plays in the web app for now.',

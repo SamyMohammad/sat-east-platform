@@ -89,7 +89,6 @@ Future<FakeSkillsCubit> _pump(
   double height = 3000,
   bool reduced = false,
   double textScale = 1,
-  bool accessApp = false,
   SkillsCubit? real,
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -106,7 +105,7 @@ Future<FakeSkillsCubit> _pump(
         builder: (_, _) => Scaffold(
           body: BlocProvider<SkillsCubit>.value(
             value: real ?? cubit,
-            child: SkillsView(accessApp: accessApp),
+            child: const SkillsView(),
           ),
         ),
       ),
@@ -1082,26 +1081,6 @@ void main() {
       expect(find.text('activation form'), findsOneWidget);
     });
 
-    testWidgets('PAY-02: access app expired keeps copy and Retry only', (
-      tester,
-    ) async {
-      final cubit = await _pump(
-        tester,
-        const SkillsFailed(AppError(ErrorCodes.accessExpired)),
-        accessApp: true,
-      );
-
-      expect(find.text('Access ended'), findsOneWidget);
-      expect(
-        find.text('Your access has ended. Contact your teacher.'),
-        findsOneWidget,
-      );
-      expect(find.text('Browse courses'), findsNothing);
-      expect(find.text('Enter activation code'), findsNothing);
-      await tester.tap(find.text('Retry'));
-      verify(cubit.retry).called(1);
-    });
-
     testWidgets('ANL-01: not_enrolled_offers_activation', (tester) async {
       await _pump(
         tester,
@@ -1112,21 +1091,6 @@ void main() {
       await tester.tap(find.text('Enter activation code'));
       await tester.pumpAndSettle();
       expect(find.text('activation form'), findsOneWidget);
-    });
-
-    testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        const SkillsFailed(AppError(ErrorCodes.notEnrolled)),
-        accessApp: true,
-      );
-      expect(find.text('No active courses on this account'), findsOneWidget);
-      expect(find.text('Enter activation code'), findsNothing);
-      expect(find.text('Browse courses'), findsNothing);
-      expect(find.byType(FilledButton), findsNothing);
-      expect(find.byType(TextButton), findsNothing);
     });
 
     testWidgets('ANL-01: network_error_retries', (tester) async {

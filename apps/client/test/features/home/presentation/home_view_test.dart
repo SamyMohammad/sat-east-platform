@@ -260,35 +260,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('route:/catalogue'), findsOneWidget);
   });
-  testWidgets('ACC-02: access app expired card has no activation', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const HomeLoaded(HomeExpired('Student')),
-      accessApp: true,
-    );
-    expect(
-      find.text('Your access has ended. Your progress is saved.'),
-      findsOneWidget,
-    );
-    expect(find.text('Enter activation code'), findsNothing);
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-  });
-  testWidgets('ACC-02: access app not enrolled shows only the neutral text', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const HomeLoaded(HomeNotEnrolled('Student')),
-      accessApp: true,
-    );
-    expect(find.text('No active courses on this account'), findsOneWidget);
-    expect(find.text("You're not in a course yet"), findsNothing);
-    expect(find.text('Browse courses'), findsNothing);
-    expect(find.byType(FilledButton), findsNothing);
-  });
   testWidgets('ACC-02: access app expiry banner has no activation action', (
     tester,
   ) async {

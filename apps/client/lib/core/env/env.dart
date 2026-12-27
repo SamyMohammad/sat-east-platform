@@ -41,6 +41,17 @@ abstract final class Env {
         _ => false,
       };
 
+  /// Where "Contact your teacher" goes: a full `mailto:`, `https:` or `tel:`
+  /// link. Public value (ADR-008). Empty → the button is not shown.
+  static String get supportContact => supportContactOverride ?? _supportContact;
+
+  static const String _supportContact = String.fromEnvironment(
+    'SUPPORT_CONTACT',
+  );
+
+  @visibleForTesting
+  static String? supportContactOverride;
+
   /// Purchase UI is web-only (ADR-006); the flag lets the web build opt in.
   static const bool enablePurchase = bool.fromEnvironment('ENABLE_PURCHASE');
 

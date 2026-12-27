@@ -6,6 +6,10 @@ abstract interface class MockRepository {
   /// The student's active, unexpired SAT enrolment's course id, or null.
   Future<Result<String?>> satCourseId();
 
+  /// Asked when [satCourseId] is null. [SatAbsence.ended] covers an ended SAT
+  /// enrolment, and every enrolment having ended.
+  Future<Result<SatAbsence>> satAbsence();
+
   Future<Result<MockHub>> hub(String courseId);
 
   /// Starts the lowest available form, or resumes the unfinished one.

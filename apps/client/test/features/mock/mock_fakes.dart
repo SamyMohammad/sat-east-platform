@@ -140,6 +140,7 @@ typedef SavedCall = ({
 /// entry (`...Queue`) is used before the plain result.
 class FakeMockRepository implements MockRepository {
   Result<String?> course = const Success(fakeCourseId);
+  Result<SatAbsence> absence = const Success(SatAbsence.none);
   Result<MockHub> hubResult = const Success(fakeHub);
   Result<MockStage> startResult = const Success(
     MockFinishedStage(groupId: fakeGroupId, resultId: 'r1'),
@@ -190,6 +191,9 @@ class FakeMockRepository implements MockRepository {
     MockModuleAttempt(moduleNo: 2, attemptId: 'attempt-2'),
   ]);
   final moduleAttemptsCalls = <String>[];
+
+  @override
+  Future<Result<SatAbsence>> satAbsence() async => absence;
 
   @override
   Future<Result<String?>> satCourseId() async {

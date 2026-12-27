@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/access_notice.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_hub_state.dart';
@@ -36,7 +40,21 @@ class MockHubScreen extends StatelessWidget {
 
 /// Reads [MockHubCubit] from context (testable with a fake repository).
 class MockHubView extends StatelessWidget {
-  const MockHubView({super.key});
+  const MockHubView({super.key, this.accessApp});
+
+  /// Access app: no-course and expired are the shared [AccessNotice] (null
+  /// follows [Env.isAccessApp]).
+  final bool? accessApp;
+
+  Widget _accessNotice(BuildContext context, {required bool expired}) =>
+      MockPageColumn(
+        children: [
+          AccessNotice(
+            expired: expired,
+            onCheckAgain: () => unawaited(context.read<MockHubCubit>().retry()),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
@@ -51,6 +69,28 @@ class MockHubView extends StatelessWidget {
             AppSkeleton(label: 'Loading mock exams'),
           ],
         ),
+        // The web card's message asks to enrol, so only its title is shown.
+        MockHubNoCourse(reason: SatAbsence.otherCourse)
+            when accessApp ?? Env.isAccessApp =>
+          const MockPageColumn(
+            children: [
+              EmptyState(
+                title: MockCopy.noCourseTitle,
+                message: '',
+                icon: AppIcons.mockExams,
+              ),
+            ],
+          ),
+        MockHubNoCourse(:final reason) when accessApp ?? Env.isAccessApp =>
+          _accessNotice(context, expired: reason == SatAbsence.ended),
+        MockHubFailed(
+          error: AppError(
+            code: final code &&
+                (ErrorCodes.notEnrolled || ErrorCodes.accessExpired),
+          ),
+        )
+            when accessApp ?? Env.isAccessApp =>
+          _accessNotice(context, expired: code == ErrorCodes.accessExpired),
         MockHubNoCourse() => const MockPageColumn(
           children: [
             EmptyState(

@@ -20,7 +20,17 @@ class MockHubCubit extends Cubit<MockHubState> {
       case Failure(:final error):
         _fail(error);
       case Success(value: null):
-        emit(const MockHubNoCourse());
+        final absence = await _repository.satAbsence();
+        if (isClosed) return;
+        // A failed lookup leaves the plain no-course state.
+        emit(
+          MockHubNoCourse(
+            reason: switch (absence) {
+              Success(:final value) => value,
+              Failure() => SatAbsence.none,
+            },
+          ),
+        );
       case Success(:final value?):
         final hub = await _repository.hub(value);
         if (isClosed) return;

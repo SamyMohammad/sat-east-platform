@@ -8,17 +8,23 @@ class HomeCubit extends Cubit<HomeState> {
   final GetHomeSummary _getSummary;
   int _loadVersion = 0;
 
-  Future<void> load() async {
+  Future<void> load() => _load(quiet: false);
+
+  /// Reloads without the skeleton, so what is on screen stays tappable. A
+  /// failed reload keeps it (a laptop can wake before the network does).
+  Future<void> refresh() => _load(quiet: true);
+
+  Future<void> _load({required bool quiet}) async {
     if (isClosed) return;
     final version = ++_loadVersion;
-    emit(const HomeLoading());
+    if (!quiet) emit(const HomeLoading());
     final result = await _getSummary();
     if (isClosed || version != _loadVersion) return;
     switch (result) {
       case Success(:final value):
         emit(HomeLoaded(value));
       case Failure(:final error):
-        emit(HomeFailed(error));
+        if (!quiet) emit(HomeFailed(error));
     }
   }
 

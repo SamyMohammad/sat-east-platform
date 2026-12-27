@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/auth/domain/entities/device.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
@@ -12,11 +13,16 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_dialog.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
 import 'package:sat_east_client/shared/widgets/app_overlays.dart';
+import 'package:sat_east_client/shared/widgets/contact_teacher_button.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 /// Device-limit gate (S-11): choose a device to remove, or sign out.
 class DeviceGateScreen extends StatefulWidget {
-  const DeviceGateScreen({super.key, this.now});
+  const DeviceGateScreen({super.key, this.now, this.accessApp});
+
+  /// Access app: offers the teacher's contact when no change is left (null
+  /// follows [Env.isAccessApp]).
+  final bool? accessApp;
 
   /// Injected clock for the relative "Last used" text.
   final DateTime Function()? now;
@@ -154,6 +160,10 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
                     'To continue on this device, remove one of them.',
           style: muted,
         ),
+        if (exhausted &&
+            (widget.accessApp ?? Env.isAccessApp) &&
+            ContactTeacherButton.isAvailable)
+          const ContactTeacherButton(),
         if (!exhausted)
           Text(
             'Removing a device signs it out and uses 1 change. '

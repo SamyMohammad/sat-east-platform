@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
@@ -46,11 +47,21 @@ class HomeView extends StatelessWidget {
   /// `Env.isAccessApp`).
   final bool? accessApp;
 
+  void _onResume(BuildContext context) {
+    final cubit = context.read<HomeCubit>();
+    if (cubit.state case HomeLoaded(
+      summary: HomeNotEnrolled() || HomeExpired(),
+    )) {
+      unawaited(cubit.refresh());
+    }
+  }
+
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
     location: AppRoutes.home,
     refreshOnReselect: true,
     onRefresh: () => unawaited(context.read<HomeCubit>().retry()),
+    onResume: accessApp ?? Env.isAccessApp ? () => _onResume(context) : null,
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: SingleChildScrollView(

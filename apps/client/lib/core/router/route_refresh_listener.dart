@@ -16,6 +16,7 @@ class RouteRefreshListener extends StatefulWidget {
     super.key,
     this.refreshOnReselect = false,
     this.refreshOnReveal = true,
+    this.onResume,
   });
 
   final String location;
@@ -23,6 +24,9 @@ class RouteRefreshListener extends StatefulWidget {
   final Widget child;
   final bool refreshOnReselect;
   final bool refreshOnReveal;
+
+  /// Called when the app returns to the foreground while this page is shown.
+  final VoidCallback? onResume;
 
   @override
   State<RouteRefreshListener> createState() => _RouteRefreshListenerState();
@@ -34,10 +38,18 @@ class _RouteRefreshListenerState extends State<RouteRefreshListener> {
   bool _refreshScheduled = false;
 
   late final bool _desktopShortcuts = Env.isNativeDesktop;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    if (widget.onResume != null) {
+      _lifecycle = AppLifecycleListener(
+        onResume: () {
+          if (_isVisible) widget.onResume?.call();
+        },
+      );
+    }
     if (_desktopShortcuts) {
       FocusManager.instance.addEarlyKeyEventHandler(_onKey);
     }
@@ -109,6 +121,7 @@ class _RouteRefreshListenerState extends State<RouteRefreshListener> {
     if (_desktopShortcuts) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     }
+    _lifecycle?.dispose();
     _removeListeners();
     super.dispose();
   }

@@ -147,6 +147,52 @@ void main() {
       expect: () => [const SkillsEmpty()],
     );
 
+    for (final (name, result, expected) in [
+      (
+        'success',
+        const Success<CourseMap>(_map),
+        SkillsLoaded(skillsOverviewFixture, 'c1'),
+      ),
+      (
+        'access_ended',
+        const Failure<CourseMap>(AppError(ErrorCodes.accessExpired)),
+        const SkillsFailed(AppError(ErrorCodes.accessExpired)),
+      ),
+    ]) {
+      blocTest<SkillsCubit, SkillsState>(
+        'ANL-01: refresh_skips_loading_$name',
+        setUp: () => when(
+          courseMap.getCourseMap,
+        ).thenAnswer((_) async => result),
+        build: build,
+        seed: () => const SkillsFailed(AppError(ErrorCodes.notEnrolled)),
+        act: (cubit) => cubit.refresh(),
+        expect: () => [expected],
+      );
+    }
+
+    blocTest<SkillsCubit, SkillsState>(
+      'ANL-01: offline_course_lookup_refresh_keeps_the_card',
+      setUp: () => when(courseMap.getCourseMap).thenAnswer(
+        (_) async => const Failure(AppError(ErrorCodes.network)),
+      ),
+      build: build,
+      seed: () => const SkillsFailed(AppError(ErrorCodes.notEnrolled)),
+      act: (cubit) => cubit.refresh(),
+      expect: () => <SkillsState>[],
+    );
+
+    blocTest<SkillsCubit, SkillsState>(
+      'ANL-01: offline_skills_refresh_keeps_the_card',
+      setUp: () => when(() => skills.load('c1')).thenAnswer(
+        (_) async => const Failure(AppError(ErrorCodes.network)),
+      ),
+      build: build,
+      seed: () => const SkillsFailed(AppError(ErrorCodes.accessExpired)),
+      act: (cubit) => cubit.refresh(),
+      expect: () => <SkillsState>[],
+    );
+
     blocTest<SkillsCubit, SkillsState>(
       'ANL-01: load_failure_emits_failed',
       setUp: () => when(() => skills.load('c1')).thenAnswer(

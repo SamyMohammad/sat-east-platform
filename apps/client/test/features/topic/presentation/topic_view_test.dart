@@ -550,7 +550,10 @@ void main() {
       ErrorCodes.topicLocked,
       'This topic is locked. Pass the previous quiz first.',
     ),
-    (ErrorCodes.accessExpired, 'Your access has ended. Contact your teacher.'),
+    (
+      ErrorCodes.accessExpired,
+      'Your access has ended. Your progress is saved. Contact your teacher.',
+    ),
     (ErrorCodes.notEnrolled, "You're not enrolled in a course yet."),
     (ErrorCodes.network, 'Check your connection and try again.'),
     (ErrorCodes.internal, 'Something went wrong. Try again.'),

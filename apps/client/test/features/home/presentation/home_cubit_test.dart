@@ -40,6 +40,20 @@ void main() {
     when(getSummary.call).thenAnswer((_) async => const Success(summary));
   });
   blocTest<HomeCubit, HomeState>(
+    'LRN-07: refresh reloads without the loading state',
+    build: () => HomeCubit(getSummary),
+    act: (cubit) => cubit.refresh(),
+    expect: () => [const HomeLoaded(summary)],
+  );
+  blocTest<HomeCubit, HomeState>(
+    'LRN-07: a failed refresh keeps what is on screen',
+    setUp: () =>
+        when(getSummary.call).thenAnswer((_) async => const Failure(error)),
+    build: () => HomeCubit(getSummary),
+    act: (cubit) => cubit.refresh(),
+    expect: () => <HomeState>[],
+  );
+  blocTest<HomeCubit, HomeState>(
     'LRN-07: load emits loading then loaded',
     build: () => HomeCubit(getSummary),
     act: (cubit) => cubit.load(),

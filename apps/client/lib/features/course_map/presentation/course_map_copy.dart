@@ -31,7 +31,6 @@ abstract final class CourseMapCopy {
   static const String notEnrolledTitle = LearningCopy.notEnrolledTitle;
   static const String notEnrolledBody = LearningCopy.notEnrolledBody;
   static const String expiredTitle = LearningCopy.expiredTitle;
-  static const String expiredBody = LearningCopy.expiredBody;
   static const String expiredBuyBody = LearningCopy.expiredBuyBody;
   static const browseCourses = 'Browse courses';
   static const errorTitle = "Couldn't load your course";

@@ -56,12 +56,14 @@ class CatalogueView extends StatelessWidget {
 
   final bool enablePurchase;
 
-  /// Access app: no price (null follows [Env.isAccessApp]).
+  /// Access app: no price, and the list is not "yours" (null follows
+  /// [Env.isAccessApp]).
   final bool? accessApp;
 
   @override
   Widget build(BuildContext context) {
-    final showPrice = enablePurchase && !(accessApp ?? Env.isAccessApp);
+    final isAccessApp = accessApp ?? Env.isAccessApp;
+    final showPrice = enablePurchase && !isAccessApp;
     return CatalogueFrame(
       fallbackLocation: AppRoutes.home,
       showTitle: false,
@@ -91,7 +93,12 @@ class CatalogueView extends StatelessWidget {
                 : ListView(
                     padding: const EdgeInsets.all(AppSpace.s6),
                     children: [
-                      const CatalogueGreeting(),
+                      // The list is every published course, not enrolments.
+                      CatalogueGreeting(
+                        title: isAccessApp
+                            ? CatalogueCopy.title
+                            : CatalogueCopy.yourCourses,
+                      ),
                       for (final (index, course) in courses.indexed) ...[
                         const SizedBox(height: AppSpace.s6),
                         _CourseCard(

@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
@@ -209,6 +210,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     'Receipts and reset links go there.',
           style: muted,
         ),
+        if (widget.accessApp ?? Env.isAccessApp)
+          Text(LearningCopy.accessAppSignUpNote, style: muted),
         BlocSelector<AuthCubit, AuthState, String?>(
           selector: _bannerMessage,
           builder: (context, message) => message == null

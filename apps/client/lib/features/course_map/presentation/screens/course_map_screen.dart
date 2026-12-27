@@ -9,11 +9,11 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/access_notice.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_copy.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_marks.dart';
@@ -55,11 +55,23 @@ class CourseMapView extends StatelessWidget {
   /// [Env.isAccessApp]).
   final bool? accessApp;
 
+  void _onResume(BuildContext context) {
+    final cubit = context.read<CourseMapCubit>();
+    if (cubit.state case CourseMapFailed(
+      error: AppError(
+        code: ErrorCodes.notEnrolled || ErrorCodes.accessExpired,
+      ),
+    )) {
+      unawaited(cubit.refresh());
+    }
+  }
+
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
     location: AppRoutes.courses,
     refreshOnReselect: true,
     onRefresh: () => unawaited(context.read<CourseMapCubit>().retry()),
+    onResume: accessApp ?? Env.isAccessApp ? () => _onResume(context) : null,
     child: BlocBuilder<CourseMapCubit, CourseMapState>(
       builder: (context, state) {
         final isAccessApp = accessApp ?? Env.isAccessApp;
@@ -224,9 +236,10 @@ class _Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (error.code) {
-    ErrorCodes.notEnrolled when accessApp => const EmptyState(
-      title: LearningCopy.accessAppNoCourses,
-      message: '',
+    ErrorCodes.notEnrolled ||
+    ErrorCodes.accessExpired when accessApp => AccessNotice(
+      expired: error.code == ErrorCodes.accessExpired,
+      onCheckAgain: () => unawaited(context.read<CourseMapCubit>().retry()),
     ),
     ErrorCodes.notEnrolled => EmptyState(
       title: CourseMapCopy.notEnrolledTitle,
@@ -235,10 +248,6 @@ class _Failed extends StatelessWidget {
       onAction: () => context.go(AppRoutes.activate),
       secondaryActionLabel: CourseMapCopy.browseCourses,
       onSecondaryAction: () => context.go(AppRoutes.catalogue),
-    ),
-    ErrorCodes.accessExpired when accessApp => const EmptyState(
-      title: CourseMapCopy.expiredTitle,
-      message: CourseMapCopy.expiredBody,
     ),
     ErrorCodes.accessExpired => EmptyState(
       title: CourseMapCopy.expiredTitle,

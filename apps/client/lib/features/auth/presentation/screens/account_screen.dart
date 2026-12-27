@@ -25,6 +25,7 @@ import 'package:sat_east_client/features/payments/presentation/payments_copy.dar
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
+import 'package:sat_east_client/shared/widgets/contact_teacher_button.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
@@ -91,7 +92,7 @@ class AccountView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
     location: AppRoutes.profile,
-    refreshOnReveal: false,
+    refreshOnReselect: true,
     onRefresh: () => unawaited(context.read<AccountCubit>().load()),
     child: SingleChildScrollView(
       primary: true,
@@ -192,6 +193,11 @@ class AccountView extends StatelessWidget {
         Text(state.profile.fullName, textDirection: TextDirection.ltr),
         Text(state.profile.email),
         const Text('Contact your teacher to change your name.'),
+        if ((accessApp ?? Env.isAccessApp) && ContactTeacherButton.isAvailable)
+          const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ContactTeacherButton(),
+          ),
         if (state.enrollments.isNotEmpty)
           AccountCourses(enrollments: state.enrollments),
         _accountLinks(context),

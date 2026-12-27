@@ -41,6 +41,25 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('ACC-02: access app says the website account works', (
+        tester,
+      ) async {
+        await pumpAuthScreen(
+          tester,
+          cubit: mockCubit(const AuthSignedOut()),
+          screen: const SignInScreen(accessApp: true),
+          path: '/sign-in',
+          size: size,
+        );
+
+        expect(
+          find.text('Use the same account as on the website.'),
+          findsOneWidget,
+        );
+        expect(find.text('Your path is where you left it.'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('PAY-02: Create an account keeps from when set', (
         tester,
       ) async {

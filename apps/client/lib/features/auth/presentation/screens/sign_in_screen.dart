@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/return_path.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
@@ -21,7 +23,11 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({this.returnTo, super.key});
+  const SignInScreen({this.returnTo, this.accessApp, super.key});
+
+  /// Access app: says the website account works here (null follows
+  /// [Env.isAccessApp]).
+  final bool? accessApp;
 
   /// A checkout path to return to after auth (PAY-02); kept on the links to
   /// sign-up.
@@ -115,7 +121,9 @@ class _SignInScreenState extends State<SignInScreen> {
       children: [
         Text('Sign in', style: theme.textTheme.headlineSmall),
         Text(
-          'Your path is where you left it.',
+          widget.accessApp ?? Env.isAccessApp
+              ? LearningCopy.accessAppSignInSubtitle
+              : 'Your path is where you left it.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

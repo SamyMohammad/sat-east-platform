@@ -9,12 +9,12 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/access_notice.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_cubit.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_state.dart';
@@ -56,11 +56,23 @@ class SkillsView extends StatelessWidget {
   /// `Env.isAccessApp`).
   final bool? accessApp;
 
+  void _onResume(BuildContext context) {
+    final cubit = context.read<SkillsCubit>();
+    if (cubit.state case SkillsFailed(
+      error: AppError(
+        code: ErrorCodes.notEnrolled || ErrorCodes.accessExpired,
+      ),
+    )) {
+      unawaited(cubit.refresh());
+    }
+  }
+
   @override
   Widget build(BuildContext context) => RouteRefreshListener(
     location: AppRoutes.skills,
     refreshOnReselect: true,
     onRefresh: () => unawaited(context.read<SkillsCubit>().retry()),
+    onResume: accessApp ?? Env.isAccessApp ? () => _onResume(context) : null,
     child: BlocBuilder<SkillsCubit, SkillsState>(
       builder: (context, state) => switch (state) {
         SkillsLoading() => const _Page(
@@ -428,9 +440,10 @@ class _Failed extends StatelessWidget {
   Widget build(BuildContext context) => _Page(
     main: [
       switch (error.code) {
-        ErrorCodes.notEnrolled when accessApp => const EmptyState(
-          title: LearningCopy.accessAppNoCourses,
-          message: '',
+        ErrorCodes.notEnrolled ||
+        ErrorCodes.accessExpired when accessApp => AccessNotice(
+          expired: error.code == ErrorCodes.accessExpired,
+          onCheckAgain: () => unawaited(context.read<SkillsCubit>().retry()),
         ),
         ErrorCodes.notEnrolled => EmptyState(
           title: SkillsCopy.notEnrolledTitle,
@@ -439,11 +452,6 @@ class _Failed extends StatelessWidget {
           onAction: () => context.go(AppRoutes.activate),
           secondaryActionLabel: SkillsCopy.browseAction,
           onSecondaryAction: () => context.go(AppRoutes.catalogue),
-        ),
-        ErrorCodes.accessExpired when accessApp => ErrorRetry(
-          title: SkillsCopy.expiredTitle,
-          message: SkillsCopy.expiredBody,
-          onRetry: () => unawaited(context.read<SkillsCubit>().retry()),
         ),
         ErrorCodes.accessExpired => EmptyState(
           title: SkillsCopy.expiredTitle,

@@ -41,6 +41,26 @@ void main() {
       bool enabled(WidgetTester tester) =>
           buttonOf(tester, loadingButton('Create account')).onPressed != null;
 
+      testWidgets('ACC-02: access app says the teacher opens the course', (
+        tester,
+      ) async {
+        await pumpAuthScreen(
+          tester,
+          cubit: mockCubit(const AuthSignedOut()),
+          screen: const SignUpScreen(accessApp: true),
+          path: '/sign-up',
+          size: size,
+        );
+
+        expect(
+          find.text(
+            'Your teacher opens your course after you create an account.',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('P1-2: shows the heading, subtitle, fields and legal', (
         tester,
       ) async {

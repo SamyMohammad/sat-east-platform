@@ -39,6 +39,30 @@ void main() {
     expect(repo.hubCalls, isEmpty);
   });
 
+  for (final (name, answer, reason)
+      in <(String, Result<SatAbsence>, SatAbsence)>[
+        ('none', const Success(SatAbsence.none), SatAbsence.none),
+        ('ended', const Success(SatAbsence.ended), SatAbsence.ended),
+        (
+          'another course',
+          const Success(SatAbsence.otherCourse),
+          SatAbsence.otherCourse,
+        ),
+        (
+          'a failed lookup',
+          const Failure(AppError(ErrorCodes.network)),
+          SatAbsence.none,
+        ),
+      ]) {
+    test('MCK-01: NoCourse for $name is ${reason.name}', () async {
+      repo
+        ..course = const Success(null)
+        ..absence = answer;
+      await cubit.load();
+      expect(cubit.state, MockHubNoCourse(reason: reason));
+    });
+  }
+
   test('MCK-01: a course lookup failure is Failed', () async {
     repo.course = const Failure(AppError(ErrorCodes.network));
     await cubit.load();

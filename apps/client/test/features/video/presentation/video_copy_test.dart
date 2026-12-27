@@ -6,7 +6,10 @@ void main() {
     ('video_needed', "This video isn't open yet."),
     ('topic_locked', "This video isn't open yet."),
     ('not_enrolled', 'Your access to this course has ended.'),
-    ('access_expired', 'Your access to this course has ended.'),
+    (
+      'access_expired',
+      'Your access has ended. Your progress is saved. Contact your teacher.',
+    ),
     ('device_revoked', 'This device was signed out. Sign in again.'),
     ('rate_limited', 'Too many tries. Wait a minute and retry.'),
     ('unsupported', 'Video plays in the web app for now.'),
