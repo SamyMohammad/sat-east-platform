@@ -441,7 +441,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
   }
 
   bool get _covered =>
-      SecureScreenScope.maybeOf(context)?.state.contentBlocked ?? false;
+      SecureScreenScope.maybeOf(context)?.state.covered ?? false;
 
   Widget _player(BuildContext context, {required bool fullscreen}) {
     final cubit = context.read<VideoPlayerCubit>();
@@ -550,7 +550,9 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
     }
     final keys = PlayerKeys(
       focusNode: _playerFocus,
-      onTogglePlay: () => unawaited(cubit.togglePlay()),
+      onTogglePlay: () {
+        if (!_covered) unawaited(cubit.togglePlay());
+      },
       onSeekBy: (delta) {
         if (_covered) return;
         if (cubit.state case final VideoPlayerReady ready) {

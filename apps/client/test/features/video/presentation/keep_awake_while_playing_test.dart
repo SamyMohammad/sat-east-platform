@@ -122,6 +122,70 @@ void main() {
     expect(calls, [true, false]);
   });
 
+  /// Walks the lifecycle through [states], one legal step at a time.
+  Future<void> lifecycle(
+    WidgetTester tester,
+    List<AppLifecycleState> states,
+  ) async {
+    states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.pump();
+  }
+
+  const hide = [
+    AppLifecycleState.resumed,
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+  ];
+  const reveal = [AppLifecycleState.inactive, AppLifecycleState.resumed];
+
+  testWidgets('LRN-02: a hidden window lets the screen sleep until shown', (
+    tester,
+  ) async {
+    await pump(tester);
+    await show(tester, _ready(EngineStatus.playing));
+
+    await lifecycle(tester, hide);
+    expect(calls, [true, false]);
+
+    await lifecycle(tester, reveal);
+    expect(calls, [true, false, true]);
+
+    await finish(tester);
+    expect(calls, [true, false, true, false]);
+  });
+
+  testWidgets('LRN-02: a video starting in a hidden window stays asleep', (
+    tester,
+  ) async {
+    await pump(tester);
+    await lifecycle(tester, hide);
+
+    await show(tester, _ready(EngineStatus.playing));
+    expect(calls, isEmpty);
+
+    await lifecycle(tester, reveal);
+    expect(calls, [true]);
+    await finish(tester);
+  });
+
+  testWidgets('LRN-02: a page opened in a hidden window stays asleep', (
+    tester,
+  ) async {
+    await lifecycle(tester, hide);
+    when(() => cubit.state).thenReturn(_ready(EngineStatus.playing));
+
+    await pump(tester);
+    // A hidden window draws no frames, so ask for the one that mounts it.
+    tester.binding.scheduleForcedFrame();
+    await tester.pump();
+    expect(find.byType(KeepAwakeWhilePlaying), findsOneWidget);
+    expect(calls, isEmpty);
+
+    await lifecycle(tester, reveal);
+    expect(calls, [true]);
+    await finish(tester);
+  });
+
   testWidgets('SEC-13: losing protection releases', (tester) async {
     final secure = _SecureCubit();
     final secureStates = StreamController<SecureScreenState>.broadcast(

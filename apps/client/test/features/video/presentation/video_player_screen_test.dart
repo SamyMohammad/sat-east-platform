@@ -493,10 +493,25 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await secureStates.close();
   });
-  for (final blocked in [true, false]) {
+  const confirmed = SecureScreenState(
+    enabled: true,
+    protection: ProtectionStatus.confirmed,
+  );
+  for (final (name, state, blocked) in const [
+    (
+      'protection is unconfirmed',
+      SecureScreenState(enabled: true, protection: ProtectionStatus.failed),
+      true,
+    ),
+    (
+      'content is hidden',
+      SecureScreenState(enabled: true, obscured: true),
+      true,
+    ),
+    ('protection is confirmed', confirmed, false),
+  ]) {
     testWidgets(
-      'SEC-13: controls and keys ${blocked ? 'stop' : 'work'} when '
-      'protection is ${blocked ? 'unconfirmed' : 'confirmed'}',
+      'SEC-13: controls and keys ${blocked ? 'stop' : 'work'} when $name',
       (tester) async {
         final cubit = _Cubit();
         final secure = _SecureCubit();
@@ -506,15 +521,11 @@ void main() {
           initialState: _ready(),
         );
         when(cubit.toggleFullscreen).thenAnswer((_) async {});
+        when(cubit.togglePlay).thenAnswer((_) async {});
         whenListen(
           secure,
           const Stream<SecureScreenState>.empty(),
-          initialState: SecureScreenState(
-            enabled: true,
-            protection: blocked
-                ? ProtectionStatus.failed
-                : ProtectionStatus.confirmed,
-          ),
+          initialState: state,
         );
         await tester.pumpWidget(
           MaterialApp(
@@ -546,15 +557,18 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
 
         if (blocked) {
           verifyNever(cubit.toggleMute);
           verifyNever(() => cubit.seek(any()));
           verifyNever(cubit.toggleFullscreen);
+          verifyNever(cubit.togglePlay);
         } else {
           verify(cubit.toggleMute).called(2);
           verify(() => cubit.seek(any())).called(1);
           verify(cubit.toggleFullscreen).called(1);
+          verify(cubit.togglePlay).called(1);
         }
         await tester.pumpWidget(const SizedBox.shrink());
       },

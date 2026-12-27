@@ -36,6 +36,23 @@ class _CounterState extends State<_Counter> {
 
 const _hidden = 'Content hidden';
 
+/// Read from the tree itself: a finder can return a node already dropped.
+List<String> semanticsLabels(WidgetTester tester) {
+  final labels = <String>[];
+  void walk(SemanticsNode node) {
+    labels.add(node.label);
+    node.visitChildren((child) {
+      walk(child);
+      return true;
+    });
+  }
+
+  walk(
+    tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!,
+  );
+  return labels;
+}
+
 void main() {
   late _MockSecureScreenCubit cubit;
   late StreamController<SecureScreenState> states;
@@ -195,6 +212,98 @@ void main() {
     expect(find.text('taps 1'), findsOneWidget);
   });
 
+  testWidgets('SEC-05: a focused child is out of focus while obscured', (
+    tester,
+  ) async {
+    await pump(tester);
+    final node = Focus.of(tester.element(find.text('taps 0')))..requestFocus();
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+
+    emit(tester, const SecureScreenState(enabled: true, obscured: true));
+    await tester.pump();
+    expect(node.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.text('taps 0'), findsOneWidget);
+
+    emit(tester, const SecureScreenState(enabled: true));
+    await tester.pump();
+    await tester.pump();
+    expect(node.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('SEC-05: the field that had focus gets it back', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: SecureScreenScope(
+            cubit: cubit,
+            child: const ProtectedContent(
+              child: QuestionShortcuts(
+                labels: [],
+                choicesInteractive: true,
+                child: TextField(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final field = tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode;
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(field.hasPrimaryFocus, isTrue);
+
+    emit(tester, const SecureScreenState(enabled: true, obscured: true));
+    await tester.pump();
+    expect(field.hasFocus, isFalse);
+
+    emit(tester, const SecureScreenState(enabled: true));
+    await tester.pump();
+    await tester.pump();
+    expect(field.hasPrimaryFocus, isTrue);
+  });
+
+  for (final (name, state) in const [
+    ('obscured', SecureScreenState(enabled: true, obscured: true)),
+    (
+      'unconfirmed',
+      SecureScreenState(enabled: true, protection: ProtectionStatus.pending),
+    ),
+  ]) {
+    testWidgets('SEC-05: controls are dead while $name', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Scaffold(
+            body: SecureScreenScope(
+              cubit: cubit,
+              child: const ProtectedControls(child: _Counter()),
+            ),
+          ),
+        ),
+      );
+      final node = Focus.of(tester.element(find.text('taps 0')));
+      expect(semanticsLabels(tester), contains('taps 0'));
+
+      emit(tester, state);
+      await tester.pump();
+
+      await tester.tap(find.text('taps 0'), warnIfMissed: false);
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+      expect(find.text('taps 0'), findsOneWidget);
+      expect(semanticsLabels(tester), isNot(contains('taps 0')));
+      semantics.dispose();
+    });
+  }
+
   group('SEC-13: fail closed', () {
     const pending = SecureScreenState(
       enabled: true,
@@ -209,28 +318,6 @@ void main() {
       protection: ProtectionStatus.confirmed,
     );
     const failedTitle = 'Screen protection is off';
-
-    List<String> semanticsLabels(WidgetTester tester) {
-      final labels = <String>[];
-      void walk(SemanticsNode node) {
-        labels.add(node.label);
-        node.visitChildren((child) {
-          walk(child);
-          return true;
-        });
-      }
-
-      walk(
-        tester
-            .binding
-            .renderViews
-            .first
-            .owner!
-            .semanticsOwner!
-            .rootSemanticsNode!,
-      );
-      return labels;
-    }
 
     Finder child() => find.text('taps 0', skipOffstage: false);
 
