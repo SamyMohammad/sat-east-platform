@@ -65,7 +65,9 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         router.dispose();
       });
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      );
       await tester.pumpAndSettle();
       final homeworkPath = AppRoutes.homework('t1');
       router.go(homeworkPath);
