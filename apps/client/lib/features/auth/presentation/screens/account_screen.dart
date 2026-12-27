@@ -86,90 +86,121 @@ class AccountView extends StatelessWidget {
   /// and is always hidden in the access app.
   final bool enablePurchase;
 
-  @override
-  Widget build(BuildContext context) {
-    final gutters = pageGutters(context, horizontalOnly: true);
-    Widget readingColumn(Widget child) => Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
-        child: child,
-      ),
-    );
+  static const _wideBreakpoint = 900.0;
 
-    return RouteRefreshListener(
-      location: AppRoutes.profile,
-      refreshOnReveal: false,
-      onRefresh: () => unawaited(context.read<AccountCubit>().load()),
-      child: Column(
-        children: [
-          Padding(
-            padding: gutters,
-            child: readingColumn(const _AppearanceControl()),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              primary: true,
-              padding: gutters,
-              child: readingColumn(
-                BlocBuilder<AccountCubit, AccountState>(
+  @override
+  Widget build(BuildContext context) => RouteRefreshListener(
+    location: AppRoutes.profile,
+    refreshOnReveal: false,
+    onRefresh: () => unawaited(context.read<AccountCubit>().load()),
+    child: SingleChildScrollView(
+      primary: true,
+      padding: pageGutters(context).add(const EdgeInsets.all(AppSpace.s4)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= _wideBreakpoint;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: wide ? AppSize.wideColumn : AppSize.readingColumn,
+              ),
+              child: FocusTraversalGroup(
+                policy: WidgetOrderTraversalPolicy(),
+                child: BlocBuilder<AccountCubit, AccountState>(
                   builder: (context, state) => switch (state) {
-                    AccountLoading() => const Padding(
-                      padding: EdgeInsets.all(AppSpace.s4),
-                      child: AppSkeleton(),
+                    AccountLoading() => _unavailable(
+                      context,
+                      const AppSkeleton(),
                     ),
-                    AccountError(:final error) => ErrorRetry(
-                      title: 'Could not load your account',
-                      message: authErrorCopy(error.code),
-                      onRetry: () =>
-                          unawaited(context.read<AccountCubit>().load()),
+                    AccountError(:final error) => _unavailable(
+                      context,
+                      ErrorRetry(
+                        title: 'Could not load your account',
+                        message: authErrorCopy(error.code),
+                        onRetry: () =>
+                            unawaited(context.read<AccountCubit>().load()),
+                      ),
                     ),
-                    AccountLoaded() => Padding(
-                      padding: const EdgeInsets.all(AppSpace.s4),
-                      child: _loaded(context, state),
-                    ),
+                    AccountLoaded() => _loaded(context, state, wide),
                   },
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: gutters,
-            child: readingColumn(
-              Padding(
-                padding: const EdgeInsets.all(AppSpace.s4),
-                child: LoadingButton(
-                  label: 'Sign out',
-                  expanded: true,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () =>
-                      unawaited(context.read<AuthCubit>().signOut()),
-                ),
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
-    );
-  }
-
-  Widget _loaded(BuildContext context, AccountLoaded state) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      // Outside the spacing: it takes no room until there is a notice.
-      if (deletionNotice case final notice?) _studentOnly(notice),
-      _sections(context, state),
-    ],
+    ),
   );
 
-  Widget _sections(BuildContext context, AccountLoaded state) => Column(
+  Widget _unavailable(BuildContext context, Widget status) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpace.s5,
+    children: [status, const _AppearanceControl(), _signOut(context)],
+  );
+
+  Widget _loaded(BuildContext context, AccountLoaded state, bool wide) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (deletionNotice case final notice?) _studentOnly(notice),
+          _sections(context, state, wide),
+        ],
+      );
+
+  Widget _sections(BuildContext context, AccountLoaded state, bool wide) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s5,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const gap = AppSpace.s5;
+              final width = wide
+                  ? (constraints.maxWidth - gap) / 2
+                  : constraints.maxWidth;
+              return Flex(
+                direction: wide ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: gap,
+                children: [
+                  SizedBox(width: width, child: _details(context, state)),
+                  SizedBox(width: width, child: _settings(state)),
+                ],
+              );
+            },
+          ),
+          if (windowsApp ?? Env.isWindowsApp)
+            ListTile(
+              leading: const Icon(AppIcons.info),
+              title: const Text('Open-source licences'),
+              trailing: const Icon(AppIcons.next),
+              onTap: () => context.go(AppRoutes.licenses),
+            ),
+          _signOut(context),
+          if (deletion case final section?) _studentOnly(section),
+        ],
+      );
+
+  Widget _details(BuildContext context, AccountLoaded state) => Semantics(
+    container: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.s3,
+      children: [
+        Text('Your details', style: Theme.of(context).textTheme.titleLarge),
+        Text(state.profile.fullName, textDirection: TextDirection.ltr),
+        Text(state.profile.email),
+        const Text('Contact your teacher to change your name.'),
+        if (state.enrollments.isNotEmpty)
+          AccountCourses(enrollments: state.enrollments),
+        _accountLinks(),
+      ],
+    ),
+  );
+
+  Widget _accountLinks() => Column(
     children: [
-      Text(
-        'My account',
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
       BlocSelector<AuthCubit, AuthState, bool>(
         selector: (state) =>
             !(accessApp ?? Env.isAccessApp) &&
@@ -193,37 +224,43 @@ class AccountView extends StatelessWidget {
           trailing: const Icon(AppIcons.next),
           onTap: () => context.go(AppRoutes.orders),
         ),
-      Text('Profile', style: Theme.of(context).textTheme.titleLarge),
-      Text(
-        state.profile.fullName,
-        textDirection: TextDirection.ltr,
-      ),
-      Text(state.profile.email),
-      const Text('Contact your teacher to change your name.'),
-      if (state.enrollments.isNotEmpty)
-        AccountCourses(enrollments: state.enrollments),
-      if (state.error case final error?)
-        AppBanner(
-          message: authErrorCopy(error.code),
-          kind: AppBannerKind.error,
-        ),
-      const AccountPasswordForm(key: ValueKey('account-password')),
-      AccountDevices(
-        devices: state.devices,
-        changesLeft: state.changesLeft,
-        busy: state.busy,
-        error: state.deviceError,
-        now: (now ?? DateTime.now)(),
-      ),
-      if (windowsApp ?? Env.isWindowsApp)
-        ListTile(
-          leading: const Icon(AppIcons.info),
-          title: const Text('Open-source licences'),
-          trailing: const Icon(AppIcons.next),
-          onTap: () => context.go(AppRoutes.licenses),
-        ),
-      if (deletion case final section?) _studentOnly(section),
     ],
+  );
+
+  Widget _settings(AccountLoaded state) => Semantics(
+    container: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.s5,
+      children: [
+        AccountDevices(
+          devices: state.devices,
+          changesLeft: state.changesLeft,
+          busy: state.busy,
+          error: state.deviceError,
+          now: (now ?? DateTime.now)(),
+        ),
+        const _AppearanceControl(),
+        if (state.error case final error?)
+          AppBanner(
+            message: authErrorCopy(error.code),
+            kind: AppBannerKind.error,
+          ),
+        const ExpansionTile(
+          key: ValueKey('account-password'),
+          tilePadding: EdgeInsets.zero,
+          title: Text('Change password'),
+          children: [AccountPasswordForm()],
+        ),
+      ],
+    ),
+  );
+
+  Widget _signOut(BuildContext context) => LoadingButton(
+    label: 'Sign out',
+    expanded: true,
+    variant: AppButtonVariant.secondary,
+    onPressed: () => unawaited(context.read<AuthCubit>().signOut()),
   );
 
   static Widget _studentOnly(Widget child) =>
@@ -239,43 +276,40 @@ class _AppearanceControl extends StatelessWidget {
   const _AppearanceControl();
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(AppSpace.s4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.s3,
-      children: [
-        Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
-        BlocBuilder<ThemeModeCubit, ThemeMode>(
-          bloc: getIt<ThemeModeCubit>(),
-          builder: (context, mode) => SegmentedButton<ThemeMode>(
-            direction: MediaQuery.textScalerOf(context).scale(14) > 20
-                ? Axis.vertical
-                : Axis.horizontal,
-            segments: const [
-              ButtonSegment(
-                value: ThemeMode.system,
-                icon: Icon(AppIcons.systemTheme),
-                label: Text('System'),
-              ),
-              ButtonSegment(
-                value: ThemeMode.light,
-                icon: Icon(AppIcons.lightTheme),
-                label: Text('Light'),
-              ),
-              ButtonSegment(
-                value: ThemeMode.dark,
-                icon: Icon(AppIcons.darkTheme),
-                label: Text('Dark'),
-              ),
-            ],
-            showSelectedIcon: false,
-            selected: {mode},
-            onSelectionChanged: (selection) =>
-                unawaited(getIt<ThemeModeCubit>().set(selection.single)),
-          ),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.s3,
+    children: [
+      Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
+      BlocBuilder<ThemeModeCubit, ThemeMode>(
+        bloc: getIt<ThemeModeCubit>(),
+        builder: (context, mode) => SegmentedButton<ThemeMode>(
+          direction: MediaQuery.textScalerOf(context).scale(14) > 20
+              ? Axis.vertical
+              : Axis.horizontal,
+          segments: const [
+            ButtonSegment(
+              value: ThemeMode.system,
+              icon: Icon(AppIcons.systemTheme),
+              label: Text('System'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.light,
+              icon: Icon(AppIcons.lightTheme),
+              label: Text('Light'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              icon: Icon(AppIcons.darkTheme),
+              label: Text('Dark'),
+            ),
+          ],
+          showSelectedIcon: false,
+          selected: {mode},
+          onSelectionChanged: (selection) =>
+              unawaited(getIt<ThemeModeCubit>().set(selection.single)),
         ),
-      ],
-    ),
+      ),
+    ],
   );
 }

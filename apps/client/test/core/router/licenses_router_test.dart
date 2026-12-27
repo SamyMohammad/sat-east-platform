@@ -150,9 +150,7 @@ void main() {
 
   testWidgets(
     'S-34: F5 preserves the password draft during refresh',
-    (
-      tester,
-    ) async {
+    (tester) async {
       const profile = MyProfile(
         fullName: 'Student Name',
         email: 's@example.com',
@@ -173,6 +171,10 @@ void main() {
       await getIt.unregister<AccountCubit>();
       getIt.registerFactory<AccountCubit>(() => AccountCubit(auth, devices));
       await _pump(tester, location: AppRoutes.profile);
+      final changePassword = find.text('Change password');
+      await tester.ensureVisible(changePassword);
+      await tester.tap(changePassword);
+      await _settle(tester);
       final password = find.byType(EditableText).first;
       await tester.ensureVisible(password);
       await tester.enterText(password, 'draft password');
@@ -189,9 +191,9 @@ void main() {
         tester.widget<EditableText>(password).controller.text,
         'draft password',
       );
-      when(auth.getMyProfile).thenAnswer(
-        (_) async => const Failure(AppError(ErrorCodes.network)),
-      );
+      when(
+        auth.getMyProfile,
+      ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
       await tester.sendKeyEvent(LogicalKeyboardKey.f5);
       await _settle(tester);
       expect(
@@ -224,6 +226,7 @@ void main() {
 
           expect(_path(router), AppRoutes.licenses);
           expect(find.byType(LicensePage), findsOneWidget);
+          expect(find.text('Licences'), findsOneWidget);
 
           expect(find.byType(ShellHeader), findsNothing);
           expect(find.byType(BackButton), findsOneWidget);

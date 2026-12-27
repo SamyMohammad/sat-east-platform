@@ -15,7 +15,7 @@ import 'package:sat_east_client/shared/widgets/app_overlays.dart';
 import 'package:sat_east_client/shared/widgets/dialog_error_notice.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
-/// "Delete account" on My account (A5, students only), collapsed behind a
+/// "Delete account" on Profile (A5, students only), collapsed behind a
 /// button that opens the dialog. The [AccountDeletionCubit] comes from above.
 class AccountDeletionView extends StatelessWidget {
   const AccountDeletionView({super.key, this.now, this.hideScheduled = false});

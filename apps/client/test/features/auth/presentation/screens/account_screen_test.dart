@@ -33,6 +33,13 @@ class _Theme extends MockCubit<ThemeMode> implements ThemeModeCubit {}
 
 class _Account extends MockCubit<AccountState> implements AccountCubit {}
 
+Future<void> _expandPassword(WidgetTester tester) async {
+  final changePassword = find.text('Change password');
+  await tester.ensureVisible(changePassword);
+  await tester.tap(changePassword);
+  await tester.pumpAndSettle();
+}
+
 const _profile = MyProfile(fullName: 'Student Name', email: 's@example.com');
 const _current = Device(id: 'current', label: 'Laptop', isCurrent: true);
 final _other = Device(
@@ -70,16 +77,13 @@ void main() {
     bool accessApp = false,
     bool enablePurchase = false,
     bool? windowsApp,
+    Widget? deletion,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    whenListen(
-      account,
-      states,
-      initialState: state,
-    );
+    whenListen(account, states, initialState: state);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -94,6 +98,7 @@ void main() {
               accessApp: accessApp,
               enablePurchase: enablePurchase,
               windowsApp: windowsApp,
+              deletion: deletion,
             ),
           ),
         ),
@@ -120,6 +125,108 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  for (final width in [360.0, 1280.0]) {
+    testWidgets(
+      'S-34: profile sections share one scroll at ${width.toInt()} px',
+      (tester) async {
+        auth = mockCubit(
+          const AuthSignedIn(AppUser(id: 'u1', email: 's@example.com')),
+        );
+        await pump(
+          tester,
+          Size(width, 640),
+          AccountLoaded(_profile, [_current, _other], 2),
+          windowsApp: true,
+          deletion: const Text('Delete account'),
+        );
+
+        final details = find.text('Your details');
+        final devices = find.text('Devices');
+        final appearance = find.text('Appearance');
+        final password = find.text('Change password');
+        final licences = find.text('Open-source licences');
+        final signOut = find.text('Sign out');
+        final deletion = find.text('Delete account');
+
+        expect(find.byType(SingleChildScrollView), findsOneWidget);
+        expect(find.text('My account'), findsNothing);
+        expect(find.byType(TextField), findsNothing);
+        for (final section in [appearance, signOut, deletion]) {
+          expect(
+            find.ancestor(
+              of: section,
+              matching: find.byType(SingleChildScrollView),
+            ),
+            findsOneWidget,
+          );
+        }
+        if (width == 360) {
+          expect(tester.getTopLeft(details).dx, tester.getTopLeft(devices).dx);
+          expect(
+            tester.getTopLeft(details).dy,
+            lessThan(tester.getTopLeft(devices).dy),
+          );
+        } else {
+          expect(
+            tester.getTopLeft(details).dx,
+            lessThan(tester.getTopLeft(devices).dx),
+          );
+          expect(tester.getTopLeft(details).dy, tester.getTopLeft(devices).dy);
+        }
+        final lowerSections = [
+          devices,
+          appearance,
+          password,
+          licences,
+          signOut,
+          deletion,
+        ];
+        for (var i = 1; i < lowerSections.length; i++) {
+          expect(
+            tester.getTopLeft(lowerSections[i - 1]).dy,
+            lessThan(tester.getTopLeft(lowerSections[i]).dy),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('S-34: a password error and draft survive a layout change', (
+    tester,
+  ) async {
+    final updates = StreamController<AccountState>();
+    addTearDown(updates.close);
+    await pump(
+      tester,
+      const Size(360, 640),
+      AccountLoaded(_profile, const [], 2),
+      states: updates.stream,
+    );
+    await _expandPassword(tester);
+    final password = find.byType(TextField).first;
+    await tester.ensureVisible(password);
+    await tester.enterText(password, 'Password1');
+
+    updates.add(
+      AccountLoaded(
+        _profile,
+        const [],
+        2,
+        error: const AppError(ErrorCodes.network),
+      ),
+    );
+    tester.view.physicalSize = const Size(1280, 900);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(password).controller?.text, 'Password1');
+    expect(
+      find.text('No connection. Check your internet and try again.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'SEC-13: the licences row follows the platform by default',
@@ -410,6 +517,7 @@ void main() {
         AccountLoaded(_profile, const [], 2),
         states: updates.stream,
       );
+      await _expandPassword(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Password1');
       await tester.enterText(find.byType(TextField).at(1), 'Password1');
       updates.add(AccountLoaded(_profile, const [], 2, passwordSaved: true));
@@ -423,7 +531,7 @@ void main() {
     });
     testWidgets('S-34: profile is read-only at $name', (tester) async {
       await pump(tester, size, AccountLoaded(_profile, [_current, _other], 2));
-      expect(find.text('Profile'), findsOneWidget);
+      expect(find.text('Your details'), findsOneWidget);
       expect(find.text('Student Name'), findsOneWidget);
       expect(find.text('s@example.com'), findsOneWidget);
       expect(
@@ -538,6 +646,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, size, AccountLoaded(_profile, const [], 2));
+      await _expandPassword(tester);
       final save = loadingButton('Save password');
       expect(buttonOf(tester, save).onPressed, isNull);
       await tester.enterText(find.byType(TextField).at(0), 'Password1');
@@ -556,6 +665,7 @@ void main() {
         size,
         AccountLoaded(_profile, [_other], 2, busy: true),
       );
+      await _expandPassword(tester);
       expect(
         buttonOf(tester, loadingButton('Save password')).isLoading,
         isTrue,
@@ -591,6 +701,7 @@ void main() {
         size,
         AccountLoaded(_profile, const [], 2, passwordSaved: true),
       );
+      await _expandPassword(tester);
       expect(find.text('Password saved.'), findsOneWidget);
     });
     testWidgets('S-34: sign out delegates to app auth at $name', (
@@ -621,9 +732,8 @@ void main() {
         routes: [
           GoRoute(
             path: '/profile',
-            builder: (_, _) => Scaffold(
-              body: AccountView(enablePurchase: enabled),
-            ),
+            builder: (_, _) =>
+                Scaffold(body: AccountView(enablePurchase: enabled)),
           ),
           GoRoute(
             path: '/orders',
@@ -690,7 +800,7 @@ void main() {
 
     expect(
       tester.getTopLeft(find.text('scheduled notice')).dy,
-      lessThan(tester.getTopLeft(find.text('My account')).dy),
+      lessThan(tester.getTopLeft(find.text('Your details')).dy),
     );
     expect(tester.takeException(), isNull);
   });

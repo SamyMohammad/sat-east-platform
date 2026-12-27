@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/licenses/open_source_licences_page.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
 import 'package:sat_east_client/core/router/deferred_route.dart';
@@ -442,11 +443,8 @@ GoRouter createRouter({
               chrome: chrome,
               selectedIndex: shell.currentIndex,
               onDestinationSelected: select,
-              onBack: () => navigateBack(
-                router,
-                chrome.back,
-                blocked: blocked(),
-              ),
+              onBack: () =>
+                  navigateBack(router, chrome.back, blocked: blocked()),
               child: shell,
             ),
           );
@@ -500,9 +498,7 @@ GoRouter createRouter({
                         pageBuilder: (context, state) => studentAxisPage(
                           context,
                           state,
-                          child: const LicensePage(
-                            applicationName: 'Elmenshawy Math',
-                          ),
+                          child: const OpenSourceLicencesPage(),
                         ),
                       ),
                     if (destination == AppShellDestination.courses) ...[
