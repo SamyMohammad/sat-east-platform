@@ -190,7 +190,7 @@ void main() {
     );
 
     blocTest<AccountDeletionCubit, AccountDeletionState>(
-      'A5: an unreadable status keeps the error',
+      'A5: an unreadable status leaves the outcome unknown',
       setUp: () {
         lostRequest(null);
         when(repo.status).thenAnswer((_) async => const Failure(_network));
@@ -198,8 +198,22 @@ void main() {
       build: build,
       seed: () => _idle,
       act: (cubit) => cubit.request('Secret-1'),
-      expect: () => [busy, failed],
+      expect: () => [busy, const AccountDeletionLoadError(_network)],
       verify: (_) => verify(repo.status).called(1),
+    );
+
+    blocTest<AccountDeletionCubit, AccountDeletionState>(
+      'A5: a gateway failure re-reads the status too',
+      setUp: () {
+        lostRequest(_when);
+        when(() => repo.request('Secret-1')).thenAnswer(
+          (_) async => const Failure(AppError(ErrorCodes.internal)),
+        );
+      },
+      build: build,
+      seed: () => _idle,
+      act: (cubit) => cubit.request('Secret-1'),
+      expect: () => [busy, _scheduled],
     );
 
     blocTest<AccountDeletionCubit, AccountDeletionState>(

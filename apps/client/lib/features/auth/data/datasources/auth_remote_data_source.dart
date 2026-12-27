@@ -30,24 +30,40 @@ class AuthRemoteDataSource {
 
   AppUser? get currentUser => _toUser(_auth.currentUser);
 
-  /// Resolves role before restoring an authenticated session.
-  Future<AppUser?> getCurrentUser() => _withRole(_auth.currentUser);
+  /// Resolves role before restoring an authenticated session. Success(null)
+  /// when signed out.
+  Future<Result<AppUser?>> getCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user == null) return const Success(null);
+    return _withRole(user);
+  }
 
-  Future<AppUser?> _withRole(User? user) async {
-    if (user == null) return null;
-    var role = UserRole.student;
+  /// [user] with the role from its profile row. A role that could not be read
+  /// is a failure, never a student.
+  Future<Result<AppUser>> _withRole(User user) async {
     try {
       final profile = await _client
           .from('profiles')
           .select('role')
           .eq('id', user.id)
           .maybeSingle();
-      role = UserRole.fromWire(profile?['role']);
-    } on Object {
-      // Role lookup is optional: retain the session as a student.
-      role = UserRole.student;
+      if (profile == null) {
+        return const Failure(AppError(ErrorCodes.internal, 'no profile row'));
+      }
+      return Success(
+        AppUser(
+          id: user.id,
+          email: user.email ?? '',
+          role: UserRole.fromWire(profile['role']),
+        ),
+      );
+    } on PostgrestException catch (e) {
+      return Failure(mapPostgrestException(e));
+    } on AuthException catch (e) {
+      return Failure(mapAuthException(e));
+    } on Object catch (e) {
+      return Failure(mapUnknownError(e));
     }
-    return AppUser(id: user.id, email: user.email ?? '', role: role);
   }
 
   Stream<AppUser?> get userChanges => _auth.onAuthStateChange
@@ -213,9 +229,9 @@ class AuthRemoteDataSource {
         password: password,
         captchaToken: captchaToken,
       );
-      final user = await _withRole(response.user ?? response.session?.user);
+      final user = response.user ?? response.session?.user;
       if (user == null) return const Failure(AppError(ErrorCodes.internal));
-      return Success(user);
+      return await _withRole(user);
     } on AuthException catch (e) {
       return Failure(mapAuthException(e));
     } on Object catch (e) {
@@ -260,7 +276,9 @@ class AuthRemoteDataSource {
 
   Future<Result<void>> signOut() async {
     try {
-      await _auth.signOut();
+      // The local session is gone before the server is told: a server that
+      // never answers must not hold the screen.
+      await _auth.signOut().timeout(const Duration(seconds: 5));
       return const Success(null);
     } on AuthException catch (e) {
       return Failure(mapAuthException(e));

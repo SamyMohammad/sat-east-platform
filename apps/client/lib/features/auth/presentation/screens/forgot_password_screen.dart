@@ -58,7 +58,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     // Drop an error left over from another auth screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<AuthCubit>().clearFormError(AuthForm.forgotPassword);
+        context.read<AuthCubit>().clearFormError();
       }
     });
   }

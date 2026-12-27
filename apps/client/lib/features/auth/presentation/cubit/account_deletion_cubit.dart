@@ -95,14 +95,18 @@ class AccountDeletionCubit extends Cubit<AccountDeletionState> {
     }
   }
 
-  /// A lost response may hide a change the server made: after a network
-  /// error, ask once what the account's status is now.
+  /// A lost or failed response may hide a change the server made: ask once
+  /// what the account's status is now. An unreadable status after a request
+  /// leaves the outcome unknown; a failed cancel keeps its date.
   Future<void> _settle(
     AccountDeletionLoaded failed, {
     required bool wantScheduled,
   }) async {
-    var next = failed;
-    if (failed.error?.code == ErrorCodes.network) {
+    AccountDeletionState next = failed;
+    final error = failed.error;
+    if (error != null &&
+        (error.code == ErrorCodes.network ||
+            error.code == ErrorCodes.internal)) {
       final status = await _repository.status();
       if (isClosed) return;
       if (status case Success(:final value)) {
@@ -110,8 +114,10 @@ class AccountDeletionCubit extends Cubit<AccountDeletionState> {
         next = AccountDeletionLoaded(
           graceDays: value.graceDays,
           scheduledFor: value.scheduledFor,
-          error: done ? null : failed.error,
+          error: done ? null : error,
         );
+      } else if (wantScheduled) {
+        next = AccountDeletionLoadError(error);
       }
     }
     emit(next);

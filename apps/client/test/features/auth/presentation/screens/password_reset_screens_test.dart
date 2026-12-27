@@ -214,7 +214,7 @@ void main() {
     );
     await tester.pump();
 
-    verify(() => cubit.clearFormError(AuthForm.forgotPassword)).called(1);
+    verify(() => cubit.clearFormError()).called(1);
     expect(find.byType(AppBanner), findsNothing);
   });
 }

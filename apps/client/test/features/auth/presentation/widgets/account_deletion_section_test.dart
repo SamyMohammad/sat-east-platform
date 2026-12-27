@@ -162,6 +162,28 @@ void main() {
     expect(find.byType(AppDialog), findsNothing);
   });
 
+  testWidgets('ENT-11: an unknown outcome closes the dialog on Try again', (
+    tester,
+  ) async {
+    final states = StreamController<AccountDeletionState>();
+    addTearDown(states.close);
+    await pump(
+      tester,
+      const AccountDeletionLoaded(graceDays: 7),
+      states: states.stream,
+    );
+    await openDialog(tester);
+
+    states.add(
+      const AccountDeletionLoadError(AppError(ErrorCodes.network)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppDialog), findsNothing);
+    await tester.tap(find.text('Try again'));
+    verify(deletion.load).called(1);
+  });
+
   testWidgets('ENT-11: the dialog cannot be left while deleting', (
     tester,
   ) async {

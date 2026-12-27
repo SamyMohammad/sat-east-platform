@@ -177,7 +177,8 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   Widget build(BuildContext context) =>
       BlocConsumer<AccountDeletionCubit, AccountDeletionState>(
         listenWhen: (_, next) =>
-            next is AccountDeletionLoaded && next.isScheduled,
+            next is AccountDeletionLoaded && next.isScheduled ||
+            next is AccountDeletionLoadError,
         listener: (context, _) => Navigator.of(context).pop(),
         builder: (context, state) {
           final loaded = state is AccountDeletionLoaded ? state : null;

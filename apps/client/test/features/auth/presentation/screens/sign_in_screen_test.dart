@@ -252,7 +252,7 @@ void main() {
       ) async {
         final cubit = await pump(tester, const AuthSignedOut());
 
-        verify(() => cubit.clearFormError(AuthForm.signIn)).called(1);
+        verify(() => cubit.clearFormError()).called(1);
         verifyNever(cubit.clearError);
       });
 
