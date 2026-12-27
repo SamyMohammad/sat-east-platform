@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 
-/// Where the reader is: a 1-based [page] out of [count].
+/// Where the reader is: a 1-based page out of count.
 typedef NotesPosition = ({int page, int count});
 
 /// Page and zoom controls of the notes viewer. It wraps onto two lines on a
