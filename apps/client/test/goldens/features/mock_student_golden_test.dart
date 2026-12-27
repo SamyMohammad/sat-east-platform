@@ -15,6 +15,7 @@ import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_exam_screen.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_hub_screen.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_pre_exam_screen.dart';
+import 'package:sat_east_client/features/mock/presentation/widgets/mock_reference_sheet.dart';
 
 import '../../features/mock/mock_fakes.dart';
 import '../../features/mock/mock_report_fakes.dart';
@@ -221,7 +222,7 @@ void _examGoldens() {
         location: '/mock-exams/run/g',
         child: _examScreen(fixtureModule(answers: const {'q1': 'B'})),
         interact: (tester) async {
-          await tester.tap(find.text(MockCopy.reference));
+          await tester.tap(find.byType(MockReferenceButton));
         },
       );
     });

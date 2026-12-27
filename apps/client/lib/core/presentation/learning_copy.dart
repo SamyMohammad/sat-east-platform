@@ -29,24 +29,13 @@ abstract final class LearningCopy {
   static const leaveUnsavedBody =
       'Some answers are not saved yet. The clock keeps running.';
 
-  /// What did not reach the server before time ran out; null when all did.
+  /// How many answers the server never confirmed; null when it confirmed all.
+  /// It claims no cause: a stored answer whose reply was lost also counts.
   static String? lateAnswers(LateAnswers counts) {
     if (counts.isEmpty) return null;
-    const why = 'before time ran out because the connection dropped';
-    final LateAnswers(:saved, :notArrived, :outdated) = counts;
-    final total = saved + notArrived;
-    final changes = outdated == 1 ? '1 change' : '$outdated changes';
-    final earlier = outdated == 1
-        ? 'your earlier answer counts'
-        : 'your earlier answers count';
-    if (notArrived == 0) return '$changes did not reach us $why, so $earlier.';
-    final lost = total == 1
-        ? 'Your 1 answer did not reach us $why.'
-        : '$saved of your $total answers ${saved == 1 ? 'was' : 'were'} '
-              'saved. $notArrived did not reach us $why.';
-    if (outdated == 0) return lost;
-    return '$lost $changes to saved answers did not arrive either, so '
-        '$earlier.';
+    final n = counts.notArrived + counts.outdated;
+    final answers = n == 1 ? 'answer' : 'answers';
+    return 'We could not confirm $n $answers before time ran out.';
   }
 
   /// "Pass mark 75%" (quiz result, skills trend).

@@ -284,7 +284,7 @@ void main() {
     expect(
       tester
           .widgetList<AbsorbPointer>(
-            find.ancestor(
+            find.descendant(
               of: find.byType(QuestionView),
               matching: find.byType(AbsorbPointer),
             ),
@@ -294,6 +294,23 @@ void main() {
     );
     expect(find.text(MockCopy.submitting), findsOneWidget);
   });
+
+  for (final reviewOpen in [false, true]) {
+    testWidgets(
+      'MCK-01: Leave works while submitting '
+      '(${reviewOpen ? 'review' : 'module'})',
+      (tester) async {
+        final router = await _pump(
+          tester,
+          _cubit(_module(submitting: true, reviewOpen: reviewOpen)),
+        );
+        await tester.tap(find.text(MockCopy.leaveButton));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(router.state.matchedLocation, '/mock-exams');
+      },
+    );
+  }
 
   testWidgets('MCK-01: back goes to the mock hub', (tester) async {
     final router = await _pump(tester, _cubit(_module()));
@@ -462,6 +479,7 @@ void main() {
       await _pump(tester, _cubit(_module()), width: 360);
 
       expect(find.byTooltip(MockCopy.leaveButton), findsOneWidget);
+      expect(find.byTooltip(MockCopy.reference), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

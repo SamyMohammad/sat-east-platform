@@ -8,19 +8,19 @@ void main() {
     expect(LearningCopy.lateAnswers(LateAnswers.none), isNull);
   });
 
-  test('MCK-01: saved and missing answers are counted', () {
+  test('MCK-01: unconfirmed answers and changes are counted together', () {
     expect(
-      LearningCopy.lateAnswers(const LateAnswers(saved: 5, notArrived: 2)),
-      '5 of your 7 answers were saved. 2 did not reach us before time ran out '
-      'because the connection dropped.',
+      LearningCopy.lateAnswers(
+        const LateAnswers(saved: 5, notArrived: 2, outdated: 1),
+      ),
+      'We could not confirm 3 answers before time ran out.',
     );
   });
 
-  test('MCK-01: a late change says the earlier answer counts', () {
+  test('MCK-01: one unconfirmed answer is singular and names no cause', () {
     expect(
       LearningCopy.lateAnswers(const LateAnswers(saved: 5, outdated: 1)),
-      '1 change did not reach us before time ran out because the connection '
-      'dropped, so your earlier answer counts.',
+      'We could not confirm 1 answer before time ran out.',
     );
   });
 

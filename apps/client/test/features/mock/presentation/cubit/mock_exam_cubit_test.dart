@@ -757,6 +757,36 @@ void main() {
       h.cubit.select('A');
       await _settle();
       expect(h.finished.lost, const LateAnswers(notArrived: 1));
+      expect(h.finished.lostModuleNo, 2);
+    });
+
+    test('MCK-03: a loss with no break screen shows in module 2', () async {
+      await h.startModule();
+      h.repo
+        ..saveResult = const Failure(AppError(ErrorCodes.network))
+        ..submitResult = const Failure(AppError(ErrorCodes.network));
+      h.cubit.select('A');
+      await _settle();
+      h.tick(const Duration(minutes: 36));
+      await _settle();
+      expect(h.module.module.moduleNo, 1);
+
+      h.repo.submitResult = Success(h.moduleStage(moduleNo: 2));
+      await h.cubit.submitModule();
+
+      expect(h.module.module.moduleNo, 2);
+      expect(h.module.lost, const LateAnswers(notArrived: 1));
+      expect(h.module.lostModuleNo, 1);
+    });
+
+    test('MCK-03: unsaved stays true after a dropped save', () async {
+      await h.startModule();
+      h.repo
+        ..saveResult = refused
+        ..sessionResult = const Failure(AppError(ErrorCodes.network));
+      h.cubit.select('A');
+      await _settle();
+      expect(h.module.unsaved, isTrue);
     });
 
     test('MCK-03: the next module starts with a clean count', () async {
@@ -772,6 +802,8 @@ void main() {
         ..startModule2Result = Success(h.moduleStage(moduleNo: 2))
         ..submitResult = Success(h.gapStage());
       await h.cubit.startModule2();
+      // The break screen already said it.
+      expect(h.module.lost, LateAnswers.none);
       await h.cubit.submitModule();
       expect(h.gap.lost, LateAnswers.none);
     });

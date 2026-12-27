@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 
 class QuestionShortcutsHelp extends StatelessWidget {
@@ -67,7 +68,7 @@ class QuestionShortcutsHelp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton<void>(
     tooltip: 'Keyboard shortcuts',
-    icon: const Icon(Icons.keyboard_outlined),
+    icon: const Icon(AppIcons.keyboard),
     itemBuilder: (context) => [
       PopupMenuItem<void>(
         enabled: false,

@@ -36,6 +36,8 @@ final class MockExamModule extends MockExamState {
     this.reviewOpen = false,
     this.submitting = false,
     this.unsaved = false,
+    this.lost = LateAnswers.none,
+    this.lostModuleNo = 1,
     this.saveError,
     this.submitError,
   });
@@ -54,6 +56,10 @@ final class MockExamModule extends MockExamState {
 
   /// A change is still waiting for the server (or in flight).
   final bool unsaved;
+
+  /// Answers of an earlier module not shown on a break screen (MISS-01).
+  final LateAnswers lost;
+  final int lostModuleNo;
   final AppError? saveError;
   final AppError? submitError;
 
@@ -82,6 +88,8 @@ final class MockExamModule extends MockExamState {
     reviewOpen: reviewOpen ?? this.reviewOpen,
     submitting: submitting ?? this.submitting,
     unsaved: unsaved ?? this.unsaved,
+    lost: lost,
+    lostModuleNo: lostModuleNo,
     saveError: clearSaveError ? null : saveError ?? this.saveError,
     submitError: clearSubmitError ? null : submitError ?? this.submitError,
   );
@@ -98,6 +106,8 @@ final class MockExamModule extends MockExamState {
     reviewOpen,
     submitting,
     unsaved,
+    lost,
+    lostModuleNo,
     saveError,
     submitError,
   ];
@@ -158,17 +168,25 @@ final class MockExamFinished extends MockExamState {
     this.result,
     this.resultError,
     this.lost = LateAnswers.none,
+    this.lostModuleNo = 2,
   });
 
   final String resultId;
   final MockResult? result;
   final AppError? resultError;
 
-  /// Answers of the last module that never arrived (MISS-01).
+  /// Answers of module [lostModuleNo] that were never confirmed (MISS-01).
   final LateAnswers lost;
+  final int lostModuleNo;
 
   bool get loading => result == null && resultError == null;
 
   @override
-  List<Object?> get props => [resultId, result, resultError, lost];
+  List<Object?> get props => [
+    resultId,
+    result,
+    resultError,
+    lost,
+    lostModuleNo,
+  ];
 }

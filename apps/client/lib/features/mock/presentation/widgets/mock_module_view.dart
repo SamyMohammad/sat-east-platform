@@ -34,63 +34,61 @@ class MockModuleView extends StatelessWidget {
           final module = state.module;
           final question = module.questions[state.index];
           final busy = state.submitting;
-          return AbsorbPointer(
-            absorbing: busy,
-            child: QuestionView(
-              title: module.title,
-              question: QuestionData(
-                id: question.id,
-                label: MockCopy.question(state.index),
-                stemMd: question.stemMd,
-                kind: switch (question.kind) {
-                  AttemptKind.mcq => McqKind([
-                    for (final choice in question.choices)
-                      ChoiceData(label: choice.label, md: choice.bodyMd),
-                  ]),
-                  AttemptKind.spr => const SprKind(),
-                },
-                // Mock questions carry no difficulty (the server hides it).
-              ),
-              mode: QuizMode(
-                title: module.title,
-                index: state.index,
-                total: module.questions.length,
-                remaining: state.remaining,
-                timeBudget: Duration(seconds: module.timeLimitS),
-                warnAt: Duration(seconds: module.warnS),
-                timerHidden: state.timerHidden,
-                answered: mockAnsweredIndices(state),
-                marked: {
-                  for (var i = 0; i < module.questions.length; i++)
-                    if (state.marked.contains(module.questions[i].id)) i,
-                },
-              ),
-              answer: AnswerState(
-                selected: question.kind == AttemptKind.mcq
-                    ? state.answers[question.id]
-                    : null,
-                sprText: question.kind == AttemptKind.spr
-                    ? state.answers[question.id] ?? ''
-                    : '',
-                marked: state.marked.contains(question.id),
-                eliminated: state.eliminated[question.id] ?? const {},
-              ),
-              submitLabel: MockCopy.submitModuleN(module.moduleNo),
-              onBack: busy ? null : () => context.go(AppRoutes.mockExams),
-              leaveLabel: MockCopy.leaveButton,
-              onSelect: busy ? null : cubit.select,
-              onSprChanged: busy ? null : cubit.sprChanged,
-              onMark: busy ? null : cubit.toggleMark,
-              onEliminate: busy ? null : cubit.toggleEliminate,
-              onRestore: busy ? null : cubit.toggleEliminate,
-              onJumpTo: busy ? null : cubit.goTo,
-              onNext: busy ? null : cubit.next,
-              onPrev: busy ? null : cubit.prev,
-              onToggleTimer: cubit.toggleTimer,
-              onReview: busy ? null : cubit.openReview,
-              examBarTrailing: const MockReferenceButton(),
-              sidePanel: MockReferenceHost.panelOf(context),
+          return QuestionView(
+            locked: busy,
+            title: module.title,
+            question: QuestionData(
+              id: question.id,
+              label: MockCopy.question(state.index),
+              stemMd: question.stemMd,
+              kind: switch (question.kind) {
+                AttemptKind.mcq => McqKind([
+                  for (final choice in question.choices)
+                    ChoiceData(label: choice.label, md: choice.bodyMd),
+                ]),
+                AttemptKind.spr => const SprKind(),
+              },
+              // Mock questions carry no difficulty (the server hides it).
             ),
+            mode: QuizMode(
+              title: module.title,
+              index: state.index,
+              total: module.questions.length,
+              remaining: state.remaining,
+              timeBudget: Duration(seconds: module.timeLimitS),
+              warnAt: Duration(seconds: module.warnS),
+              timerHidden: state.timerHidden,
+              answered: mockAnsweredIndices(state),
+              marked: {
+                for (var i = 0; i < module.questions.length; i++)
+                  if (state.marked.contains(module.questions[i].id)) i,
+              },
+            ),
+            answer: AnswerState(
+              selected: question.kind == AttemptKind.mcq
+                  ? state.answers[question.id]
+                  : null,
+              sprText: question.kind == AttemptKind.spr
+                  ? state.answers[question.id] ?? ''
+                  : '',
+              marked: state.marked.contains(question.id),
+              eliminated: state.eliminated[question.id] ?? const {},
+            ),
+            submitLabel: MockCopy.submitModuleN(module.moduleNo),
+            onBack: () => context.go(AppRoutes.mockExams),
+            leaveLabel: MockCopy.leaveButton,
+            onSelect: busy ? null : cubit.select,
+            onSprChanged: busy ? null : cubit.sprChanged,
+            onMark: busy ? null : cubit.toggleMark,
+            onEliminate: busy ? null : cubit.toggleEliminate,
+            onRestore: busy ? null : cubit.toggleEliminate,
+            onJumpTo: busy ? null : cubit.goTo,
+            onNext: busy ? null : cubit.next,
+            onPrev: busy ? null : cubit.prev,
+            onToggleTimer: cubit.toggleTimer,
+            onReview: busy ? null : cubit.openReview,
+            examBarTrailing: const MockReferenceButton(),
+            sidePanel: MockReferenceHost.panelOf(context),
           );
         },
       );

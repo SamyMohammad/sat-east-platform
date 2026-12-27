@@ -57,6 +57,7 @@ class QuestionView extends StatelessWidget {
     this.onReview,
     this.examBarTrailing,
     this.leaveLabel,
+    this.locked = false,
     this.sidePanel,
   });
 
@@ -72,6 +73,10 @@ class QuestionView extends StatelessWidget {
   /// Quiz mode: when set, the exam bar shows a leave control with this label
   /// that calls [onBack].
   final String? leaveLabel;
+
+  /// Blocks the question and footer while a submit runs. The header, with
+  /// its leave control, stays usable.
+  final bool locked;
 
   /// Quiz mode: an extra action at the end of the exam bar.
   final Widget? examBarTrailing;
@@ -204,13 +209,22 @@ class QuestionView extends StatelessWidget {
                         ? Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(child: body),
+                              Expanded(
+                                child: AbsorbPointer(
+                                  absorbing: locked,
+                                  child: body,
+                                ),
+                              ),
                               ?sidePanel,
                             ],
                           )
                         : body,
                   ),
-                  if (showNavigation) fixed(_footer(context, layout)),
+                  if (showNavigation)
+                    AbsorbPointer(
+                      absorbing: locked,
+                      child: fixed(_footer(context, layout)),
+                    ),
                 ],
               ],
             ),
@@ -392,7 +406,7 @@ class QuestionView extends StatelessWidget {
             if (quiz.showsWarningBanner)
               ExamWarningBanner(
                 warnAt: quiz.warnAt,
-                onReviewMarked: quiz.marked.isEmpty
+                onReviewMarked: locked || quiz.marked.isEmpty
                     ? null
                     : () => _openNavigator(context, layout, quiz),
               ),

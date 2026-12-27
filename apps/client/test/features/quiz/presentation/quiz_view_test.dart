@@ -15,6 +15,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_screen.dart';
@@ -346,7 +347,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('5 of your 7 answers were saved.'),
+      find.textContaining('We could not confirm 2 answers'),
       findsOneWidget,
     );
     expect(find.textContaining('submitted automatically'), findsOneWidget);
@@ -362,6 +363,20 @@ void main() {
     expect(view.onMark, isNull);
     expect(view.onJumpTo, isNull);
     expect(view.onSubmit, isNull);
+  });
+
+  testWidgets('PRC-03: Leave quiz works while a submit is running', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _cubit(_running().copyWith(submitting: true)),
+      fromTopic: true,
+    );
+    await tester.tap(find.byTooltip(QuizCopy.leaveQuiz));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Topic destination'), findsOneWidget);
   });
 
   testWidgets('PRC-03: blank and null answers stay unanswered in navigator', (

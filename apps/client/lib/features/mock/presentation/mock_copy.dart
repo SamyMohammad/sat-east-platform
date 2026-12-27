@@ -66,7 +66,7 @@ abstract final class MockCopy {
   static const backToHub = 'Back to mock exams';
   static String reportTitle(int? k) =>
       k == null ? 'Mock exam report' : '${formTitle(k)} report';
-  static String lastModule(String line) => 'In the last module: $line';
+  static String inModule(int n, String line) => 'In module $n: $line';
   static const reportLoading = 'Loading your report';
   static const viewReport = 'View report';
   static const estimatedScore = 'Estimated score';

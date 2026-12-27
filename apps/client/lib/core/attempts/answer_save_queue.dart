@@ -47,11 +47,15 @@ class AnswerSaveQueue {
   AppError? get error => _error;
 
   /// Questions with a change the server never accepted: dropped after the
-  /// deadline or still waiting. Read it before [dispose].
+  /// deadline or a stop, or still waiting. Read it before [dispose].
   Set<String> get unaccepted => {..._dropped, ..._pending};
 
   void enqueue(String questionId) {
-    if (!_active || _stopped) return;
+    if (!_active) return;
+    if (_stopped) {
+      _dropped.add(questionId);
+      return;
+    }
     _pending.add(questionId);
     _pump();
     onChanged?.call();
