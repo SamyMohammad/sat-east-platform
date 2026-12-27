@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -226,7 +228,8 @@ void main() {
     verify(() => repository.getTopic('t1')).called(1);
     await _lifecycle(tester, [AppLifecycleState.resumed]);
     // Cancels the retry the still-cooling answer scheduled.
-    await cubit.close();
+    unawaited(cubit.close());
+    await tester.pump();
   });
 
   testWidgets('PRC-03: a hidden page waits for the window to show again', (
@@ -257,7 +260,8 @@ void main() {
     verify(() => repository.getTopic('t1')).called(1);
     await _lifecycle(tester, [AppLifecycleState.resumed]);
     // Cancels the retry the still-cooling answer scheduled.
-    await cubit.close();
+    unawaited(cubit.close());
+    await tester.pump();
   });
 
   testWidgets('PRC-03: coming back to the app reloads the topic once', (
