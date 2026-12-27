@@ -1,3 +1,5 @@
+import 'package:sat_east_client/core/attempts/late_answers.dart';
+
 abstract final class LearningCopy {
   static const backToTopic = 'Back to topic';
   static const openTopic = 'Open topic';
@@ -40,6 +42,23 @@ abstract final class LearningCopy {
   static const networkBody = 'Check your connection and try again.';
   static const genericBody = 'Something went wrong. Try again.';
 
-  /// "Pass mark 75%" on the quiz result.
+  // Leaving timed work.
+  static const keepGoing = 'Keep going';
+  static const leave = 'Leave';
+  static const leaveSavedBody =
+      'Your answers are saved. The clock keeps running.';
+  static const leaveUnsavedBody =
+      'Some answers are not saved yet. The clock keeps running.';
+
+  /// How many answers the server never confirmed; null when it confirmed all.
+  /// It claims no cause: a stored answer whose reply was lost also counts.
+  static String? lateAnswers(LateAnswers counts) {
+    if (counts.isEmpty) return null;
+    final n = counts.notArrived + counts.outdated;
+    final answers = n == 1 ? 'answer' : 'answers';
+    return 'We could not confirm $n $answers before time ran out.';
+  }
+
+  /// "Pass mark 75%" (quiz result, skills trend).
   static String passMark(int mark) => 'Pass mark $mark%';
 }

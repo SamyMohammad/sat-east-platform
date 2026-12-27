@@ -9,6 +9,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
@@ -283,7 +284,7 @@ void main() {
     expect(
       tester
           .widgetList<AbsorbPointer>(
-            find.ancestor(
+            find.descendant(
               of: find.byType(QuestionView),
               matching: find.byType(AbsorbPointer),
             ),
@@ -293,6 +294,23 @@ void main() {
     );
     expect(find.text(MockCopy.submitting), findsOneWidget);
   });
+
+  for (final reviewOpen in [false, true]) {
+    testWidgets(
+      'MCK-01: Leave works while submitting '
+      '(${reviewOpen ? 'review' : 'module'})',
+      (tester) async {
+        final router = await _pump(
+          tester,
+          _cubit(_module(submitting: true, reviewOpen: reviewOpen)),
+        );
+        await tester.tap(find.text(MockCopy.leaveButton));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(router.state.matchedLocation, '/mock-exams');
+      },
+    );
+  }
 
   testWidgets('MCK-01: back goes to the mock hub', (tester) async {
     final router = await _pump(tester, _cubit(_module()));
@@ -407,7 +425,7 @@ void main() {
     stream.add(const MockExamFinished(resultId: 'r1', result: fakeResult));
     await tester.pump();
     await tester.pump();
-    expect(find.text(MockCopy.reportTitle), findsOneWidget);
+    expect(find.text(MockCopy.reportTitle(null)), findsOneWidget);
     expect(find.text(MockCopy.backToHub), findsOneWidget);
   });
 
@@ -455,6 +473,16 @@ void main() {
   );
 
   group('MCK-01: leave confirmation', () {
+    testWidgets('MCK-01: the phone exam bar fits Leave beside its tools', (
+      tester,
+    ) async {
+      await _pump(tester, _cubit(_module()), width: 360);
+
+      expect(find.byTooltip(MockCopy.leaveButton), findsOneWidget);
+      expect(find.byTooltip(MockCopy.reference), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     Future<Future<bool> Function()> pumpScreen(
       WidgetTester tester,
       MockExamState state,
@@ -481,7 +509,7 @@ void main() {
       final result = confirm();
       await tester.pumpAndSettle();
       expect(find.text(MockCopy.leaveTitle), findsOneWidget);
-      expect(find.text(MockCopy.leaveBody), findsOneWidget);
+      expect(find.text(LearningCopy.leaveSavedBody), findsOneWidget);
       await tester.tap(find.text(MockCopy.keepGoing));
       await tester.pumpAndSettle();
       expect(await result, isFalse);
@@ -491,7 +519,7 @@ void main() {
       final confirm = await pumpScreen(tester, _module());
       final result = confirm();
       await tester.pumpAndSettle();
-      await tester.tap(find.text(MockCopy.leaveButton));
+      await tester.tap(find.text(MockCopy.leaveButton).last);
       await tester.pumpAndSettle();
       expect(await result, isTrue);
     });

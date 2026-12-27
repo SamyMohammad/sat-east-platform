@@ -58,6 +58,7 @@ class PracticeView extends StatelessWidget {
         final PracticeInProgress progress => PracticeQuestionView(
           title: title ?? PracticeCopy.title,
           progress: progress,
+          onBack: () => context.go(AppRoutes.topic(topicId)),
         ),
         PracticeSummary(:final correctFirstTry, :final total) =>
           ShellReadingScroll(
@@ -83,37 +84,37 @@ class _Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    void back() => context.go(AppRoutes.courses);
+    void back() => context.go(AppRoutes.topic(topicId));
     return switch (error.code) {
       ErrorCodes.topicLocked => EmptyState(
         title: PracticeCopy.title,
         message: PracticeCopy.lockedBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       ErrorCodes.poolExhausted => EmptyState(
         title: PracticeCopy.title,
         message: PracticeCopy.emptyBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       ErrorCodes.notEnrolled => EmptyState(
         title: LearningCopy.notEnrolledTitle,
         message: LearningCopy.notEnrolledBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       ErrorCodes.accessExpired => EmptyState(
         title: LearningCopy.expiredTitle,
         message: LearningCopy.expiredBody,
-        actionLabel: PracticeCopy.backButton,
+        actionLabel: LearningCopy.backToTopic,
         onAction: back,
       ),
       final code => ErrorRetry(
         title: PracticeCopy.errorTitle,
         message: PracticeCopy.errorBody(code),
         onRetry: () => unawaited(context.read<PracticeCubit>().start(topicId)),
-        secondaryLabel: PracticeCopy.backButton,
+        secondaryLabel: LearningCopy.backToTopic,
         onSecondary: back,
       ),
     };

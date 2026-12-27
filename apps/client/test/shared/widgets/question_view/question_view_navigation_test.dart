@@ -11,6 +11,7 @@ import 'package:sat_east_client/shared/widgets/question_view/answer_state.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/exam_bar.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_footer.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_header.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_scroll.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/worked_example.dart';
 import 'package:sat_east_client/shared/widgets/question_view/practice_feedback.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_data.dart';
@@ -81,14 +82,16 @@ void main() {
 
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
-      final body = find.byWidgetPredicate(
-        (widget) =>
-            widget is SingleChildScrollView &&
-            widget.key == const ValueKey('q1'),
+      Finder bodyFor(String id) => find.byWidgetPredicate(
+        (widget) => widget is QuestionScroll && widget.key == ValueKey(id),
       );
+      expect(bodyFor('q0'), findsOneWidget);
       await tester.tap(find.text('Next'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 40));
+      expect(bodyFor('q0'), findsNothing);
+      final body = bodyFor('q1');
+      expect(body, findsOneWidget);
       final scrollable = find.descendant(
         of: body,
         matching: find.byType(Scrollable),

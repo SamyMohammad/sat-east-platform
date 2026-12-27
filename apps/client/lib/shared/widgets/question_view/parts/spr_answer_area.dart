@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:sat_east_client/core/grading/spr_editing.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_scroll.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_shortcuts.dart';
 import 'package:sat_east_client/shared/widgets/spr_input.dart';
 import 'package:sat_east_client/shared/widgets/spr_keypad.dart';
 
@@ -15,6 +17,8 @@ class SprAnswerArea extends StatefulWidget {
     super.key,
     this.correctAnswer,
     this.onChanged,
+    this.onSubmitted,
+    this.autofocus = false,
   });
 
   final String text;
@@ -24,6 +28,8 @@ class SprAnswerArea extends StatefulWidget {
   /// Shown only while [state] is [SprInputState.incorrect].
   final String? correctAnswer;
   final ValueChanged<String>? onChanged;
+  final VoidCallback? onSubmitted;
+  final bool autofocus;
 
   @override
   State<SprAnswerArea> createState() => _SprAnswerAreaState();
@@ -32,6 +38,51 @@ class SprAnswerArea extends StatefulWidget {
 class _SprAnswerAreaState extends State<SprAnswerArea> {
   bool _keypadVisible = true;
   SprKeyHint? _keyHint;
+  FocusNode? _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autofocus) {
+      _focus = FocusNode();
+      if (widget.state == SprInputState.editable) _requestFocusAfterLayout();
+    }
+  }
+
+  @override
+  void didUpdateWidget(SprAnswerArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.autofocus &&
+        oldWidget.state == SprInputState.disabled &&
+        widget.state == SprInputState.editable) {
+      _focus ??= FocusNode();
+      _requestFocusAfterLayout(restoring: true);
+    }
+  }
+
+  void _requestFocusAfterLayout({bool restoring = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !widget.autofocus ||
+          widget.state != SprInputState.editable ||
+          FocusManager.instance.highlightMode !=
+              FocusHighlightMode.traditional ||
+          !QuestionShortcuts.acceptsInput(context) ||
+          (restoring && !FocusScope.of(context).hasPrimaryFocus)) {
+        return;
+      }
+      final fieldContext = _focus?.context;
+      if (fieldContext != null && QuestionScroll.isFieldVisible(fieldContext)) {
+        _focus?.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus?.dispose();
+    super.dispose();
+  }
 
   void _showKeypad() {
     if (!_keypadVisible) setState(() => _keypadVisible = true);
@@ -65,6 +116,8 @@ class _SprAnswerAreaState extends State<SprAnswerArea> {
           child: SprInput(
             value: widget.text,
             onChanged: _onTyped,
+            onSubmitted: widget.onSubmitted,
+            focusNode: _focus,
             state: widget.state,
             keyHint: _keyHint,
             correctAnswer: widget.state == SprInputState.incorrect

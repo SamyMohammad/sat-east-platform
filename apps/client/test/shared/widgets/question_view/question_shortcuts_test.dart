@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -84,6 +85,9 @@ Future<_Calls> _pump(
   QuestionData question = _mcq,
   bool withMark = false,
   bool withNav = true,
+  AnswerState answer = const AnswerState(),
+  VoidCallback? onCheck,
+  VoidCallback? onSubmit,
 }) async {
   t.view.physicalSize = _wide;
   t.view.devicePixelRatio = 1;
@@ -95,7 +99,10 @@ Future<_Calls> _pump(
         title: 'Linear equations',
         question: question,
         mode: mode,
-        answer: const AnswerState(),
+        answer: answer,
+        onCheck: onCheck,
+        onSubmit: onSubmit,
+        onSprChanged: (_) {},
         onSelect: calls.selects.add,
         onEliminate: calls.eliminates.add,
         onMark: withMark ? () => calls.marks++ : null,
@@ -115,6 +122,416 @@ Future<void> _shiftKey(WidgetTester t, LogicalKeyboardKey key) async {
 }
 
 void main() {
+  testWidgets('F-4: digits 1–4 select choices A–D', (t) async {
+    final calls = await _pump(t);
+    for (final key in [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+    ]) {
+      await t.sendKeyEvent(key);
+    }
+    expect(calls.selects, ['A', 'B', 'C', 'D']);
+  });
+
+  testWidgets('F-4: holding Enter after Check does not trigger Next', (
+    t,
+  ) async {
+    var checks = 0;
+    var nexts = 0;
+    final feedback = ValueNotifier<PracticeFeedback>(const Idle());
+    addTearDown(feedback.dispose);
+    await t.pumpWidget(
+      _app(
+        ValueListenableBuilder(
+          valueListenable: feedback,
+          builder: (_, value, _) => QuestionView(
+            title: 'Practice',
+            question: _mcq,
+            mode: PracticeMode(feedback: value, rep: 1, repTarget: 2),
+            answer: const AnswerState(selected: 'A'),
+            onCheck: () {
+              checks++;
+              feedback.value = const Correct();
+            },
+            onNext: () => nexts++,
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    expect(checks, 1);
+    expect(nexts, 0);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(nexts, 1);
+  });
+
+  testWidgets('F-4: SPR input submission checks the typed answer', (t) async {
+    var checks = 0;
+    await _pump(
+      t,
+      question: _spr,
+      answer: const AnswerState(sprText: '3/4'),
+      onCheck: () => checks++,
+    );
+    await t.tap(find.byType(TextField));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    expect(checks, 1);
+  });
+
+  testWidgets('F-4: physical Enter checks while the SPR field has focus', (
+    t,
+  ) async {
+    var checks = 0;
+    await _pump(
+      t,
+      question: _spr,
+      answer: const AnswerState(sprText: '3/4'),
+      onCheck: () => checks++,
+    );
+    await t.tap(find.byType(TextField));
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(checks, 1);
+  });
+
+  testWidgets('F-4: Enter honours a focused button’s action', (t) async {
+    var buttonPresses = 0;
+    var primaryPresses = 0;
+    await t.pumpWidget(
+      _app(
+        QuestionShortcuts(
+          labels: const [],
+          choicesInteractive: false,
+          onPrimary: () => primaryPresses++,
+          child: TextButton(
+            autofocus: true,
+            onPressed: () => buttonPresses++,
+            child: const Text('Other action'),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(buttonPresses, 1);
+    expect(primaryPresses, 0);
+  });
+
+  testWidgets('F-4: hardware Enter advances homework SPR only once', (t) async {
+    final calls = await _pump(t, mode: _homework, question: _spr);
+    await t.tap(find.byType(TextField));
+    await t.pump();
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+
+    expect(calls.nexts, 1);
+  });
+
+  testWidgets('F-4: hardware numpad Enter checks practice SPR only once', (
+    t,
+  ) async {
+    var checks = 0;
+    await _pump(
+      t,
+      question: _spr,
+      answer: const AnswerState(sprText: '3/4'),
+      onCheck: () => checks++,
+    );
+    await t.tap(find.byType(TextField));
+    await t.pump();
+
+    await t.sendKeyDownEvent(LogicalKeyboardKey.numpadEnter);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.numpadEnter);
+
+    expect(checks, 1);
+  });
+
+  testWidgets('F-4: Tab leaves the question scope and Shift+Tab returns', (
+    t,
+  ) async {
+    final inside = FocusNode();
+    final outside = FocusNode();
+    addTearDown(inside.dispose);
+    addTearDown(outside.dispose);
+    await t.pumpWidget(
+      _app(
+        Column(
+          children: [
+            QuestionShortcuts(
+              labels: const [],
+              choicesInteractive: false,
+              child: TextButton(
+                focusNode: inside,
+                autofocus: true,
+                onPressed: () {},
+                child: const Text('Question action'),
+              ),
+            ),
+            TextButton(
+              focusNode: outside,
+              onPressed: () {},
+              child: const Text('Outside action'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await t.pump();
+    expect(inside.hasPrimaryFocus, isTrue);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(outside.hasPrimaryFocus, isTrue);
+
+    await _shiftKey(t, LogicalKeyboardKey.tab);
+    await t.pump();
+    expect(inside.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('F-4: Enter ignores an open dialog', (t) async {
+    var checks = 0;
+    await _pump(
+      t,
+      answer: const AnswerState(selected: 'A'),
+      onCheck: () => checks++,
+    );
+    final context = t.element(find.byType(QuestionView));
+    final dialog = showDialog<void>(
+      context: context,
+      requestFocus: false,
+      builder: (_) => const AlertDialog(content: Text('Open dialog')),
+    );
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(checks, 0);
+    Navigator.of(context).pop();
+    await t.pumpAndSettle();
+    await dialog;
+  });
+
+  testWidgets('F-4: Enter does nothing while Check is busy', (t) async {
+    var checks = 0;
+    await _pump(
+      t,
+      mode: const PracticeMode(feedback: Checking(), rep: 1, repTarget: 2),
+      answer: const AnswerState(selected: 'A'),
+      onCheck: () => checks++,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(checks, 0);
+  });
+
+  testWidgets(
+    'F-4: Enter does not open the last quiz question’s submit dialog',
+    (t) async {
+      final calls = await _pump(
+        t,
+        mode: const QuizMode(
+          title: 'Quiz',
+          index: 1,
+          total: 2,
+          remaining: Duration(minutes: 5),
+          timeBudget: Duration(minutes: 10),
+          warnAt: Duration(minutes: 1),
+        ),
+        onSubmit: () {},
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(calls.nexts, 0);
+      expect(find.text('Submit quiz?'), findsNothing);
+    },
+  );
+
+  testWidgets('F-4: Enter leaves the last homework question alone', (t) async {
+    final calls = await _pump(t, mode: _homeworkAt(19));
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(calls.nexts, 0);
+  });
+
+  testWidgets('F-4: held Right advances once and preserves homework focus', (
+    t,
+  ) async {
+    final focused = FocusNode();
+    addTearDown(focused.dispose);
+    final index = ValueNotifier(18);
+    addTearDown(index.dispose);
+    var steps = 0;
+    await t.pumpWidget(
+      _app(
+        ValueListenableBuilder(
+          valueListenable: index,
+          builder: (_, value, _) => QuestionShortcuts(
+            labels: const [],
+            choicesInteractive: false,
+            onNext: _homeworkAt(value).forwardAction(() {
+              steps++;
+              index.value++;
+            }),
+            child: Row(
+              children: [
+                TextButton(
+                  autofocus: true,
+                  focusNode: focused,
+                  onPressed: () {},
+                  child: const Text('Question action'),
+                ),
+                TextButton(
+                  onPressed: () {},
+                  child: const Text('Back to topic'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pump();
+    expect(focused.hasPrimaryFocus, isTrue);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump();
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.arrowRight);
+    await t.pump();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    expect(steps, 1);
+    expect(focused.hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets(
+    'F-4: desktop SPR regains focus after checking returns to editable',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      final feedback = ValueNotifier<PracticeFeedback>(const Idle());
+      addTearDown(feedback.dispose);
+      await t.pumpWidget(
+        _app(
+          ValueListenableBuilder(
+            valueListenable: feedback,
+            builder: (_, value, _) => QuestionView(
+              title: 'Practice',
+              question: _spr,
+              mode: PracticeMode(feedback: value, rep: 1, repTarget: 2),
+              answer: const AnswerState(sprText: '1'),
+              onSprChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final field = t.widget<TextField>(find.byType(TextField)).focusNode!;
+      expect(field.hasFocus, isTrue);
+      feedback.value = const Checking();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 16));
+      expect(field.hasFocus, isFalse);
+      feedback.value = const FirstMiss(missed: '1');
+      await t.pumpAndSettle();
+      expect(field.hasFocus, isTrue);
+    },
+  );
+
+  testWidgets(
+    'F-4: an off-screen SPR does not pull a long stem out of view',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      await _pump(
+        t,
+        question: QuestionData(
+          id: 'long',
+          label: 'Exercise',
+          stemMd: List.filled(60, 'Read this line first.').join('\n\n'),
+          kind: const SprKind(),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isFalse,
+      );
+      expect(
+        t.state<ScrollableState>(find.byType(Scrollable).first).position.pixels,
+        0,
+      );
+    },
+  );
+
+  testWidgets(
+    'F-4: desktop shortcut help is present before typing a practice answer',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      await _pump(t, question: _spr, onCheck: () {});
+      await t.tap(find.byTooltip('Keyboard shortcuts'));
+      await t.pumpAndSettle();
+      expect(find.text('Enter: Check, then Next'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'F-4: Android SPR opening leaves the field unfocused',
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    (t) async {
+      await _pump(t, question: _spr);
+      expect(
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isFalse,
+      );
+      expect(find.byTooltip('Keyboard shortcuts'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'F-4: desktop SPR takes focus when it opens',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      await _pump(t, question: _spr);
+      expect(
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'F-4: touch on desktop suppresses SPR autofocus',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      await t.pumpWidget(_app(const SizedBox.expand()));
+      await t.tapAt(const Offset(100, 100));
+      await _pump(t, question: _spr);
+      expect(
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'F-4: desktop help lists available choice shortcuts',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      await _pump(t);
+      await t.tap(find.byTooltip('Keyboard shortcuts'));
+      await t.pumpAndSettle();
+      expect(find.text('A–D or 1–4: Select an answer'), findsOneWidget);
+      expect(find.text('M: Mark for review'), findsNothing);
+    },
+  );
+
   group('QuestionView shortcuts in practice Idle', () {
     testWidgets('F-4: A selects A without clicking into the view', (t) async {
       final calls = await _pump(t);

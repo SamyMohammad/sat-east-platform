@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -13,6 +14,7 @@ import '../../../support/in_memory_pending_answers.dart';
 
 part 'quiz_autosave_cases.dart';
 part 'quiz_clock_cases.dart';
+part 'quiz_late_cases.dart';
 part 'quiz_lifecycle_cases.dart';
 part 'quiz_outbox_cases.dart';
 part 'quiz_submit_cases.dart';
@@ -20,6 +22,7 @@ part 'quiz_submit_cases.dart';
 void main() {
   _autosaveCases();
   _clockCases();
+  _lateCases();
   _lifecycleCases();
   _outboxCases();
   _submitCases();

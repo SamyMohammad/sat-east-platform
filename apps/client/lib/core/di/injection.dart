@@ -28,6 +28,8 @@ import 'package:sat_east_client/core/supabase/rpc_caller.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/core/theme/theme_mode_store.dart';
 import 'package:sat_east_client/core/time/ticker.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
+import 'package:sat_east_client/core/window/windows_window.dart';
 import 'package:sat_east_client/features/activation/data/datasources/activation_remote_data_source.dart';
 import 'package:sat_east_client/features/activation/data/repositories/activation_repository_impl.dart';
 import 'package:sat_east_client/features/activation/domain/repositories/activation_repository.dart';
@@ -162,6 +164,19 @@ void configureDependencies({
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
     ..registerLazySingleton<FilePickerService>(createFilePicker)
+    ..registerLazySingleton<ExitGuard>(
+      () => ExitGuard(
+        restore: () => getIt<WindowsWindow>().restore(),
+        onRestoreError: (error, stack) => unawaited(
+          getIt<ErrorReporter>().captureError(
+            error,
+            stack,
+            hint: 'Restore window',
+          ),
+        ),
+      ),
+    )
+    ..registerLazySingleton<WindowsWindow>(WindowsWindow.new)
     ..registerLazySingleton<Captcha>(
       () => createCaptcha(
         Env.turnstileSiteKey,

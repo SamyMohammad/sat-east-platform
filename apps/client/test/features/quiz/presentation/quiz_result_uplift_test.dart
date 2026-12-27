@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/attempts/skill_result.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
@@ -8,6 +9,7 @@ import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_s
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
 import 'package:sat_east_client/shared/widgets/band_surface.dart';
 import 'package:sat_east_client/shared/widgets/growing_bar.dart';
+import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:sat_east_client/shared/widgets/rising_curve_progress.dart';
 import 'package:sat_east_client/shared/widgets/unlock_celebration.dart';
 
@@ -64,8 +66,9 @@ Future<void> _pump(
   String? topicTitle = '2.3 Systems of linear equations',
   double width = 360,
   bool accessApp = false,
+  double height = 900,
 }) async {
-  tester.view.physicalSize = Size(width, 900);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -280,7 +283,7 @@ void main() {
 
     testWidgets('keeps retake copy and polished score line', (tester) async {
       await _pump(tester, _fail);
-      expect(find.text('66.67%'), findsOneWidget);
+      expect(find.text('67%'), findsOneWidget);
       expect(find.text('Quiz not passed'), findsOneWidget);
       expect(find.text('8 of 12 correct · pass mark 75%'), findsOneWidget);
       expect(
@@ -294,6 +297,82 @@ void main() {
         find.textContaining('One thing to tighten', findRichText: true),
         findsNothing,
       );
+    });
+  });
+
+  group('PRC-03: actions stay in view', () {
+    for (final (name, report) in [('pass', _pass), ('fail', _fail)]) {
+      testWidgets('short window, $name: no scrolling to the actions', (
+        tester,
+      ) async {
+        await _pump(tester, report, width: 1280, height: 720);
+        final primary = report.passed ? 'Next topic' : 'Review answers';
+        final secondary = report.passed ? 'Review answers' : 'Back to topic';
+        expect(find.text(primary).hitTestable(), findsOneWidget);
+        expect(find.text(secondary).hitTestable(), findsOneWidget);
+        expect(find.byType(AppIllustration), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the pass band is compact on a short window', (tester) async {
+      await _pump(tester, _pass, width: 1280, height: 720);
+      expect(
+        tester.getSize(find.byType(BandSurface)).height,
+        lessThanOrEqualTo(240),
+      );
+    });
+
+    testWidgets('a fail puts Review answers first as primary', (tester) async {
+      await _pump(tester, _fail);
+      expect(
+        tester.getTopLeft(find.text('Review answers')).dy,
+        lessThan(tester.getTopLeft(find.text('Back to topic')).dy),
+      );
+      LoadingButton button(String label) => tester.widget<LoadingButton>(
+        find.widgetWithText(LoadingButton, label),
+      );
+      expect(button('Review answers').variant, AppButtonVariant.primary);
+      expect(button('Back to topic').variant, AppButtonVariant.secondary);
+    });
+
+    testWidgets('the actions sit above the skills', (tester) async {
+      await _pump(tester, _pass);
+      expect(
+        tester.getTopLeft(find.text('Review answers')).dy,
+        lessThan(tester.getTopLeft(find.text('By skill')).dy),
+      );
+    });
+
+    testWidgets('the skill tip opens the topic practice', (tester) async {
+      tester.view.physicalSize = const Size(360, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(
+              body: QuizResultScreen(topicId: 't1', report: _pass),
+            ),
+          ),
+          GoRoute(
+            path: '/courses/topics/:id/practice',
+            builder: (_, state) =>
+                Text('practice ${state.pathParameters['id']}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      final link = find.text('Practise this topic');
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text('practice t1'), findsOneWidget);
     });
   });
 }

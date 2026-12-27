@@ -49,6 +49,8 @@ class ChoiceTile extends StatefulWidget {
     this.onEliminate,
     this.onRestore,
     this.statusLabel,
+    this.stackStatus = false,
+    this.animateStatus = true,
   });
 
   final String letter;
@@ -62,6 +64,12 @@ class ChoiceTile extends StatefulWidget {
 
   /// Replaces the default feedback label (e.g. "1st try" for "Incorrect").
   final String? statusLabel;
+
+  /// Puts the status under the choice, for tiles too narrow to share a line.
+  final bool stackStatus;
+
+  /// Off for reports, where the check must not redraw on every scroll.
+  final bool animateStatus;
 
   @override
   State<ChoiceTile> createState() => _ChoiceTileState();
@@ -166,8 +174,8 @@ class _ChoiceTileState extends State<ChoiceTile> {
           final enlarged =
               MediaQuery.textScalerOf(context).scale(fontSize) > fontSize;
           if (trailing != null &&
-              enlarged &&
-              constraints.maxWidth < AppSize.readingColumn) {
+              (widget.stackStatus ||
+                  enlarged && constraints.maxWidth < AppSize.readingColumn)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -272,7 +280,7 @@ class _ChoiceTileState extends State<ChoiceTile> {
             mainAxisSize: MainAxisSize.min,
             spacing: AppSpace.s1,
             children: [
-              if (status.icon == AppIcons.correct)
+              if (status.icon == AppIcons.correct && widget.animateStatus)
                 CheckStroke(
                   key: ValueKey(widget.state),
                   color: status.color,

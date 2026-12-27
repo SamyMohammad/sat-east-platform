@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -35,6 +37,47 @@ void main() {
     expect(reviews.calls, unorderedEquals(['attempt-1', 'attempt-2']));
     expect(report.missed.single.moduleNo, 1);
     expect(report.correct.single.moduleNo, 2);
+  });
+
+  test('MCK-04: the report carries the mock number from the hub', () async {
+    mock.hubResult = const Success(
+      MockHub(
+        passedTopics: 3,
+        activeGroup: null,
+        forms: [
+          MockHubForm(
+            formNo: 4,
+            k: 2,
+            need: 1,
+            state: MockFormState.finished,
+            groupId: fakeGroupId,
+          ),
+        ],
+      ),
+    );
+    final report = ((await load(fakeGroupId)) as Success<MockReport>).value;
+    expect(report.mockNumber, 2);
+  });
+
+  test('MCK-04: a failed hub lookup still builds the report', () async {
+    mock.hubResult = const Failure(AppError(ErrorCodes.network));
+    final report = ((await load(fakeGroupId)) as Success<MockReport>).value;
+    expect(report.mockNumber, isNull);
+  });
+
+  testWidgets('MCK-04: a hung mock number lookup does not hold the report', (
+    tester,
+  ) async {
+    mock.hubGate = Completer<void>();
+    MockReport? report;
+    unawaited(
+      load(
+        fakeGroupId,
+      ).then((r) => report = (r as Success<MockReport>).value),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(report, isNotNull);
+    expect(report!.mockNumber, isNull);
   });
 
   test('GRD-04: a regraded module review still builds the report', () async {

@@ -70,6 +70,39 @@ void main() {
     expect(find.textContaining('minute break'), findsNothing);
   });
 
+  testWidgets('MCK-01: says there is no built-in calculator', (tester) async {
+    await _pump(tester, FakeMockRepository());
+    expect(
+      find.text(
+        'There is no built-in calculator yet. Have your own ready, or open '
+        'one in another window; your exam stays open.',
+      ),
+      findsOneWidget,
+    );
+    // No keyboard UI on a touch device.
+    expect(find.text(MockCopy.shortcutsHeading), findsNothing);
+  });
+
+  testWidgets(
+    'MCK-01: lists the keyboard shortcuts on desktop',
+    (tester) async {
+      await _pump(tester, FakeMockRepository());
+      expect(find.text(MockCopy.shortcutsHeading), findsOneWidget);
+      for (final line in [
+        'A–D or 1–4: Select an answer',
+        'Shift + A–D: Cross out a choice',
+        'M: Mark for review',
+        'Left arrow: Back',
+        'Right arrow: Next',
+        'Enter: Next',
+        MockCopy.closeReferenceShortcut,
+      ]) {
+        expect(find.text(line), findsOneWidget, reason: line);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('MCK-01: the phone banner shows at 360 and not at 1280', (
     tester,
   ) async {

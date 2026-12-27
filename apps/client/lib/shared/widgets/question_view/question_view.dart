@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
@@ -19,6 +21,7 @@ import 'package:sat_east_client/shared/widgets/question_view/parts/question_foot
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_header.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_navigator.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_shortcuts.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_shortcuts_help.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/save_status_label.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/submit_dialog.dart';
 import 'package:sat_east_client/shared/widgets/question_view/practice_feedback.dart';
@@ -53,6 +56,9 @@ class QuestionView extends StatelessWidget {
     this.submitLabel = 'Submit quiz',
     this.onReview,
     this.examBarTrailing,
+    this.leaveLabel,
+    this.locked = false,
+    this.sidePanel,
   });
 
   final bool showNavigation;
@@ -64,8 +70,20 @@ class QuestionView extends StatelessWidget {
   /// built-in navigator and submit dialog (the mock exam).
   final VoidCallback? onReview;
 
+  /// Quiz mode: when set, the exam bar shows a leave control with this label
+  /// that calls [onBack].
+  final String? leaveLabel;
+
+  /// Blocks the question and footer while a submit runs. The header, with
+  /// its leave control, stays usable.
+  final bool locked;
+
   /// Quiz mode: an extra action at the end of the exam bar.
   final Widget? examBarTrailing;
+
+  /// Quiz mode: a panel beside the question, under the exam bar. It sits
+  /// inside the keyboard shortcuts, so they keep working while it has focus.
+  final Widget? sidePanel;
   final String title;
   final QuestionData question;
   final QuestionViewMode mode;
@@ -88,6 +106,16 @@ class QuestionView extends StatelessWidget {
   final VoidCallback? onToggleTimer;
   final Widget Function(BuildContext, String path)? figureBuilder;
 
+  VoidCallback? get _checkAction {
+    final current = mode;
+    return current is PracticeMode &&
+            current.choicesInteractive &&
+            answer.hasAnswer &&
+            !_repeatsMiss(current.feedback)
+        ? onCheck
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return ProtectedContent(
@@ -100,31 +128,103 @@ class QuestionView extends StatelessWidget {
           final layout = AppLayout.forWidth(
             constraints.maxWidth - gutters.horizontal,
           );
+          final labels = switch (question.kind) {
+            McqKind(:final choices) => [for (final c in choices) c.label],
+            SprKind() => const <String>[],
+          };
+          final next = mode.forwardAction(onNext);
+          final prev = mode.backAction(onPrev);
+          final mark = mode.markAction(onMark);
+          final primary = showNavigation ? _checkAction ?? next : null;
+          final keyboardUi =
+              showNavigation && QuestionShortcuts.supportsKeyboardUi(context);
+          final help = keyboardUi
+              ? QuestionShortcutsHelp.forActions(
+                  choiceCount: labels.length,
+                  canSelect: onSelect != null,
+                  canEliminate: onEliminate != null,
+                  canMark: onMark != null,
+                  canGoBack: onPrev != null,
+                  canGoNext: onNext != null,
+                  typedAnswer: question.kind is SprKind,
+                  primaryLabel: switch (mode) {
+                    PracticeMode() when onCheck != null =>
+                      onNext != null ? 'Check, then Next' : 'Check',
+                    _ when onNext != null => 'Next',
+                    _ => null,
+                  },
+                )
+              : null;
+          final body = _animatedBody(
+            context,
+            layout,
+            gutters,
+            autofocusSpr: keyboardUi,
+            onSprSubmitted: primary == null
+                ? null
+                : () {
+                    // The web text input action can echo a hardware Enter.
+                    final keyboard = HardwareKeyboard.instance;
+                    if (keyboard.isLogicalKeyPressed(
+                          LogicalKeyboardKey.enter,
+                        ) ||
+                        keyboard.isLogicalKeyPressed(
+                          LogicalKeyboardKey.numpadEnter,
+                        )) {
+                      return;
+                    }
+                    if (context.mounted &&
+                        QuestionShortcuts.acceptsInput(context)) {
+                      primary();
+                    }
+                  },
+          );
           Widget fixed(Widget child) => Padding(padding: gutters, child: child);
           return QuestionShortcuts(
-            labels: switch (question.kind) {
-              McqKind(:final choices) => [for (final c in choices) c.label],
-              SprKind() => const <String>[],
-            },
+            labels: labels,
             choicesInteractive: mode.choicesInteractive,
             onSelect: onSelect,
             onEliminate: onEliminate,
-            onMark: mode.markAction(onMark),
-            onPrev: mode.backAction(onPrev),
-            onNext: mode.forwardAction(onNext),
+            onMark: mark,
+            onPrev: prev,
+            onNext: next,
+            onPrimary: primary,
             child: Column(
               children: [
-                if (showNavigation) fixed(_header(context, layout)),
+                if (showNavigation) fixed(_header(context, layout, help)),
                 if (mode is PracticeMode && showNavigation)
                   Expanded(
                     child: PracticeQuestionLayout(
-                      body: _animatedBody(context, layout, gutters),
-                      dock: fixed(_footer(context, layout)),
+                      questionId: question.id,
+                      body: body,
+                      dock: (revealFeedback) =>
+                          fixed(_footer(context, layout, revealFeedback)),
                     ),
                   )
                 else ...[
-                  Expanded(child: _animatedBody(context, layout, gutters)),
-                  if (showNavigation) fixed(_footer(context, layout)),
+                  Expanded(
+                    // Always a row in a quiz, so opening the panel does not
+                    // remount the question.
+                    child: mode is QuizMode
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: AbsorbPointer(
+                                  absorbing: locked,
+                                  child: body,
+                                ),
+                              ),
+                              ?sidePanel,
+                            ],
+                          )
+                        : body,
+                  ),
+                  if (showNavigation)
+                    AbsorbPointer(
+                      absorbing: locked,
+                      child: fixed(_footer(context, layout)),
+                    ),
                 ],
               ],
             ),
@@ -137,17 +237,24 @@ class QuestionView extends StatelessWidget {
   Widget _animatedBody(
     BuildContext context,
     AppLayout layout,
-    EdgeInsets gutters,
-  ) => _QuestionBodyTransition(
+    EdgeInsets gutters, {
+    required bool autofocusSpr,
+    required VoidCallback? onSprSubmitted,
+  }) => _QuestionBodyTransition(
     questionId: question.id,
     duration: AppMotion.resolve(context, AppMotion.enter),
     child: KeyedSubtree(
       key: ValueKey(question.id),
-      child: _bodyWithPanel(layout, gutters),
+      child: _bodyWithPanel(layout, gutters, autofocusSpr, onSprSubmitted),
     ),
   );
 
-  Widget _bodyWithPanel(AppLayout layout, EdgeInsets gutters) {
+  Widget _bodyWithPanel(
+    AppLayout layout,
+    EdgeInsets gutters,
+    bool autofocusSpr,
+    VoidCallback? onSprSubmitted,
+  ) {
     final hasPanel = mode is HomeworkMode && layout != AppLayout.compact;
     final body = _withReport(
       QuestionBody(
@@ -159,6 +266,9 @@ class QuestionView extends StatelessWidget {
         onEliminate: onEliminate,
         onRestore: onRestore,
         onSprChanged: onSprChanged,
+        onSprSubmitted: onSprSubmitted,
+        autofocusSpr: autofocusSpr && onSprChanged != null,
+        dockOverlapsBody: onReport == null,
         onMark: onMark,
         figureBuilder: figureBuilder,
         showInlineFeedback: !showNavigation,
@@ -233,69 +343,82 @@ class QuestionView extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context, AppLayout layout) => switch (mode) {
-    PracticeMode(
-      :final rep,
-      :final repTarget,
-      :final outcomes,
-      :final progressLabel,
-      :final modeLabel,
-    ) =>
-      QuestionHeader(
-        title: title,
-        modeLabel: modeLabel,
-        practice: true,
-        progressLabel:
-            progressLabel ??
-            'Rep $rep of $repTarget — Quiz unlocks at $repTarget',
-        done: rep - 1,
-        total: repTarget,
-        current: rep - 1,
-        outcomes: outcomes,
-        onBack: onBack,
-      ),
-    HomeworkMode(
-      :final index,
-      :final total,
-      :final answered,
-      :final saveStatus,
-    ) =>
-      QuestionHeader(
-        title: title,
-        modeLabel: 'Homework · $total questions',
-        progressLabel: '${answered.length} of $total answered',
-        done: answered.length,
-        total: total,
-        current: index,
-        onBack: onBack,
-        trailing: SaveStatusLabel(status: saveStatus, onRetry: onRetrySave),
-      ),
-    final QuizMode quiz => Column(
-      children: [
-        ExamBar(
-          title: title,
-          shortTitle: quiz.title,
-          subtitle: '${quiz.total} questions',
-          remaining: quiz.remaining,
-          timeBudget: quiz.timeBudget,
-          warning: quiz.isWarning,
-          timerHidden: quiz.timerHidden,
-          compact: layout == AppLayout.compact,
-          onToggleTimer: onToggleTimer,
-          trailing: examBarTrailing,
-        ),
-        if (quiz.showsWarningBanner)
-          ExamWarningBanner(
-            warnAt: quiz.warnAt,
-            onReviewMarked: quiz.marked.isEmpty
-                ? null
-                : () => _openNavigator(context, layout, quiz),
+  Widget _header(BuildContext context, AppLayout layout, Widget? help) =>
+      switch (mode) {
+        PracticeMode(
+          :final rep,
+          :final repTarget,
+          :final outcomes,
+          :final progressLabel,
+          :final modeLabel,
+        ) =>
+          QuestionHeader(
+            title: title,
+            modeLabel: modeLabel,
+            practice: true,
+            progressLabel: progressLabel ?? 'Rep $rep of $repTarget',
+            done: rep - 1,
+            total: repTarget,
+            current: rep - 1,
+            outcomes: outcomes,
+            onBack: onBack,
+            trailing: help,
           ),
-      ],
-    ),
-  };
+        HomeworkMode(
+          :final index,
+          :final total,
+          :final answered,
+          :final saveStatus,
+        ) =>
+          QuestionHeader(
+            title: title,
+            modeLabel: 'Homework · $total questions',
+            progressLabel: '${answered.length} of $total answered',
+            done: answered.length,
+            total: total,
+            current: index,
+            onBack: onBack,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SaveStatusLabel(status: saveStatus, onRetry: onRetrySave),
+                ?help,
+              ],
+            ),
+          ),
+        final QuizMode quiz => Column(
+          children: [
+            ExamBar(
+              title: title,
+              shortTitle: quiz.title,
+              subtitle: '${quiz.total} questions',
+              remaining: quiz.remaining,
+              timeBudget: quiz.timeBudget,
+              warning: quiz.isWarning,
+              timerHidden: quiz.timerHidden,
+              compact: layout == AppLayout.compact,
+              onToggleTimer: onToggleTimer,
+              trailing: examBarTrailing,
+              shortcutsHelp: help,
+              leaveLabel: leaveLabel,
+              onLeave: onBack,
+            ),
+            if (quiz.showsWarningBanner)
+              ExamWarningBanner(
+                warnAt: quiz.warnAt,
+                onReviewMarked: locked || quiz.marked.isEmpty
+                    ? null
+                    : () => _openNavigator(context, layout, quiz),
+              ),
+          ],
+        ),
+      };
 
-  Widget _footer(BuildContext context, AppLayout layout) {
+  Widget _footer(
+    BuildContext context,
+    AppLayout layout, [
+    VoidCallback? revealFeedback,
+  ]) {
     final theme = Theme.of(context);
     final style = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -322,16 +445,20 @@ class QuestionView extends StatelessWidget {
         :final noteAuthor,
       ):
         final done = feedback is Correct || feedback is Revealed;
-        final checkEnabled =
-            onCheck != null && answer.hasAnswer && !_repeatsMiss(feedback);
+        final checkEnabled = _checkAction != null;
         final blockedByMiss = feedback is FirstMiss && !checkEnabled;
         return FeedbackDock(
           key: ValueKey('dock-${question.id}'),
           feedback: feedback,
           author: noteAuthor,
-          onCheck: checkEnabled ? onCheck : null,
+          onCheck: _checkAction,
           actions: [
             ?leading,
+            if (revealFeedback != null)
+              TextButton(
+                onPressed: revealFeedback,
+                child: Text(done ? 'See worked example' : 'See hint'),
+              ),
             if (blockedByMiss && layout != AppLayout.compact)
               Text(
                 'Pick another answer',

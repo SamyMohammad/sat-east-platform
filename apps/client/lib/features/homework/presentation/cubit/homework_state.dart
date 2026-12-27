@@ -20,10 +20,13 @@ final class HomeworkFailed extends HomeworkState {
 }
 
 final class HomeworkSubmitted extends HomeworkState {
-  const HomeworkSubmitted(this.report);
+  const HomeworkSubmitted(this.report, {this.title});
   final HomeworkReport report;
+
+  /// The session title, so the report can name the topic.
+  final String? title;
   @override
-  List<Object?> get props => [report];
+  List<Object?> get props => [report, title];
 }
 
 final class HomeworkRunning extends HomeworkState {

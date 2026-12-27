@@ -122,7 +122,7 @@ void main() {
       find.bySemanticsLabel('2 of 6 reps correct on the first try'),
       findsOneWidget,
     );
-    expect(find.text('Rep 4 of 6 \u2014 Quiz unlocks at 6'), findsOneWidget);
+    expect(find.text('Rep 4 of 6'), findsOneWidget);
     semantics.dispose();
   });
 

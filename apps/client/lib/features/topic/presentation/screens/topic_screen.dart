@@ -144,6 +144,7 @@ class _TopicViewState extends State<TopicView> with WidgetsBindingObserver {
                         onReport: (attemptId) => unawaited(
                           context.push<void>(
                             AppRoutes.attemptReview(attemptId),
+                            extra: title ?? topic.title,
                           ),
                         ),
                         onNextTopic: (next) => context.go(

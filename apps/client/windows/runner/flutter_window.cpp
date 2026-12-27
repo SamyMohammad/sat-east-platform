@@ -6,10 +6,19 @@
 
 #include <flutter/encodable_value.h>
 
+namespace {
+
+constexpr UINT_PTR kStartupShowTimer = 1;
+constexpr UINT kStartupShowDelayMs = 1000;
+
+}  // namespace
+
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+  Destroy();
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -30,9 +39,11 @@ bool FlutterWindow::OnCreate() {
   RegisterChannels();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
-  });
+  if (!SetTimer(GetHandle(), kStartupShowTimer, kStartupShowDelayMs, nullptr)) {
+    Show();
+  }
+  flutter_controller_->engine()->SetNextFrameCallback(
+      [this]() { ShowAfterStartup(); });
 
   // Flutter can complete the first frame before the "show window" callback is
   // registered. The following call ensures a frame is pending to ensure the
@@ -42,7 +53,16 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::ShowAfterStartup() {
+  if (const HWND hwnd = GetHandle()) {
+    KillTimer(hwnd, kStartupShowTimer);
+    Show();
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  KillTimer(GetHandle(), kStartupShowTimer);
+  SetThreadExecutionState(ES_CONTINUOUS);
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -50,24 +70,41 @@ void FlutterWindow::OnDestroy() {
   Win32Window::OnDestroy();
 }
 
+void FlutterWindow::SavePlacement() {
+  if (borderless_by_us_) {
+    WritePlacement(saved_normal_bounds_,
+                   saved_placement_.showCmd == SW_SHOWMAXIMIZED);
+  } else {
+    Win32Window::SavePlacement();
+  }
+}
+
 LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Session end must bypass cancelable app exits, even if a prompt is open.
+  if (message == WM_QUERYENDSESSION) return TRUE;
+  if (message == WM_ENDSESSION) {
+    if (wparam) Destroy();
+    return 0;
+  }
+  if (message == WM_TIMER && wparam == kStartupShowTimer) {
+    ShowAfterStartup();
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
-    if (result) {
+    if (result && message != WM_DESTROY) {
       return *result;
     }
-  }
-
-  switch (message) {
-    case WM_FONTCHANGE:
+    if (message == WM_FONTCHANGE) {
       flutter_controller_->engine()->ReloadSystemFonts();
-      break;
+    }
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
@@ -127,10 +164,8 @@ void FlutterWindow::RegisterChannels() {
         result->Success(flutter::EncodableValue(affinity));
       });
 
-  // Full screen for the video player. The answer is the state the window is
-  // really in, so the Dart side never claims a state that was not reached.
-  // Capture protection is a window property of its own: nothing here touches
-  // SetWindowDisplayAffinity.
+  // Window controls are independent of capture protection. Full screen returns
+  // the actual window state so Dart can stay in sync.
   window_channel_ =
       std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
           messenger, "sat/window",
@@ -139,16 +174,57 @@ void FlutterWindow::RegisterChannels() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
-        if (call.method_name() != "setFullScreen") {
-          result->NotImplemented();
+        const auto* arguments = call.arguments();
+        const auto* enable = std::get_if<bool>(arguments);
+        if (call.method_name() == "restore") {
+          // A close question must be seen: un-minimise and come forward.
+          const HWND hwnd = GetHandle();
+          if (::IsIconic(hwnd)) {
+            ::ShowWindow(hwnd, SW_RESTORE);
+          }
+          ::SetForegroundWindow(hwnd);
+          result->Success();
           return;
         }
-        const auto* enable = std::get_if<bool>(call.arguments());
-        if (enable == nullptr) {
-          result->Error("bad_arguments", "setFullScreen expects a bool");
+        if (call.method_name() == "setFullScreen") {
+          if (enable == nullptr) {
+            result->Error("bad_arguments", "setFullScreen expects a bool");
+            return;
+          }
+          result->Success(flutter::EncodableValue(SetFullScreen(*enable)));
           return;
         }
-        result->Success(flutter::EncodableValue(SetFullScreen(*enable)));
+        if (call.method_name() == "setTitleBarDark") {
+          if (enable == nullptr && arguments && !arguments->IsNull()) {
+            result->Error("bad_arguments",
+                          "setTitleBarDark expects a bool or null");
+            return;
+          }
+          const auto dark = enable ? std::optional<bool>(*enable) : std::nullopt;
+          if (!SetTitleBarDark(dark)) {
+            result->Error("title_bar_theme_failed",
+                          "DwmSetWindowAttribute failed");
+            return;
+          }
+          result->Success();
+          return;
+        }
+        if (call.method_name() == "setKeepAwake") {
+          if (enable == nullptr) {
+            result->Error("bad_arguments", "setKeepAwake expects a bool");
+            return;
+          }
+          const EXECUTION_STATE state =
+              *enable ? ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
+                      : ES_CONTINUOUS;
+          if (SetThreadExecutionState(state) == 0) {
+            result->Error("keep_awake_failed", "SetThreadExecutionState failed");
+            return;
+          }
+          result->Success();
+          return;
+        }
+        result->NotImplemented();
       });
 }
 
@@ -206,6 +282,7 @@ bool FlutterWindow::SetFullScreen(bool enable) {
         SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
     if (moved && IsFullScreen()) {
       saved_placement_ = placement;
+      saved_normal_bounds_ = NormalBoundsInScreen(placement, info);
       saved_style_ = style;
       borderless_by_us_ = true;
       return true;

@@ -67,17 +67,17 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark |
 | S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download |
 | S-18 | Practice setup | Subtopic + difficulty filters |
-| S-19 | Question player (practice mode) | Immediate feedback, hint, explanation, Ask AI |
-| S-20 | Homework player | Navigator, autosave, submit confirm |
-| S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
-| S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and shows Back to topic. |
+| S-19 | Question player (practice mode) | Immediate feedback with links to off-screen hints or worked examples. Close and load errors lead back to the topic. The summary’s primary See next step action opens the topic, where step availability is shown. |
+| S-20 | Homework player | Navigator, autosave, submit confirm; Mark for review in the question header; choices can be crossed out (not restored on reopening: the start call does not return them) |
+| S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers. The report lists incorrect or unanswered questions first, marks the chosen and correct choices on the choices themselves, and names the topic when the caller knew it. The report sits under the capture cover and watermark |
+| S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and the shell header; Leave quiz in the exam bar, Back and section changes ask before leaving a running quiz, as does closing the Windows window. Choices can be crossed out (saved with the answers, not restored on reopening). The result shows its actions directly under the score (after a fail, Review answers is primary); on windows under 800px high the pass band is compact and the fail illustration is dropped; the skill tip links to the topic practice. |
 | S-23 | Quiz failed → review set | Opened from the topic's Quiz step (Start / Continue review): the practice question flow on the missed skills, resumes at the first unanswered question, ends with a link back to the topic, which shows when the retake opens |
 | S-24 | Skills / analytics | Weekly mastery out of 100 with a labelled quiz pass mark, and missed answers as a share of attempts. Topic rows and skills with a known topic open that topic; locked topics are never linked or offered for practice. Practice actions open practice when progress confirms access. On wide pages, Weekly mastery and All skills sit beside the main content, with Topics in two columns below. |
 | S-25 | Mistake notebook | Filter by topic/skill, re-attempt |
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |
 | S-27 | Mock hub | Mock list, plan, score history, log official score. A finished form shows "View report" (opens S-31) |
-| S-28 | Mock pre-exam | Rules, tools tour, Back to Mock Exams in the shell header. |
-| S-29 | **Exam screen (Bluebook-style)** | See 08 §4. Built (MCK-01): `/mock-exams/run/:groupId`, shared `QuestionView`, review page, reference sheet, leave guard |
+| S-28 | Mock pre-exam | Rules, tools tour, Back to Mock Exams in the shell header. Says there is no built-in calculator yet, names the reference sheet and, where there is a keyboard UI, lists the shortcuts |
+| S-29 | **Exam screen (Bluebook-style)** | See 08 §4. Built (MCK-01): `/mock-exams/run/:groupId`, shared `QuestionView`, review page, reference sheet, Leave in the exam bar, leave guard (also on Windows close during a module). From 1000px wide the reference sheet is a non-modal side panel under the exam bar (Esc or Close returns focus to Reference); narrower windows keep the sheet or dialog, two columns where they fit |
 | S-30 | Module break / transition | Built (MCK-01): gap view with server-synced countdown |
 | S-31 | Mock score report | Range, domains, time analysis, drill set CTA. Basic report built (MCK-04) on the run route `/mock-exams/run/:groupId`, also reopened from the hub: range, route, per module, per domain and per skill, then every question wrong-first with key and explanation; time chart, marked list and drill set still open |
 | S-32 | Live sessions | Upcoming (local time) + recordings |
@@ -113,3 +113,5 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 - Tablet (600–1024 px): two-pane where useful (navigator + question).
 - Laptop (≥ 1024 px): exam screen mirrors Bluebook split layout; teacher area designed for this size first.
 - Exam screen on phone: allowed but shows a warning recommending tablet/laptop.
+- Windows restores the last window bounds and maximized state if the title bar is still reachable, fitting the bounds to the current monitor's work area. The default is a centered 1280 × 720 logical window fitted to the work area. It starts maximized if the work area is narrower than 1300 or shorter than 740 logical pixels. The window appears after about one second if the first Flutter frame is delayed.
+- A Windows close request can be cancelled by a screen that registers an exit guard. Windows shutdown and sign-out proceed without confirmation.

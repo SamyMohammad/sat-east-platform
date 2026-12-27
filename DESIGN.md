@@ -451,7 +451,7 @@ The spec draft listed different values for tertiary ink, correct, incorrect and 
 **Character:** Lexend's wide, open forms read well at small sizes and suit long practice sessions. Semibold (600) labels and titles over regular (400) body give hierarchy without heavy contrast.
 
 ### Hierarchy
-- **Display score** (400, 57px): quiz result score only. `displaySmall` (36px) is used for the practice summary figure.
+- **Display score** (400, 57px) is for quiz results. Practice uses `displaySmall` (36px) for the first-try score and makes See next step the primary summary action. The result actions sit directly under it.
 - **Headline** (600, 32 / 28 / 24px): screen greeting and course page title / screen titles / card titles (`headlineSmall` on `CourseCard`).
 - **Title** (600, 22 / 16 / 14px): section heads, list-row titles, dock verdict. The shell wordmark name is `titleSmall` at 700.
 - **Stem** (`AppType.stem`, 500, 22px desktop; `stemCompact` 19px phone, line height 1.5, tracking -1%): question stems only.
@@ -513,9 +513,10 @@ Reuse before building. Everything below lives in `apps/client/lib/shared/widgets
 
 ### QuestionView + FeedbackDock (signature)
 One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionViewMode`). New question surfaces add a mode; they never fork the widget.
-- **Anatomy:** header with close, segmented progress (6px, 4px gaps) and a tabular count. Then a skill line + difficulty chip above the stem, then choices or the SPR input/keypad, then the hint and worked-example panels.
-- **The Check moment:** the sticky dock holds a full-width Check on compact and a right-aligned Check (180px min) on wider screens. On verdict, the dock tints from `background` to the verdict wash (320ms, emphasized). The verdict row rises in with an icon and "Correct" / "Not quite" (title size at weight 700) in a `liveRegion`. The teacher's line follows on the warm panel. Dock actions are re-themed so the primary button takes the verdict colour.
-- **Exam bar:** quiz and mock use the deep-navy `exam-bar` header with a tabular timer. At the warning threshold the clock turns `exam-bar-warning` with a single soft pulse.
+- **Anatomy:** header with close, segmented progress (6px, 4px gaps) and a tabular set count. A skill line and difficulty chip precede the stem, answer controls and feedback panels. Below 760px tall, the body uses 16px top padding. A static More below cue follows the body’s scroll position.
+- **The Check moment:** the sticky dock holds a full-width Check on compact and a right-aligned Check (180px min) on wider screens. On verdict, the dock takes on the verdict colour and announces “Correct” or “Not quite” in a `liveRegion`. A misconception note sits with its hint. The dock offers See hint or See worked example when that panel is off screen.
+- **Keyboard:** the header always offers shortcut help on desktop and wide web. A visible typed-answer field receives focus when a question opens and can regain it after Check if the question stays editable. Enter checks or advances when available. Assessment submission requires its own control.
+- **Exam bar:** quiz and mock use the deep-navy `exam-bar` header with a tabular timer and, at its start, the one Leave control (icon with tooltip on phones, text on wide). At the warning threshold the clock turns `exam-bar-warning` with a single soft pulse.
 
 ### Brand mark (`BrandMark`)
 - The AE monogram as SVG (`flutter_svg`), 32px tall by default (about 1.21:1). Light theme renders `assets/brand/logo-mark.svg` (navy A and swoosh, Steel Blue `#6A98C2` E and lower swoosh); dark renders `logo-mark-reverse.svg` (white A and swoosh, Baby Blue E and lower swoosh). The files are copies of `apps/landing/assets/`, which is the source of truth.
@@ -544,10 +545,10 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 
 ### Navigation (`app_shell/`)
 - `surface` sidebar/rail/bottom bar. The selected sidebar item uses a borderless `brand-wash` pill. The rail and bottom bar use a `raised` pill with a `line` border. All use a brand icon and an ink label at weight 700. Unselected items use `ink-secondary`. Keyboard focus uses the 3px `brand-line` ring and a 12% `brand-line` wash.
-- Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`).
+- Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`). The Windows title bar follows this choice. System uses the Windows app theme.
 
 ### Band surface (`BandSurface`)
-The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, offset -1px) and a soft radial glow (`bandGlow`, 560px, centred 100px in from the right edge and 20px down). Text on it uses `bandInk` / `bandInk2`, accents use `bandAccent`. Graph-paper appears only inside the band, plus a faint `tintGrid` on page heads (course map, skills). Never on cards, lists or the question area.
+The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, offset -1px) and a soft radial glow (`bandGlow`, 560px, centred 100px in from the right edge and 20px down). Text on it uses `bandInk` / `bandInk2`, accents use `bandAccent`. Graph-paper appears only inside the band, plus a faint `tintGrid` on page heads (course map, skills). Never on cards, lists or the question area. On windows under 800px high the quiz-pass band is compact (about 200px: 16px vertical padding, an 80px visual).
 
 ### Rising curve (`RisingCurveProgress`)
 The landing hero's rising curve as a progress meter: solid to the fraction (`bandAccent` on the band, `rail` on a surface), dashed remainder, a dot at the fraction. It draws once from 0 to the fraction and renders the end state under reduced motion. The meaning goes in the `semanticLabel` ("9 of 40 topics passed") and in text beside it.

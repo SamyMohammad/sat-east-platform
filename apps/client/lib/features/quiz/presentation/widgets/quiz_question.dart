@@ -33,61 +33,63 @@ class QuizQuestionView extends StatelessWidget {
       final cubit = context.read<QuizCubit>();
       final session = state.session;
       final question = session.questions[state.index];
-      return AbsorbPointer(
-        absorbing: state.submitting,
-        child: QuestionView(
-          title: session.title,
-          question: QuestionData(
-            id: question.id,
-            label: QuizCopy.question(state.index),
-            stemMd: question.stemMd,
-            kind: switch (question.kind) {
-              QuizKind.mcq => McqKind([
-                for (final choice in question.choices)
-                  ChoiceData(label: choice.label, md: choice.bodyMd),
-              ]),
-              QuizKind.spr => const SprKind(),
-            },
-            difficulty: switch (question.difficulty) {
-              'E' => QuestionDifficulty.easy,
-              'M' => QuestionDifficulty.medium,
-              'H' => QuestionDifficulty.hard,
-              _ => null,
-            },
-          ),
-          mode: QuizMode(
-            title: session.title,
-            index: state.index,
-            total: session.questions.length,
-            remaining: state.remaining,
-            timeBudget: session.timeLimit,
-            warnAt: session.warnAt,
-            timerHidden: state.timerHidden,
-            answered: quizAnsweredIndices(state),
-            marked: {
-              for (var i = 0; i < session.questions.length; i++)
-                if (state.marked.contains(session.questions[i].id)) i,
-            },
-          ),
-          answer: AnswerState(
-            selected: question.kind == QuizKind.mcq
-                ? state.answers[question.id]
-                : null,
-            sprText: question.kind == QuizKind.spr
-                ? state.answers[question.id] ?? ''
-                : '',
-            marked: state.marked.contains(question.id),
-          ),
-          onBack: () => context.go(AppRoutes.topic(topicId)),
-          onSelect: state.submitting ? null : cubit.select,
-          onSprChanged: state.submitting ? null : cubit.sprChanged,
-          onMark: state.submitting ? null : cubit.toggleMark,
-          onJumpTo: state.submitting ? null : cubit.goTo,
-          onNext: state.submitting ? null : cubit.next,
-          onPrev: state.submitting ? null : cubit.prev,
-          onToggleTimer: cubit.toggleTimer,
-          onSubmit: state.submitting ? null : () => unawaited(cubit.submit()),
+      return QuestionView(
+        locked: state.submitting,
+        title: session.title,
+        question: QuestionData(
+          id: question.id,
+          label: QuizCopy.question(state.index),
+          stemMd: question.stemMd,
+          kind: switch (question.kind) {
+            QuizKind.mcq => McqKind([
+              for (final choice in question.choices)
+                ChoiceData(label: choice.label, md: choice.bodyMd),
+            ]),
+            QuizKind.spr => const SprKind(),
+          },
+          difficulty: switch (question.difficulty) {
+            'E' => QuestionDifficulty.easy,
+            'M' => QuestionDifficulty.medium,
+            'H' => QuestionDifficulty.hard,
+            _ => null,
+          },
         ),
+        mode: QuizMode(
+          title: session.title,
+          index: state.index,
+          total: session.questions.length,
+          remaining: state.remaining,
+          timeBudget: session.timeLimit,
+          warnAt: session.warnAt,
+          timerHidden: state.timerHidden,
+          answered: quizAnsweredIndices(state),
+          marked: {
+            for (var i = 0; i < session.questions.length; i++)
+              if (state.marked.contains(session.questions[i].id)) i,
+          },
+        ),
+        answer: AnswerState(
+          selected: question.kind == QuizKind.mcq
+              ? state.answers[question.id]
+              : null,
+          sprText: question.kind == QuizKind.spr
+              ? state.answers[question.id] ?? ''
+              : '',
+          marked: state.marked.contains(question.id),
+          eliminated: state.eliminated[question.id] ?? const {},
+        ),
+        onBack: () => context.go(AppRoutes.topic(topicId)),
+        leaveLabel: QuizCopy.leaveQuiz,
+        onSelect: state.submitting ? null : cubit.select,
+        onSprChanged: state.submitting ? null : cubit.sprChanged,
+        onMark: state.submitting ? null : cubit.toggleMark,
+        onEliminate: state.submitting ? null : cubit.toggleEliminate,
+        onRestore: state.submitting ? null : cubit.toggleEliminate,
+        onJumpTo: state.submitting ? null : cubit.goTo,
+        onNext: state.submitting ? null : cubit.next,
+        onPrev: state.submitting ? null : cubit.prev,
+        onToggleTimer: cubit.toggleTimer,
+        onSubmit: state.submitting ? null : () => unawaited(cubit.submit()),
       );
     },
   );

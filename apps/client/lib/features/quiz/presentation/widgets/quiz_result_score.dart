@@ -81,18 +81,18 @@ class _QuizResultScoreState extends State<QuizResultScore>
             final value = _score.value == 1
                 ? report.scorePct
                 : (report.scorePct * _score.value).floorToDouble();
-            final number = value == value.truncateToDouble()
-                ? value.toInt().toString()
-                : value.toString();
             return Semantics(
               label: QuizCopy.score(
                 report.scoreRaw,
                 report.scoreTotal,
                 report.scorePct,
+                report.passMark,
               ),
               child: ExcludeSemantics(
                 child: Text(
-                  '$number%',
+                  _score.value == 1
+                      ? QuizCopy.percent(report.scorePct, report.passMark)
+                      : '${value.toInt()}%',
                   key: const ValueKey('quiz-score'),
                   style: AppType.numeralLarge.copyWith(color: colors.ink),
                 ),

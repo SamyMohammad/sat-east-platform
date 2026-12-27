@@ -3,6 +3,8 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
+
 #include "resource.h"
 
 namespace {
@@ -21,6 +23,17 @@ constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 // Smallest client area, in logical pixels (360 is the narrowest layout).
 constexpr int kMinClientWidth = 360;
 constexpr int kMinClientHeight = 640;
+constexpr wchar_t kPlacementValue[] = L"Placement";
+
+struct StoredPlacement {
+  RECT normal_bounds;
+  LONG maximized;
+};
+
+struct TitleBarCheck {
+  RECT bounds;
+  bool visible = false;
+};
 
 /// Registry key for app theme preference.
 ///
@@ -35,10 +48,67 @@ static int g_active_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
-// Scale helper to convert logical scaler values to physical using passed in
-// scale factor
-int Scale(int source, double scale_factor) {
-  return static_cast<int>(source * scale_factor);
+BOOL CALLBACK CheckTitleBar(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
+  auto& check = *reinterpret_cast<TitleBarCheck*>(data);
+  MONITORINFO info = {sizeof(MONITORINFO)};
+  if (!GetMonitorInfo(monitor, &info)) return TRUE;
+
+  const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+  const int frame = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) +
+                    GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+  RECT caption = check.bounds;
+  caption.left += frame;
+  caption.top += frame;
+  // Exclude the system buttons at the trailing edge of the title bar.
+  caption.right -= MulDiv(144, dpi, 96);
+  caption.bottom = std::min<LONG>(
+      caption.bottom, caption.top + GetSystemMetricsForDpi(SM_CYCAPTION, dpi));
+  RECT visible;
+  check.visible = IntersectRect(&visible, &caption, &info.rcWork) &&
+                  visible.right - visible.left >= MulDiv(64, dpi, 96) &&
+                  visible.bottom - visible.top >= MulDiv(12, dpi, 96);
+  return check.visible ? FALSE : TRUE;
+}
+
+bool IsValidNormalBounds(const RECT& rect) {
+  // Reject corrupt coordinates before doing arithmetic or calling Win32.
+  constexpr LONG kCoordinateLimit = 1 << 20;
+  constexpr LONG kSizeLimit = 65535;
+  return rect.left >= -kCoordinateLimit && rect.top >= -kCoordinateLimit &&
+         rect.right <= kCoordinateLimit && rect.bottom <= kCoordinateLimit &&
+         rect.left < rect.right && rect.top < rect.bottom &&
+         rect.right - rect.left <= kSizeLimit &&
+         rect.bottom - rect.top <= kSizeLimit;
+}
+
+std::optional<StoredPlacement> ReadPlacement(const std::wstring& key) {
+  StoredPlacement placement{};
+  DWORD size = sizeof(placement);
+  if (RegGetValueW(HKEY_CURRENT_USER, key.c_str(), kPlacementValue,
+                   RRF_RT_REG_BINARY, nullptr, &placement, &size) !=
+          ERROR_SUCCESS ||
+      size != sizeof(placement) ||
+      (placement.maximized != 0 && placement.maximized != 1) ||
+      !IsValidNormalBounds(placement.normal_bounds)) {
+    return std::nullopt;
+  }
+  TitleBarCheck check{placement.normal_bounds};
+  EnumDisplayMonitors(nullptr, nullptr, CheckTitleBar,
+                      reinterpret_cast<LPARAM>(&check));
+  return check.visible ? std::optional<StoredPlacement>(placement) : std::nullopt;
+}
+
+RECT FitBoundsToWorkArea(const RECT& bounds, RECT work, LONG border) {
+  // Keep the caption inside the work area and allow the invisible resize
+  // border to sit outside the other three edges.
+  work.left -= border;
+  work.right += border;
+  work.bottom += border;
+  const LONG width = std::min(bounds.right - bounds.left, work.right - work.left);
+  const LONG height = std::min(bounds.bottom - bounds.top, work.bottom - work.top);
+  const LONG left = std::clamp(bounds.left, work.left, work.right - width);
+  const LONG top = std::clamp(bounds.top, work.top, work.bottom - height);
+  return {left, top, left + width, top + height};
 }
 
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
@@ -124,37 +194,70 @@ Win32Window::~Win32Window() {
   Destroy();
 }
 
-bool Win32Window::Create(const std::wstring& title,
-                         const Point& origin,
-                         const Size& size) {
+bool Win32Window::Create(const std::wstring& title, const Size& size) {
   Destroy();
 
+  placement_key_ = L"Software\\Elmenshawy\\" + title + L"\\Window";
+  shown_ = false;
+  RECT bounds;
+  if (const auto saved = ReadPlacement(placement_key_)) {
+    bounds = saved->normal_bounds;
+    const HMONITOR monitor = MonitorFromRect(&bounds, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info = {sizeof(MONITORINFO)};
+    if (GetMonitorInfo(monitor, &info)) {
+      const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+      const LONG border = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) +
+                          GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      bounds = FitBoundsToWorkArea(bounds, info.rcWork, border);
+    }
+    maximized_ = saved->maximized != 0;
+  } else {
+    const HMONITOR monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO info = {sizeof(MONITORINFO)};
+    if (!GetMonitorInfo(monitor, &info)) return false;
+
+    const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+    const RECT& work = info.rcWork;
+    const LONG work_width = work.right - work.left;
+    const LONG work_height = work.bottom - work.top;
+    const LONG width = std::min<LONG>(work_width, MulDiv(size.width, dpi, 96));
+    const LONG height = std::min<LONG>(work_height, MulDiv(size.height, dpi, 96));
+    const LONG left = work.left + (work_width - width) / 2;
+    const LONG top = work.top + (work_height - height) / 2;
+    bounds = {left, top, left + width, top + height};
+    maximized_ = work_width < MulDiv(1300, dpi, 96) ||
+                 work_height < MulDiv(740, dpi, 96);
+  }
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
-
-  const POINT target_point = {static_cast<LONG>(origin.x),
-                              static_cast<LONG>(origin.y)};
-  HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  double scale_factor = dpi / 96.0;
-
+  const bool start_maximized = maximized_;
   HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
-      nullptr, nullptr, GetModuleHandle(nullptr), this);
+      window_class, title.c_str(), WS_OVERLAPPEDWINDOW, bounds.left, bounds.top,
+      bounds.right - bounds.left, bounds.bottom - bounds.top, nullptr, nullptr,
+      GetModuleHandle(nullptr), this);
 
   if (!window) {
     return false;
   }
 
+  maximized_ = start_maximized;
   UpdateTheme(window);
 
-  return OnCreate();
+  placement_ready_ = OnCreate();
+  return placement_ready_;
 }
 
-bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+void Win32Window::Show() {
+  if (shown_ || !window_handle_) return;
+  shown_ = true;
+  const bool maximize = maximized_;
+  const int command = maximize ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  ShowWindow(window_handle_, command);
+  // A launcher's STARTUPINFO can override the first ShowWindow command.
+  if (!IsWindowVisible(window_handle_) || IsIconic(window_handle_) ||
+      (IsZoomed(window_handle_) != FALSE) != maximize) {
+    ShowWindow(window_handle_, command);
+  }
 }
 
 // static
@@ -184,8 +287,11 @@ Win32Window::MessageHandler(HWND hwnd,
                             LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      if (placement_ready_) SavePlacement();
+      placement_ready_ = false;
+      OnDestroy();
       window_handle_ = nullptr;
-      Destroy();
+      child_content_ = nullptr;
       if (quit_on_close_) {
         PostQuitMessage(0);
       }
@@ -194,7 +300,9 @@ Win32Window::MessageHandler(HWND hwnd,
     case WM_GETMINMAXINFO: {
       // Smallest supported layout: 360 x 640 logical px of client area. The
       // frame is added at the window's own DPI, so it holds on every monitor.
-      const UINT dpi = GetDpiForWindow(hwnd);
+      const HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      UINT dpi = GetDpiForWindow(hwnd);
+      if (dpi == 0) dpi = FlutterDesktopGetDpiForMonitor(monitor);
       RECT frame = {0, 0, MulDiv(kMinClientWidth, dpi, 96),
                     MulDiv(kMinClientHeight, dpi, 96)};
       AdjustWindowRectExForDpi(
@@ -203,6 +311,14 @@ Win32Window::MessageHandler(HWND hwnd,
       auto info = reinterpret_cast<MINMAXINFO*>(lparam);
       info->ptMinTrackSize.x = frame.right - frame.left;
       info->ptMinTrackSize.y = frame.bottom - frame.top;
+      MONITORINFO monitor_info = {sizeof(MONITORINFO)};
+      if (GetMonitorInfo(monitor, &monitor_info)) {
+        const RECT& work = monitor_info.rcWork;
+        info->ptMinTrackSize.x =
+            std::min(info->ptMinTrackSize.x, work.right - work.left);
+        info->ptMinTrackSize.y =
+            std::min(info->ptMinTrackSize.y, work.bottom - work.top);
+      }
       return 0;
     }
 
@@ -217,6 +333,9 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
     }
     case WM_SIZE: {
+      if (shown_ && (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED)) {
+        maximized_ = wparam == SIZE_MAXIMIZED;
+      }
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.
@@ -233,19 +352,18 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
 
     case WM_DWMCOLORIZATIONCOLORCHANGED:
+    case WM_THEMECHANGED:
+    case WM_SETTINGCHANGE:
       UpdateTheme(hwnd);
-      return 0;
+      break;
   }
 
-  return DefWindowProc(window_handle_, message, wparam, lparam);
+  return DefWindowProc(hwnd, message, wparam, lparam);
 }
 
 void Win32Window::Destroy() {
-  OnDestroy();
-
   if (window_handle_) {
     DestroyWindow(window_handle_);
-    window_handle_ = nullptr;
   }
   if (g_active_window_count == 0) {
     WindowClassRegistrar::GetInstance()->UnregisterWindowClass();
@@ -291,17 +409,54 @@ void Win32Window::OnDestroy() {
   // No-op; provided for subclasses.
 }
 
-void Win32Window::UpdateTheme(HWND const window) {
-  DWORD light_mode;
-  DWORD light_mode_size = sizeof(light_mode);
-  LSTATUS result = RegGetValue(HKEY_CURRENT_USER, kGetPreferredBrightnessRegKey,
-                               kGetPreferredBrightnessRegValue,
-                               RRF_RT_REG_DWORD, nullptr, &light_mode,
-                               &light_mode_size);
+bool Win32Window::SetTitleBarDark(std::optional<bool> dark) {
+  title_bar_dark_ = dark;
+  return UpdateTheme(window_handle_);
+}
 
-  if (result == ERROR_SUCCESS) {
-    BOOL enable_dark_mode = light_mode == 0;
-    DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                          &enable_dark_mode, sizeof(enable_dark_mode));
+bool Win32Window::UpdateTheme(HWND window) {
+  BOOL enable_dark_mode = FALSE;
+  if (title_bar_dark_.has_value()) {
+    enable_dark_mode = *title_bar_dark_ ? TRUE : FALSE;
+  } else {
+    DWORD light_mode = 1;
+    DWORD size = sizeof(light_mode);
+    if (RegGetValueW(HKEY_CURRENT_USER, kGetPreferredBrightnessRegKey,
+                     kGetPreferredBrightnessRegValue, RRF_RT_REG_DWORD,
+                     nullptr, &light_mode, &size) == ERROR_SUCCESS) {
+      enable_dark_mode = light_mode == 0;
+    }
+  }
+  return SUCCEEDED(DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                                         &enable_dark_mode,
+                                         sizeof(enable_dark_mode)));
+}
+
+RECT Win32Window::NormalBoundsInScreen(const WINDOWPLACEMENT& placement,
+                                       const MONITORINFO& monitor) {
+  RECT bounds = placement.rcNormalPosition;
+  OffsetRect(&bounds, monitor.rcWork.left - monitor.rcMonitor.left,
+             monitor.rcWork.top - monitor.rcMonitor.top);
+  return bounds;
+}
+
+void Win32Window::SavePlacement() {
+  WINDOWPLACEMENT placement = {sizeof(WINDOWPLACEMENT)};
+  MONITORINFO monitor = {sizeof(MONITORINFO)};
+  if (GetWindowPlacement(window_handle_, &placement) &&
+      GetMonitorInfo(MonitorFromWindow(window_handle_, MONITOR_DEFAULTTONEAREST),
+                     &monitor)) {
+    const bool maximized = placement.showCmd == SW_SHOWMAXIMIZED ||
+                           ((!shown_ || IsIconic(window_handle_)) && maximized_);
+    WritePlacement(NormalBoundsInScreen(placement, monitor), maximized);
+  }
+}
+
+void Win32Window::WritePlacement(const RECT& normal_bounds, bool maximized) {
+  if (!IsValidNormalBounds(normal_bounds)) return;
+  const StoredPlacement placement{normal_bounds, maximized ? 1L : 0L};
+  if (RegSetKeyValueW(HKEY_CURRENT_USER, placement_key_.c_str(), kPlacementValue,
+                      REG_BINARY, &placement, sizeof(placement)) != ERROR_SUCCESS) {
+    OutputDebugStringW(L"Unable to save window placement.\n");
   }
 }

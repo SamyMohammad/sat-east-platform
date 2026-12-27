@@ -310,7 +310,7 @@ class HomeworkCubit extends Cubit<HomeworkState> {
         _ticks = null;
         if (cancel != null) await cancel;
         if (!isClosed && generation == _generation) {
-          emit(HomeworkSubmitted(value));
+          emit(HomeworkSubmitted(value, title: current.session.title));
         }
     }
   }

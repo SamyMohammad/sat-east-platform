@@ -17,12 +17,16 @@ class MockFormCard extends StatelessWidget {
     super.key,
     this.onAction,
     this.busy = false,
+    this.blockedReason,
   });
 
   final MockHubForm form;
   final int passedTopics;
   final VoidCallback? onAction;
   final bool busy;
+
+  /// Why an available form has no Start button.
+  final String? blockedReason;
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +64,9 @@ class MockFormCard extends StatelessWidget {
                 AppChip(label: label, icon: icon),
               ],
             ),
-            if (form.state == MockFormState.locked)
+            if (form.state == MockFormState.locked || blockedReason != null)
               Text(
-                MockCopy.unlockHint(form.need, passedTopics),
+                blockedReason ?? MockCopy.unlockHint(form.need, passedTopics),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: context.appColors.inkSecondary,
                 ),

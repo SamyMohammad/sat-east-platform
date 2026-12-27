@@ -6,9 +6,14 @@ import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 
 /// One-line pointer at the weakest skill of the attempt.
 class QuizSkillTip extends StatelessWidget {
-  const QuizSkillTip({required this.skillName, super.key});
+  const QuizSkillTip({
+    required this.skillName,
+    required this.onPractise,
+    super.key,
+  });
 
   final String skillName;
+  final VoidCallback onPractise;
 
   @override
   Widget build(BuildContext context) {
@@ -24,20 +29,35 @@ class QuizSkillTip extends StatelessWidget {
           horizontal: AppSpace.s4,
           vertical: AppSpace.s3,
         ),
-        child: Text.rich(
-          TextSpan(
-            children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpace.s1,
+          children: [
+            Text.rich(
               TextSpan(
-                text: QuizCopy.tipLead,
-                style: TextStyle(
-                  color: colors.ink,
-                  fontWeight: FontWeight.w600,
-                ),
+                children: [
+                  TextSpan(
+                    text: QuizCopy.tipLead,
+                    style: TextStyle(
+                      color: colors.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  TextSpan(text: QuizCopy.tip(skillName)),
+                ],
               ),
-              TextSpan(text: QuizCopy.tip(skillName)),
-            ],
-          ),
-          style: style?.copyWith(color: colors.inkSecondary),
+              style: style?.copyWith(color: colors.inkSecondary),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: const Size.square(AppSize.touchTarget),
+                alignment: AlignmentDirectional.centerStart,
+              ),
+              onPressed: onPractise,
+              child: const Text(QuizCopy.practiseTopic),
+            ),
+          ],
         ),
       ),
     );

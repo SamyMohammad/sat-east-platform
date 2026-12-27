@@ -3,8 +3,7 @@
 
 #include <windows.h>
 
-#include <functional>
-#include <memory>
+#include <optional>
 #include <string>
 
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
@@ -12,32 +11,21 @@
 // rendering and input handling
 class Win32Window {
  public:
-  struct Point {
-    unsigned int x;
-    unsigned int y;
-    Point(unsigned int x, unsigned int y) : x(x), y(y) {}
-  };
-
   struct Size {
-    unsigned int width;
-    unsigned int height;
-    Size(unsigned int width, unsigned int height)
-        : width(width), height(height) {}
+    int width;
+    int height;
+    Size(int width, int height) : width(width), height(height) {}
   };
 
   Win32Window();
   virtual ~Win32Window();
 
-  // Creates a win32 window with |title| that is positioned and sized using
-  // |origin| and |size|. New windows are created on the default monitor. Window
-  // sizes are specified to the OS in physical pixels, hence to ensure a
-  // consistent size this function will scale the inputted width and height as
-  // as appropriate for the default monitor. The window is invisible until
-  // |Show| is called. Returns true if the window was created successfully.
-  bool Create(const std::wstring& title, const Point& origin, const Size& size);
+  // Creates a hidden window using its saved placement or a centered default
+  // of |size| logical pixels, fitted to the primary monitor's work area.
+  bool Create(const std::wstring& title, const Size& size);
 
-  // Show the current window. Returns true if the window was successfully shown.
-  bool Show();
+  // Shows the window once, using its initial maximized state.
+  void Show();
 
   // Release OS resources associated with window.
   void Destroy();
@@ -64,12 +52,19 @@ class Win32Window {
                                  WPARAM const wparam,
                                  LPARAM const lparam) noexcept;
 
-  // Called when CreateAndShow is called, allowing subclass window-related
+  // Called when Create is called, allowing subclass window-related
   // setup. Subclasses should return false if setup fails.
   virtual bool OnCreate();
 
-  // Called when Destroy is called.
+  // Called during WM_DESTROY, while the window handle is still valid.
   virtual void OnDestroy();
+
+  bool SetTitleBarDark(std::optional<bool> dark);
+
+  virtual void SavePlacement();
+  void WritePlacement(const RECT& normal_bounds, bool maximized);
+  static RECT NormalBoundsInScreen(const WINDOWPLACEMENT& placement,
+                                   const MONITORINFO& monitor);
 
  private:
   friend class WindowClassRegistrar;
@@ -87,10 +82,14 @@ class Win32Window {
   // Retrieves a class instance pointer for |window|
   static Win32Window* GetThisFromHandle(HWND const window) noexcept;
 
-  // Update the window frame's theme to match the system theme.
-  static void UpdateTheme(HWND const window);
+  bool UpdateTheme(HWND window);
 
   bool quit_on_close_ = false;
+  bool placement_ready_ = false;
+  bool shown_ = false;
+  bool maximized_ = false;
+  std::wstring placement_key_;
+  std::optional<bool> title_bar_dark_;
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

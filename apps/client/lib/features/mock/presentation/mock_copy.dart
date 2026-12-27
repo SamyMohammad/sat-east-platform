@@ -1,5 +1,6 @@
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/presentation/learning_copy.dart';
+import 'package:sat_east_client/shared/widgets/grouped_review.dart';
 
 /// English copy for the student mock exam screens.
 abstract final class MockCopy {
@@ -21,6 +22,7 @@ abstract final class MockCopy {
   static const retry = 'Retry';
 
   static String formTitle(int k) => 'Mock exam $k';
+  static String finishFirst(int k) => 'Finish ${formTitle(k)} first';
 
   static String unlockHint(int need, int passed) => need == 1
       ? 'Pass 1 topic to unlock. You have passed $passed.'
@@ -28,6 +30,9 @@ abstract final class MockCopy {
 
   static const preExamTitle = 'Before you start';
   static const preExamIntro = 'This mock follows the real test format.';
+  static const noCalculatorRule =
+      'There is no built-in calculator yet. Have your own ready, or open one '
+      'in another window; your exam stays open.';
   static const preExamRules = [
     'Two modules, 22 questions and 35 minutes each.',
     'The timer does not pause, even if you leave the page.',
@@ -35,18 +40,19 @@ abstract final class MockCopy {
     'There is a short break between the modules.',
     'Your second module depends on how you do in the first.',
     'You will see an estimated score range at the end.',
+    noCalculatorRule,
+    'A reference sheet with the formulas is in the exam bar.',
   ];
+  static const shortcutsHeading = 'Keyboard shortcuts';
+  static const closeReferenceShortcut = 'Esc: Close the reference sheet';
   static const phoneBanner =
       'A laptop or tablet works best for a full-length mock exam.';
   static const startModule1 = 'Start module 1';
 
   // Exam.
-  static const leaveButton = 'Leave';
+  static const String leaveButton = LearningCopy.leave;
   static const leaveTitle = 'Leave the exam?';
-  static const leaveBody =
-      'The clock keeps running while you are away. You can resume from the '
-      'mock exams page until time runs out.';
-  static const keepGoing = 'Keep going';
+  static const String keepGoing = LearningCopy.keepGoing;
   static const reference = 'Reference';
   static const referenceTitle = 'Reference sheet';
   static const close = 'Close';
@@ -58,7 +64,9 @@ abstract final class MockCopy {
   static const submitError = "Couldn't submit this module. Try again.";
   static const retrySubmit = 'Retry submit';
   static const backToHub = 'Back to mock exams';
-  static const reportTitle = 'Mock exam report';
+  static String reportTitle(int? k) =>
+      k == null ? 'Mock exam report' : '${formTitle(k)} report';
+  static String inModule(int n, String line) => 'In module $n: $line';
   static const reportLoading = 'Loading your report';
   static const viewReport = 'View report';
   static const estimatedScore = 'Estimated score';
@@ -73,7 +81,7 @@ abstract final class MockCopy {
   static const gapCountdown = 'Module 2 starts in';
   static const gapStart = 'Start module 2 now';
   static const reviewIntro =
-      'Tap a question to go back to it. You cannot return to this module '
+      'Select a question to go back to it. You cannot return to this module '
       'after you submit.';
 
   static String moduleCorrect(int n, int correct) =>
@@ -87,8 +95,8 @@ abstract final class MockCopy {
     _ => 'Module 2 was chosen from your Module 1 result.',
   };
 
-  static String missedHeading(int n) => 'Incorrect or unanswered ($n)';
-  static String correctHeading(int n) => 'Correct ($n)';
+  static String missedHeading(int n) => GroupedReviewCopy.missed(n);
+  static String correctHeading(int n) => GroupedReviewCopy.correct(n);
   static String reportQuestion(int moduleNo, int number) =>
       'Module $moduleNo \u00b7 Question $number';
   static String question(int index) => 'Question ${index + 1}';

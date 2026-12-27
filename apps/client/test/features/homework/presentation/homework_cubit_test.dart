@@ -125,7 +125,10 @@ void main() {
       flight.complete(const Success(SaveOutcome.saved));
       await submitting;
       expect(repo.submitted, ['hw1']);
-      expect(cubit.state, const HomeworkSubmitted(homeworkReport));
+      expect(
+        cubit.state,
+        const HomeworkSubmitted(homeworkReport, title: 'Homework 1.1'),
+      );
       expect(repo.saves.single.answer, 'A');
     },
   );
@@ -160,8 +163,14 @@ void main() {
 
     expect(repo.submitted, ['hw1']);
     expect(repo.saves, hasLength(1));
-    expect(cubit.state, const HomeworkSubmitted(homeworkReport));
-    expect(states.last, const HomeworkSubmitted(homeworkReport));
+    expect(
+      cubit.state,
+      const HomeworkSubmitted(homeworkReport, title: 'Homework 1.1'),
+    );
+    expect(
+      states.last,
+      const HomeworkSubmitted(homeworkReport, title: 'Homework 1.1'),
+    );
   });
   test('PRC-02: errors preserve codes and map to English copy', () async {
     repo.startResult = const Failure(AppError(ErrorCodes.practiceNeeded));

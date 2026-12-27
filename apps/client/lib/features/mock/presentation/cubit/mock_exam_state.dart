@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
 
@@ -34,6 +35,9 @@ final class MockExamModule extends MockExamState {
     this.timerHidden = false,
     this.reviewOpen = false,
     this.submitting = false,
+    this.unsaved = false,
+    this.lost = LateAnswers.none,
+    this.lostModuleNo = 1,
     this.saveError,
     this.submitError,
   });
@@ -49,6 +53,13 @@ final class MockExamModule extends MockExamState {
   final bool timerHidden;
   final bool reviewOpen;
   final bool submitting;
+
+  /// A change is still waiting for the server (or in flight).
+  final bool unsaved;
+
+  /// Answers of an earlier module not shown on a break screen (MISS-01).
+  final LateAnswers lost;
+  final int lostModuleNo;
   final AppError? saveError;
   final AppError? submitError;
 
@@ -61,6 +72,7 @@ final class MockExamModule extends MockExamState {
     bool? timerHidden,
     bool? reviewOpen,
     bool? submitting,
+    bool? unsaved,
     AppError? saveError,
     AppError? submitError,
     bool clearSaveError = false,
@@ -75,6 +87,9 @@ final class MockExamModule extends MockExamState {
     timerHidden: timerHidden ?? this.timerHidden,
     reviewOpen: reviewOpen ?? this.reviewOpen,
     submitting: submitting ?? this.submitting,
+    unsaved: unsaved ?? this.unsaved,
+    lost: lost,
+    lostModuleNo: lostModuleNo,
     saveError: clearSaveError ? null : saveError ?? this.saveError,
     submitError: clearSubmitError ? null : submitError ?? this.submitError,
   );
@@ -90,6 +105,9 @@ final class MockExamModule extends MockExamState {
     timerHidden,
     reviewOpen,
     submitting,
+    unsaved,
+    lost,
+    lostModuleNo,
     saveError,
     submitError,
   ];
@@ -103,6 +121,7 @@ final class MockExamGap extends MockExamState {
     required this.remaining,
     this.startingModule2 = false,
     this.error,
+    this.lost = LateAnswers.none,
   });
 
   final String groupId;
@@ -112,6 +131,9 @@ final class MockExamGap extends MockExamState {
 
   /// The last failed attempt to start module 2.
   final AppError? error;
+
+  /// Answers of the module just ended that never arrived (MISS-01).
+  final LateAnswers lost;
 
   MockExamGap copyWith({
     Duration? remaining,
@@ -124,6 +146,7 @@ final class MockExamGap extends MockExamState {
     remaining: remaining ?? this.remaining,
     startingModule2: startingModule2 ?? this.startingModule2,
     error: clearError ? null : error ?? this.error,
+    lost: lost,
   );
 
   @override
@@ -133,6 +156,7 @@ final class MockExamGap extends MockExamState {
     remaining,
     startingModule2,
     error,
+    lost,
   ];
 }
 
@@ -143,14 +167,26 @@ final class MockExamFinished extends MockExamState {
     required this.resultId,
     this.result,
     this.resultError,
+    this.lost = LateAnswers.none,
+    this.lostModuleNo = 2,
   });
 
   final String resultId;
   final MockResult? result;
   final AppError? resultError;
 
+  /// Answers of module [lostModuleNo] that were never confirmed (MISS-01).
+  final LateAnswers lost;
+  final int lostModuleNo;
+
   bool get loading => result == null && resultError == null;
 
   @override
-  List<Object?> get props => [resultId, result, resultError];
+  List<Object?> get props => [
+    resultId,
+    result,
+    resultError,
+    lost,
+    lostModuleNo,
+  ];
 }

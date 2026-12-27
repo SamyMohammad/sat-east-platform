@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -12,7 +13,10 @@ import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 
 class QuizNotices extends StatelessWidget {
-  const QuizNotices({super.key});
+  const QuizNotices({required this.onBackToTopic, super.key});
+
+  /// Leaves without asking: saving has stopped for good.
+  final VoidCallback onBackToTopic;
 
   @override
   Widget build(BuildContext context) =>
@@ -35,6 +39,12 @@ class QuizNotices extends StatelessWidget {
                     ? QuizCopy.saveStopped
                     : QuizCopy.notSaved,
                 kind: AppBannerKind.offline,
+                actionLabel: flags.$1 == ErrorCodes.invalidInput
+                    ? LearningCopy.backToTopic
+                    : null,
+                onAction: flags.$1 == ErrorCodes.invalidInput
+                    ? onBackToTopic
+                    : null,
               ),
             if (flags.$2 && !flags.$3)
               AppBanner(

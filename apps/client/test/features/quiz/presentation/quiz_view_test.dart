@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -14,6 +15,7 @@ import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_screen.dart';
@@ -31,6 +33,14 @@ void main() {
   testWidgets('PRC-03: loading shows the shared skeleton', (tester) async {
     await _pump(tester, _cubit(const QuizLoading()));
     expect(find.byType(AppSkeleton), findsOneWidget);
+  });
+
+  testWidgets('PRC-03: the quiz can cross out a choice', (tester) async {
+    final cubit = _cubit(_running());
+    await _pump(tester, cubit);
+    await tester.ensureVisible(find.byTooltip('Cross out choice A'));
+    await tester.tap(find.byTooltip('Cross out choice A'));
+    verify(() => cubit.toggleEliminate('A')).called(1);
   });
 
   testWidgets('MCK-01: the quiz still submits with "Submit quiz"', (
@@ -321,6 +331,28 @@ void main() {
     expect(find.text("Time's up. Linear equations submitted."), findsOneWidget);
   });
 
+  testWidgets('MCK-01: the time-up dialog says what never arrived', (
+    tester,
+  ) async {
+    final stream = StreamController<QuizState>();
+    addTearDown(stream.close);
+    await _pump(tester, _cubit(_running(), stream: stream.stream));
+    stream.add(_running().copyWith(remaining: Duration.zero, submitting: true));
+    await tester.pump();
+    stream.add(
+      const QuizSubmitted(
+        _passed,
+        lost: LateAnswers(saved: 5, notArrived: 2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('We could not confirm 2 answers'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('submitted automatically'), findsOneWidget);
+  });
+
   testWidgets('PRC-03: submitting disables answer interactions', (
     tester,
   ) async {
@@ -331,6 +363,16 @@ void main() {
     expect(view.onMark, isNull);
     expect(view.onJumpTo, isNull);
     expect(view.onSubmit, isNull);
+  });
+
+  testWidgets('PRC-03: Leave quiz works while a submit is running', (
+    tester,
+  ) async {
+    await _pump(tester, _cubit(_running().copyWith(submitting: true)));
+    await tester.tap(find.byTooltip(QuizCopy.leaveQuiz));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Topic destination'), findsOneWidget);
   });
 
   testWidgets('PRC-03: blank and null answers stay unanswered in navigator', (

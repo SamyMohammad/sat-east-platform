@@ -350,6 +350,21 @@ void main() {
     });
   }
 
+  testWidgets('PRC-01: failed practice can return to the topic', (
+    tester,
+  ) async {
+    final router = await _pump(
+      tester,
+      _cubit(const PracticeFailed(AppError(ErrorCodes.network))),
+    );
+    await tester.tap(find.text('Back to topic'));
+    await tester.pumpAndSettle();
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/courses/topics/topic-1',
+    );
+  });
+
   testWidgets('PRC-01: retry starts the current topic', (tester) async {
     final cubit = _cubit(const PracticeFailed(AppError(ErrorCodes.network)));
     await _pump(tester, cubit);
@@ -369,12 +384,15 @@ void main() {
     verify(cubit.check).called(1);
   });
 
-  testWidgets('PRC-01: app bar back returns to courses', (tester) async {
+  testWidgets('PRC-01: app bar back returns to the topic', (tester) async {
     final router = await _pump(tester, _cubit(_progress()));
     _question(tester).onBack!();
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/courses');
-    expect(find.text('Course map'), findsOneWidget);
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/courses/topics/topic-1',
+    );
+    expect(find.text('Topic destination'), findsOneWidget);
   });
 
   testWidgets('PRC-01: failed second check keeps hint and revised answer', (
@@ -406,12 +424,15 @@ void main() {
     final cubit = _cubit(const PracticeSummary(correctFirstTry: 2, total: 3));
     await _pump(tester, cubit);
     expect(find.text('Practice complete'), findsOneWidget);
-    expect(find.text('You got 2 of 3 right on the first try.'), findsOneWidget);
+    expect(
+      find.text('Your topic shows what’s open and what’s left to do.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Practice more'));
     verify(cubit.practiceMore).called(1);
   });
 
-  testWidgets('PRC-03: summary Back to topic returns to the current topic', (
+  testWidgets('PRC-03: summary See next step returns to the current topic', (
     tester,
   ) async {
     final router = await _pump(
@@ -420,7 +441,7 @@ void main() {
     );
     expect(find.text('Practice more'), findsOneWidget);
     expect(find.text('Back to course'), findsOneWidget);
-    await tester.tap(find.text('Back to topic'));
+    await tester.tap(find.text('See next step'));
     await tester.pumpAndSettle();
     expect(
       router.routeInformationProvider.value.uri.path,

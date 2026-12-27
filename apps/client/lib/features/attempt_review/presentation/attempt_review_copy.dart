@@ -4,6 +4,10 @@ import 'package:sat_east_client/core/presentation/learning_copy.dart';
 
 abstract final class AttemptReviewCopy {
   static const title = 'Attempt report';
+
+  /// Names the topic when the caller knew it.
+  static String titleFor(String? topicTitle) =>
+      topicTitle == null ? title : '$title \u00b7 $topicTitle';
   static const retry = 'Retry';
   static const back = 'Back';
   static const hidden = 'Pass the topic quiz to see keys and explanations.';

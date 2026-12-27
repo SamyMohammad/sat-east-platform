@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/window/windows_window.dart';
@@ -22,8 +23,34 @@ void main() {
   });
 
   tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_channel, null);
+  });
+
+  test('STUDY-11: Windows sends each keep-awake state to the runner', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    reply = () => null;
+    final window = WindowsWindow();
+    await window.setKeepAwake(enabled: true);
+    await window.setKeepAwake(enabled: false);
+    expect(calls.map((call) => call.method), ['setKeepAwake', 'setKeepAwake']);
+    expect(calls.map((call) => call.arguments), [true, false]);
+  });
+
+  test('MCK-01: restore is sent to the Windows runner only', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    reply = () => null;
+    await WindowsWindow().restore();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await WindowsWindow().restore();
+    expect(calls.map((call) => call.method), ['restore']);
+  });
+
+  test('STUDY-11: Android keep-awake is a no-op', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await WindowsWindow().setKeepAwake(enabled: true);
+    expect(calls, isEmpty);
   });
 
   test(

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_gap_view.dart';
@@ -49,6 +51,20 @@ void main() {
     await tester.pump();
     expect(find.text('04:04'), findsOneWidget);
     expect(find.text('04:05'), findsNothing);
+  });
+
+  testWidgets('MCK-01: the break says which answers never arrived', (
+    tester,
+  ) async {
+    const lost = LateAnswers(saved: 5, notArrived: 2);
+    final state = MockExamGap(
+      groupId: fakeGroupId,
+      gapUntil: fixtureServerNow,
+      remaining: const Duration(minutes: 4),
+      lost: lost,
+    );
+    await pumpExamWidget(tester, fakeExamCubit(state), const MockGapView());
+    expect(find.text(LearningCopy.lateAnswers(lost)!), findsOneWidget);
   });
 
   testWidgets('MCK-01: Start module 2 now calls the cubit', (tester) async {

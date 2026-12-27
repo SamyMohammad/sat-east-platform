@@ -54,7 +54,13 @@ ShellChrome shellChromeFor(String path) {
   return ShellChrome(
     back: backTarget(path),
     showHeader: switch (segments) {
-      ['courses', 'topics', _, 'practice' || 'homework' || 'review'] ||
+      // The quiz's exam bar has its own leave control.
+      [
+        'courses',
+        'topics',
+        _,
+        'practice' || 'homework' || 'review' || 'quiz',
+      ] ||
       ['courses', 'topics', _, 'quiz', 'result'] ||
       ['courses', 'topics', _, 'video' || 'notes', _] ||
       ['courses', 'attempts', _, 'review'] ||
