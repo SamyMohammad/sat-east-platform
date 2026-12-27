@@ -23,8 +23,9 @@ import '../../../core/router/fake_course_map_cubit.dart';
 import '../../../core/router/fake_skills_cubit.dart';
 
 class _Timer implements Timer {
-  _Timer(this.callback);
+  _Timer(this.callback, this.period);
   final void Function(Timer) callback;
+  final Duration period;
   @override
   bool isActive = true;
   @override
@@ -53,6 +54,7 @@ class _Engine implements VideoEngine, FullscreenVideoEngine {
   );
   final attached = <VideoPlayback>[];
   final rates = <double>[];
+  final volumes = <double>[];
   final seeks = <double>[];
   int plays = 0;
   int pauses = 0;
@@ -91,6 +93,8 @@ class _Engine implements VideoEngine, FullscreenVideoEngine {
   void seek(double s) => seeks.add(s);
   @override
   void setRate(double r) => rates.add(r);
+  @override
+  void setVolume(double v) => volumes.add(v);
   @override
   Future<bool> requestFullscreen() async {
     if (fullscreenFails) throw StateError('Fullscreen refused');
@@ -224,8 +228,8 @@ void main() {
     engine = _Engine();
     timers = [];
     now = DateTime.utc(2026, 10, 25);
-    Timer periodic(Duration _, void Function(Timer) callback) {
-      final timer = _Timer(callback);
+    Timer periodic(Duration period, void Function(Timer) callback) {
+      final timer = _Timer(callback, period);
       timers.add(timer);
       return timer;
     }
@@ -502,13 +506,223 @@ void main() {
     await _drain();
     expect(cubit.state, isA<VideoPlayerReady>());
   });
-  test('LRN-02: progress failure is surfaced', () async {
-    repo.progress = const Failure(AppError('network'));
-    await load();
-    advance();
-    tick();
-    await _drain();
-    expect((cubit.state as VideoPlayerError).code, 'network');
+  group('LRN-02: a failed progress save', () {
+    const offline = Failure<({int pct, bool done})>(AppError('network'));
+
+    /// Fires the live timers of one period: 15 s heartbeat, 45 s grace,
+    /// anything else is the backoff.
+    void fire(int seconds) {
+      for (final timer in timers.toList()) {
+        if (timer.period == Duration(seconds: seconds)) timer.fire();
+      }
+    }
+
+    List<(int, int)> sent() => [
+      for (final save in repo.saves) (save.$2.fromS, save.$2.toS),
+    ];
+
+    VideoPlayerReady ready() => cubit.state as VideoPlayerReady;
+
+    void watch(int from, int to) {
+      for (var s = from; s <= to; s++) {
+        engine.positions.add(s.toDouble());
+      }
+    }
+
+    Future<void> failFirstHeartbeat() async {
+      repo.onSave = (_) => offline;
+      await load();
+      engine.statuses.add(EngineStatus.playing);
+      advance();
+      fire(15);
+      await _drain();
+    }
+
+    test('keeps playing, retries and clears the notice', () async {
+      await failFirstHeartbeat();
+      expect(ready().saveFailed, isTrue);
+      expect(engine.pauses, 0);
+
+      repo.onSave = null;
+      fire(2);
+      await _drain();
+
+      expect(ready().saveFailed, isFalse);
+      expect(sent(), [(12, 26), (12, 26)]);
+    });
+
+    test('keeps every span, one save at a time, none counted twice', () async {
+      await failFirstHeartbeat();
+      watch(27, 40);
+      fire(15);
+      await _drain();
+      // The heartbeat during the backoff only queues.
+      expect(repo.saves, hasLength(1));
+
+      fire(2);
+      await _drain();
+      expect(sent(), [(12, 26), (12, 26)]);
+
+      repo.onSave = null;
+      fire(4);
+      await _drain();
+
+      expect(sent(), [(12, 26), (12, 26), (12, 26), (26, 40)]);
+    });
+
+    test('backs off 2, 4, 8 and then one heartbeat', () async {
+      await failFirstHeartbeat();
+      for (final seconds in [2, 4, 8, 15]) {
+        final retry = timers.lastWhere(
+          (t) => t.isActive && t.period.inSeconds != 45,
+        );
+        if (seconds != 15) {
+          expect(retry.period.inSeconds, seconds);
+          retry.fire();
+          await _drain();
+        }
+      }
+      expect(
+        timers.where((t) => t.isActive && t.period.inSeconds == 45),
+        hasLength(1),
+      );
+    });
+
+    test('stops with the error when three heartbeats pass', () async {
+      await failFirstHeartbeat();
+
+      fire(45);
+      await _drain();
+
+      expect((cubit.state as VideoPlayerError).code, 'network');
+      expect(engine.pauses, greaterThan(0));
+      expect(timers.every((timer) => !timer.isActive), isTrue);
+    });
+
+    test('a success ends the grace period', () async {
+      await failFirstHeartbeat();
+      repo.onSave = null;
+      fire(2);
+      await _drain();
+
+      fire(45);
+
+      expect(cubit.state, isA<VideoPlayerReady>());
+    });
+
+    for (final code in [
+      'playback_superseded',
+      'access_expired',
+      'not_enrolled',
+      'device_revoked',
+      'not_authenticated',
+      'forbidden',
+    ]) {
+      test('stops at once on $code, also after a network failure', () async {
+        await failFirstHeartbeat();
+        repo.onSave = (_) => Failure(AppError(code));
+
+        fire(2);
+        await _drain();
+
+        expect((cubit.state as VideoPlayerError).code, code);
+        expect(timers.every((timer) => !timer.isActive), isTrue);
+        await cubit.close();
+        expect(repo.saves, hasLength(2));
+      });
+    }
+
+    test('close during a pending retry sends what is left once', () async {
+      await failFirstHeartbeat();
+      watch(27, 40);
+      repo.onSave = null;
+
+      await cubit.close();
+
+      expect(sent(), [(12, 26), (12, 26), (26, 40)]);
+      expect(repo.saveSessions, ['s1', 's1', 's1']);
+      expect(timers.every((timer) => !timer.isActive), isTrue);
+    });
+
+    test('close while still offline tries once and finishes', () async {
+      await failFirstHeartbeat();
+      watch(27, 40);
+
+      await cubit.close();
+
+      expect(sent(), [(12, 26), (12, 26)]);
+    });
+
+    test('pause and seek during a retry queue without sending', () async {
+      await failFirstHeartbeat();
+      watch(27, 30);
+      cubit.seek(90);
+      watch(90, 95);
+      await cubit.togglePlay();
+      engine.statuses.add(EngineStatus.paused);
+      await _drain();
+      expect(repo.saves, hasLength(1));
+
+      repo.onSave = null;
+      fire(2);
+      await _drain();
+
+      expect(sent(), [(12, 26), (12, 26), (26, 30), (90, 95)]);
+    });
+
+    test('Retry restores position, speed, playing and the spans', () async {
+      await failFirstHeartbeat();
+      cubit.setRate(1.5);
+      watch(27, 40);
+      fire(45);
+      await _drain();
+      repo.onSave = null;
+      final plays = engine.plays;
+
+      await cubit.retry();
+      await _drain();
+
+      expect(repo.requestSessions, [null, 's1']);
+      expect(engine.attached.last.resumeS, 40);
+      expect(ready().rate, 1.5);
+      expect(ready().saveFailed, isFalse);
+      expect(engine.rates.last, 1.5);
+      expect(engine.plays, plays + 1);
+      expect(sent().sublist(1).toSet(), {(12, 26), (26, 40)});
+    });
+
+    test('a Retry that fails keeps the place for the next one', () async {
+      await failFirstHeartbeat();
+      fire(45);
+      await _drain();
+      repo.playback = const Failure(AppError('network'));
+      await cubit.retry();
+      repo
+        ..playback = Success(_grant('s1'))
+        ..onSave = null;
+
+      await cubit.retry();
+      await _drain();
+
+      expect(engine.attached.last.resumeS, 26);
+      expect(repo.requestSessions, [null, 's1', 's1']);
+      expect(sent().last, (12, 26));
+    });
+
+    test('spans still waiting move to the renewed session', () async {
+      await failFirstHeartbeat();
+      fire(45);
+      await _drain();
+      repo
+        ..playback = Success(_grant('s9'))
+        ..onSave = (session) =>
+            session == 's9' ? const Success((pct: 80, done: false)) : offline;
+
+      await cubit.retry();
+      await _drain();
+
+      expect(repo.saveSessions.last, 's9');
+    });
   });
   test(
     'LRN-02: close flushes once, disposes and stops later timer work',
@@ -606,16 +820,72 @@ void main() {
       ]);
     },
   );
-  test('LRN-02: rate accepts exact supported speeds and ignores two', () async {
+  test('LRN-02: rate accepts the six speeds and ignores others', () async {
     await load();
-    cubit
-      ..setRate(1.25)
-      ..setRate(1.5)
-      ..setRate(1)
-      ..setRate(2);
-    expect(engine.rates, [1.25, 1.5, 1]);
+    [0.75, 1.25, 1.5, 1.75, 2.0, 1.0, 3.0, 0.5].forEach(cubit.setRate);
+    expect(engine.rates, [0.75, 1.25, 1.5, 1.75, 2, 1]);
     expect((cubit.state as VideoPlayerReady).rate, 1);
   });
+  test('LRN-02: speed and volume carry to the next video', () async {
+    await load();
+    cubit
+      ..setRate(1.75)
+      ..setVolume(0.4);
+    engine.rates.clear();
+    engine.volumes.clear();
+
+    await cubit.load('w');
+
+    final ready = cubit.state as VideoPlayerReady;
+    expect((ready.rate, ready.volume), (1.75, 0.4));
+    expect(engine.rates, [1.75]);
+    expect(engine.volumes, [0.4]);
+  });
+  test('LRN-02: mute silences and unmute restores the volume', () async {
+    await load();
+    cubit
+      ..setVolume(0.4)
+      ..toggleMute();
+    expect((cubit.state as VideoPlayerReady).muted, isTrue);
+    cubit.toggleMute();
+    expect(engine.volumes, [0.4, 0, 0.4]);
+    expect((cubit.state as VideoPlayerReady).muted, isFalse);
+  });
+  test('LRN-02: unmuting at zero volume brings the sound back', () async {
+    await load();
+    cubit
+      ..setVolume(0)
+      ..toggleMute();
+    expect((cubit.state as VideoPlayerReady).volume, 1);
+    expect(engine.volumes.last, 1);
+  });
+  test('LRN-02: replay starts again from zero and plays', () async {
+    await load();
+    cubit.replay();
+    expect(engine.seeks, [0]);
+    expect(engine.plays, 1);
+  });
+  test('SEC-13: replay does not play while content is hidden', () async {
+    await load();
+    cubit
+      ..setContentHidden(hidden: true)
+      ..replay();
+    expect(engine.plays, 0);
+  });
+  // The web engine reports every 250 ms, video_player (native) every 100 ms.
+  for (final tickMs in [100, 250]) {
+    test('LRN-02: 2x at a $tickMs ms tick is counted in full', () async {
+      await load();
+      cubit.setRate(2);
+      final step = tickMs * 2 / 1000;
+      for (var i = 1; i <= 30 / step; i++) {
+        engine.positions.add(12 + i * step);
+      }
+      tick();
+      await _drain();
+      expect(repo.saves.map((s) => (s.$2.fromS, s.$2.toS)), [(12, 42)]);
+    });
+  }
   test('LRN-02: fullscreen toggles and browser Escape updates state', () async {
     await load();
     await cubit.toggleFullscreen();
@@ -636,8 +906,8 @@ void main() {
       desktop = VideoPlayerCubit(
         repo,
         (_) => window,
-        periodic: (_, callback) {
-          final timer = _Timer(callback);
+        periodic: (period, callback) {
+          final timer = _Timer(callback, period);
           timers.add(timer);
           return timer;
         },

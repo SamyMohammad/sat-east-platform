@@ -66,6 +66,8 @@ abstract final class AppIcons {
   static const IconData sales = LucideIcons.banknote;
   static const IconData signOut = LucideIcons.logOut;
   static const IconData settings = LucideIcons.settings;
+  static const IconData volume = LucideIcons.volume2;
+  static const IconData muted = LucideIcons.volumeX;
   static const IconData fullscreen = LucideIcons.maximize;
   static const IconData exitFullscreen = LucideIcons.minimize;
   static const IconData pause = LucideIcons.pause;

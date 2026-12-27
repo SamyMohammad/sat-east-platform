@@ -32,6 +32,9 @@ final class VideoPlayerReady extends VideoPlayerState {
     required this.fullscreen,
     required this.done,
     required this.watermarkMoveS,
+    this.saveFailed = false,
+    this.volume = 1,
+    this.muted = false,
   });
   final VideoPlayback playback;
   final EngineStatus status;
@@ -42,6 +45,11 @@ final class VideoPlayerReady extends VideoPlayerState {
   final bool done;
   final int watermarkMoveS;
 
+  /// The last progress save failed and is being retried; playback goes on.
+  final bool saveFailed;
+  final double volume;
+  final bool muted;
+
   VideoPlayerReady copyWith({
     VideoPlayback? playback,
     EngineStatus? status,
@@ -50,6 +58,9 @@ final class VideoPlayerReady extends VideoPlayerState {
     double? rate,
     bool? fullscreen,
     bool? done,
+    bool? saveFailed,
+    double? volume,
+    bool? muted,
   }) => VideoPlayerReady(
     playback: playback ?? this.playback,
     status: status ?? this.status,
@@ -59,6 +70,9 @@ final class VideoPlayerReady extends VideoPlayerState {
     fullscreen: fullscreen ?? this.fullscreen,
     done: done ?? this.done,
     watermarkMoveS: watermarkMoveS,
+    saveFailed: saveFailed ?? this.saveFailed,
+    volume: volume ?? this.volume,
+    muted: muted ?? this.muted,
   );
 
   @override
@@ -71,5 +85,8 @@ final class VideoPlayerReady extends VideoPlayerState {
     fullscreen,
     done,
     watermarkMoveS,
+    saveFailed,
+    volume,
+    muted,
   ];
 }

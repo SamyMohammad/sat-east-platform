@@ -99,9 +99,12 @@ import 'package:sat_east_client/features/topic/data/repositories/topic_repositor
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_cubit.dart';
 import 'package:sat_east_client/features/video/data/datasources/video_remote_data_source.dart';
+import 'package:sat_east_client/features/video/data/repositories/hive_player_preferences.dart';
 import 'package:sat_east_client/features/video/data/repositories/video_repository_impl.dart';
 import 'package:sat_east_client/features/video/data/services/video_engine_factory.dart';
+import 'package:sat_east_client/features/video/domain/repositories/player_preferences.dart';
 import 'package:sat_east_client/features/video/domain/repositories/video_repository.dart';
+import 'package:sat_east_client/features/video/presentation/cubit/video_lesson_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -408,12 +411,19 @@ void configureDependencies({
         getIt<GetCoursePurchaseStatus>(),
       ),
     )
+    ..registerFactory<VideoLessonCubit>(
+      () => VideoLessonCubit(getIt<TopicRepository>()),
+    )
+    ..registerLazySingleton<PlayerPreferences>(
+      () => HivePlayerPreferences(settingsBox, getIt<ErrorReporter>()),
+    )
     ..registerFactory<VideoPlayerCubit>(
       () => VideoPlayerCubit(
         getIt<VideoRepository>(),
         createVideoEngine,
         periodic: Timer.periodic,
         now: DateTime.now,
+        preferences: getIt<PlayerPreferences>(),
       ),
     )
     ..registerLazySingleton<VideoRemoteDataSource>(

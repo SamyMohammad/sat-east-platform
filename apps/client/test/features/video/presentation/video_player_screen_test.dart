@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,15 +12,22 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_cubit.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_scope.dart';
 import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_state.dart';
+import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/video/surface_video_engine.dart';
+import 'package:sat_east_client/core/video/video_provider.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
+import 'package:sat_east_client/features/video/presentation/cubit/video_lesson_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
+import 'package:sat_east_client/features/video/presentation/widgets/video_controls.dart';
 import 'package:video_player/video_player.dart';
 
 class _SurfaceEngine extends Mock implements VideoEngine, SurfaceVideoEngine {
@@ -31,6 +39,61 @@ class _Cubit extends MockCubit<VideoPlayerState> implements VideoPlayerCubit {}
 
 class _SecureCubit extends MockCubit<SecureScreenState>
     implements SecureScreenCubit {}
+
+class _Lesson extends MockCubit<TopicDetail?> implements VideoLessonCubit {}
+
+TopicDetail _topic({
+  bool watched = false,
+  List<TopicNote> notes = const [],
+  bool staffPreview = false,
+}) => TopicDetail(
+  id: 't',
+  title: 'Linear equations',
+  sortLabel: '1.1',
+  status: TopicStatus.open,
+  practiceCount: 0,
+  practiceMin: 10,
+  quiz: const QuizAvailable(),
+  staffPreview: staffPreview,
+  notes: notes,
+  notesDone: notes.isEmpty,
+  videos: [
+    TopicVideo(
+      assetId: 'v',
+      title: 'Intro',
+      durationS: 600,
+      provider: VideoProvider.r2Hls,
+      pct: watched ? 90 : 0,
+      lastPositionS: 0,
+      done: watched,
+    ),
+  ],
+  videoDone: watched,
+);
+
+VideoPlayerReady _ready({
+  EngineStatus status = EngineStatus.paused,
+  bool fullscreen = false,
+  bool done = false,
+  bool saveFailed = false,
+}) => VideoPlayerReady(
+  playback: HlsPlayback(
+    hlsUrl: 'https://example.test/master.m3u8',
+    expiresAt: DateTime.utc(2026, 10, 26),
+    watermarkName: 'Sara Ali',
+    watermarkShortId: '3FA2C1',
+    resumeS: 0,
+    sessionId: null,
+  ),
+  status: status,
+  positionS: 0,
+  durationS: 600,
+  rate: 1,
+  fullscreen: fullscreen,
+  done: done,
+  watermarkMoveS: 7,
+  saveFailed: saveFailed,
+);
 
 void main() {
   testWidgets('SEC-01: fullscreen transition preserves the watermark', (
@@ -206,7 +269,8 @@ void main() {
       ) async {
         final cubit = await pump(tester, fullscreen: true);
         await tester.tapAt(tester.getCenter(find.byType(Scaffold).last));
-        await tester.pump();
+        // A single click waits out the double-click window.
+        await tester.pump(kDoubleTapTimeout);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         verify(cubit.toggleFullscreen).called(1);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -425,5 +489,310 @@ void main() {
     verify(() => cubit.setContentHidden(hidden: false)).called(1);
     await tester.pumpWidget(const SizedBox.shrink());
     await secureStates.close();
+  });
+  group('LRN-02: the player page', () {
+    late _Cubit cubit;
+    late StreamController<VideoPlayerState> states;
+
+    Future<void> pump(
+      WidgetTester tester,
+      VideoPlayerState initial, {
+      VideoLessonCubit? lesson,
+      double width = 800,
+    }) async {
+      tester.view.physicalSize = Size(width, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      cubit = _Cubit();
+      states = StreamController<VideoPlayerState>();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: initial);
+      when(cubit.togglePlay).thenAnswer((_) async {});
+      when(cubit.toggleFullscreen).thenAnswer((_) async {});
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: BlocProvider<VideoPlayerCubit>.value(
+            value: cubit,
+            child: VideoPlayerView(
+              topicId: 't',
+              assetId: 'v',
+              lesson: lesson,
+              random: Random(1),
+              surfaceBuilder: (_, _) =>
+                  const SizedBox.expand(key: ValueKey('surface')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    _Lesson lessonWith(TopicDetail? topic) {
+      final lesson = _Lesson();
+      whenListen(
+        lesson,
+        const Stream<TopicDetail?>.empty(),
+        initialState: topic,
+      );
+      when(() => lesson.load(any())).thenAnswer((_) async {});
+      return lesson;
+    }
+
+    Future<void> show(WidgetTester tester, VideoPlayerState state) async {
+      states.add(state);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Offset picture(WidgetTester tester) =>
+        tester.getCenter(find.byKey(const ValueKey('surface')));
+
+    bool controlsShown(WidgetTester tester) =>
+        tester
+            .widget<AnimatedOpacity>(
+              find.ancestor(
+                of: find.byType(VideoControls),
+                matching: find.byType(AnimatedOpacity),
+              ),
+            )
+            .opacity ==
+        1;
+
+    testWidgets('titles the page with the topic name', (tester) async {
+      await pump(tester, _ready(), lesson: lessonWith(_topic()));
+      expect(find.text('Linear equations'), findsOneWidget);
+      expect(find.text('Watched'), findsNothing);
+    });
+
+    testWidgets('keeps "Video" while the topic is unknown', (tester) async {
+      await pump(tester, _ready(), lesson: lessonWith(null));
+      expect(find.text('Video'), findsOneWidget);
+    });
+
+    testWidgets('marks an already watched video', (tester) async {
+      await pump(tester, _ready(), lesson: lessonWith(_topic(watched: true)));
+      expect(find.text('Watched'), findsOneWidget);
+    });
+
+    testWidgets('marks it once the server counts it and reloads', (
+      tester,
+    ) async {
+      final lesson = lessonWith(_topic());
+      await pump(tester, _ready(), lesson: lesson);
+      await show(tester, _ready(done: true));
+      expect(find.text('Watched'), findsOneWidget);
+      verify(() => lesson.load('t')).called(1);
+    });
+
+    for (final width in [360.0, 1280.0]) {
+      testWidgets('offers the next step at the end at $width', (tester) async {
+        const note = TopicNote(assetId: 'n', title: 'Notes');
+        await pump(
+          tester,
+          _ready(status: EngineStatus.ended),
+          lesson: lessonWith(_topic(watched: true, notes: const [note])),
+          width: width,
+        );
+        expect(find.text('Read the notes'), findsOneWidget);
+        await tester.tap(find.text('Watch again'));
+        verify(cubit.replay).called(1);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('offers Back to topic when the next step is unknown', (
+      tester,
+    ) async {
+      await pump(tester, _ready(status: EngineStatus.ended));
+      expect(find.text('Back to topic'), findsOneWidget);
+    });
+
+    testWidgets('says when progress is not being saved', (tester) async {
+      await pump(tester, _ready());
+      expect(find.text('Progress not saved. Retrying\u2026'), findsNothing);
+      await show(tester, _ready(saveFailed: true));
+      expect(find.text('Progress not saved. Retrying\u2026'), findsOneWidget);
+      await show(tester, _ready());
+      expect(find.text('Progress not saved. Retrying\u2026'), findsNothing);
+    });
+
+    testWidgets('a click plays, after the double-click window', (tester) async {
+      await pump(tester, _ready());
+      await tester.tapAt(picture(tester), kind: PointerDeviceKind.mouse);
+      verifyNever(cubit.togglePlay);
+      await tester.pump(kDoubleTapTimeout);
+      verify(cubit.togglePlay).called(1);
+    });
+
+    testWidgets('a double-click is full screen only', (tester) async {
+      await pump(tester, _ready());
+      await tester.tapAt(picture(tester), kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(picture(tester), kind: PointerDeviceKind.mouse);
+      await tester.pump(kDoubleTapTimeout);
+      verify(cubit.toggleFullscreen).called(1);
+      verifyNever(cubit.togglePlay);
+    });
+
+    testWidgets('F works before and after full screen', (tester) async {
+      await pump(tester, _ready());
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await show(tester, _ready(fullscreen: true));
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await show(tester, _ready());
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      verify(cubit.toggleFullscreen).called(3);
+    });
+
+    testWidgets('full screen fades the controls while playing', (tester) async {
+      await pump(
+        tester,
+        _ready(status: EngineStatus.playing, fullscreen: true),
+      );
+      await tester.pump();
+      expect(controlsShown(tester), isTrue);
+      await tester.pump(const Duration(seconds: 3));
+      expect(controlsShown(tester), isFalse);
+      expect(find.byType(MovingWatermark), findsOneWidget);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: picture(tester));
+      await mouse.moveBy(const Offset(5, 5));
+      await tester.pump();
+      expect(controlsShown(tester), isTrue);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      expect(controlsShown(tester), isTrue);
+
+      await tester.pump(const Duration(seconds: 3));
+      await show(tester, _ready(fullscreen: true));
+      expect(controlsShown(tester), isTrue);
+      await tester.pump(const Duration(seconds: 5));
+      expect(controlsShown(tester), isTrue);
+      await mouse.removePointer();
+    });
+
+    testWidgets('an open menu keeps the controls up', (tester) async {
+      await pump(
+        tester,
+        _ready(status: EngineStatus.playing, fullscreen: true),
+      );
+      await tester.tap(find.text('1\u00d7'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      expect(controlsShown(tester), isTrue);
+      // The menu opened above the full screen overlay, so it can be used.
+      await tester.tap(find.text('2\u00d7'));
+      await tester.pumpAndSettle();
+      verify(() => cubit.setRate(2)).called(1);
+      await tester.pump(const Duration(seconds: 3));
+      expect(controlsShown(tester), isFalse);
+    });
+
+    testWidgets('a focused control keeps the controls up', (tester) async {
+      await pump(
+        tester,
+        _ready(status: EngineStatus.playing, fullscreen: true),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(controlsShown(tester), isTrue);
+    });
+
+    testWidgets('a mouse seek does not pin the controls', (tester) async {
+      await pump(
+        tester,
+        _ready(status: EngineStatus.playing, fullscreen: true),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byType(Slider).first,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(controlsShown(tester), isFalse);
+    });
+
+    testWidgets('a touch on hidden controls only brings them back', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _ready(status: EngineStatus.playing, fullscreen: true),
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.tapAt(picture(tester));
+      await tester.pump(kDoubleTapTimeout);
+      expect(controlsShown(tester), isTrue);
+      verifyNever(cubit.togglePlay);
+      await tester.tapAt(picture(tester));
+      await tester.pump(kDoubleTapTimeout);
+      verify(cubit.togglePlay).called(1);
+    });
+  });
+  group('ENT-12: a video a rule keeps closed', () {
+    const cases = {
+      'topic_locked': "Pass the previous topic's quiz to open this video.",
+      'access_expired': 'Your access has ended. Contact your teacher.',
+      'not_enrolled':
+          'Ask your teacher to enroll you in this course to open this video.',
+      'forbidden': 'Ask your teacher for access to open this video.',
+    };
+    for (final MapEntry(key: code, value: sentence) in cases.entries) {
+      testWidgets('ENT-12: $code says what opens it, with no Retry', (
+        tester,
+      ) async {
+        final cubit = _Cubit();
+        whenListen(
+          cubit,
+          const Stream<VideoPlayerState>.empty(),
+          initialState: VideoPlayerError(code),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: BlocProvider<VideoPlayerCubit>.value(
+              value: cubit,
+              child: VideoPlayerView(topicId: 't', random: Random(1)),
+            ),
+          ),
+        );
+        expect(find.text(sentence), findsOneWidget);
+        expect(find.byIcon(AppIcons.locked), findsOneWidget);
+        expect(find.text('Back to topic'), findsOneWidget);
+        expect(find.text('Retry'), findsNothing);
+      });
+    }
+
+    testWidgets('ENT-12: a network failure keeps Retry', (tester) async {
+      final cubit = _Cubit();
+      whenListen(
+        cubit,
+        const Stream<VideoPlayerState>.empty(),
+        initialState: const VideoPlayerError('network'),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: BlocProvider<VideoPlayerCubit>.value(
+            value: cubit,
+            child: VideoPlayerView(topicId: 't', random: Random(1)),
+          ),
+        ),
+      );
+      expect(
+        find.text(
+          "Couldn't load the video. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsOneWidget);
+    });
   });
 }

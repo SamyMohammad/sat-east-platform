@@ -17,6 +17,7 @@ import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
+import 'package:sat_east_client/shared/widgets/locked_content.dart';
 import 'package:sat_east_client/shared/widgets/protected_content.dart';
 
 class NotesViewerScreen extends StatefulWidget {
@@ -78,11 +79,17 @@ class _NotesViewerScreenState extends State<NotesViewerScreen> {
             padding:
                 pageGutters(context, horizontalOnly: true) +
                 const EdgeInsets.all(AppSpace.s4),
-            child: ErrorRetry(
-              title: notesErrorCopy(error.code),
-              message: '',
-              onRetry: () => unawaited(_cubit.load(widget.assetId)),
-            ),
+            child: LockedContent.handles(error.code)
+                ? LockedContent(
+                    code: error.code,
+                    noun: 'these notes',
+                    onBack: () => context.go(AppRoutes.topic(widget.topicId)),
+                  )
+                : ErrorRetry(
+                    title: notesErrorCopy(error.code),
+                    message: '',
+                    onRetry: () => unawaited(_cubit.load(widget.assetId)),
+                  ),
           ),
           NotesViewerReady() => _ReadyNotes(
             documentBuilder:
