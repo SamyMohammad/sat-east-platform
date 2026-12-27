@@ -18,6 +18,7 @@ import 'package:sat_east_client/shared/widgets/app_shell/shell_back_fallback.dar
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/grouped_review.dart';
+import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:sat_east_client/shared/widgets/review_question_card.dart';
 import 'package:sat_east_client/shared/widgets/skill_breakdown.dart';
 
@@ -76,9 +77,10 @@ class AttemptReviewView extends StatelessWidget {
               ),
             ),
           ),
-          AttemptReviewLoaded(:final review) => _Report(
-            review: review,
-            topicTitle: topicTitle,
+          // Full questions and keys: covered like every question screen.
+          AttemptReviewLoaded(:final review) => ProtectedContent(
+            watermark: true,
+            child: _Report(review: review, topicTitle: topicTitle),
           ),
         },
       ),
