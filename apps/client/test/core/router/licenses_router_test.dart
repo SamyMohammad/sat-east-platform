@@ -168,7 +168,7 @@ void main() {
       );
       when(auth.listMyEnrollments).thenAnswer((_) async => const Success([]));
       when(devices.listMine).thenAnswer(
-        (_) async => Success(MyDevices(devices: [], changesLeft: 2)),
+        (_) async => Success(MyDevices(devices: const [], changesLeft: 2)),
       );
       await getIt.unregister<AccountCubit>();
       getIt.registerFactory<AccountCubit>(() => AccountCubit(auth, devices));
