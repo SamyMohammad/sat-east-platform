@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -64,7 +67,13 @@ class _VideoControlsState extends State<VideoControls> {
   /// a pointer hands focus back to the player.
   bool _byPointer = false;
 
-  void _markPointer(PointerDownEvent _) => _byPointer = true;
+  void _markPointer(PointerDownEvent event) =>
+      _byPointer = event.buttons == kPrimaryButton;
+
+  /// After the slider had its turn to report the end of this pointer: one that
+  /// changed nothing must not count for a later keyboard step.
+  void _unmarkPointer(PointerEvent _) =>
+      scheduleMicrotask(() => _byPointer = false);
 
   void _releaseFocus() {
     if (!_byPointer) return;
@@ -85,7 +94,14 @@ class _VideoControlsState extends State<VideoControls> {
       LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.arrowUp => 1,
       _ => 0,
     };
-    if (direction == 0) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    // Alt+Left and the like belong to the app, not to the video.
+    if (direction == 0 ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
     if (event is! KeyUpEvent) {
       widget.onSeek(widget.positionS + direction * PlayerKeys.step);
     }
@@ -120,6 +136,8 @@ class _VideoControlsState extends State<VideoControls> {
               children: [
                 Listener(
                   onPointerDown: _markPointer,
+                  onPointerUp: _unmarkPointer,
+                  onPointerCancel: _unmarkPointer,
                   child: Semantics(
                     // Own node, or the value indicator is orphaned and
                     // Windows accessibility stops (SEC-13).
@@ -200,6 +218,8 @@ class _VideoControlsState extends State<VideoControls> {
                   width: AppSize.touchTarget * 2,
                   child: Listener(
                     onPointerDown: _markPointer,
+                    onPointerUp: _unmarkPointer,
+                    onPointerCancel: _unmarkPointer,
                     child: Semantics(
                       // Own node, or the value indicator is orphaned and
                       // Windows accessibility stops (SEC-13).

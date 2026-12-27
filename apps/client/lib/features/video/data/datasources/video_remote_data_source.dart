@@ -11,6 +11,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 typedef VideoSettingsReader = Future<Object?> Function();
 
+const _saveTimeout = Duration(seconds: 10);
+
 class VideoRemoteDataSource {
   VideoRemoteDataSource({
     required this._edge,
@@ -42,6 +44,8 @@ class VideoRemoteDataSource {
     int positionS, {
     String? sessionId,
   }) => _call(() async {
+    // A request that never answers would hold every later save, and leaving
+    // the video, behind it.
     final json = _map(
       await _rpc('save_video_progress', {
         'p_asset_id': assetId,
@@ -49,7 +53,7 @@ class VideoRemoteDataSource {
         'p_to_s': span.toS,
         'p_position_s': positionS,
         'p_session_id': ?sessionId,
-      }),
+      }).timeout(_saveTimeout),
     );
     final pct = _integer(json['pct']);
     final done = json['done'];

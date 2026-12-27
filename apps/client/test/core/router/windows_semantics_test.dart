@@ -318,11 +318,11 @@ void main() {
       expect(find.byType(Slider), findsNWidgets(2));
       states.add(ready());
       await _frames(tester, 'leave full screen');
-      // Again while playing, with the controls faded away.
+      // Again while playing: with semantics on, the controls stay up.
       states.add(ready(fullscreen: true, status: EngineStatus.playing));
       await _frames(tester, 'enter playing');
       await tester.pump(const Duration(seconds: 3));
-      await _frames(tester, 'controls faded');
+      await _frames(tester, 'controls after the fade time');
       states.add(ready(status: EngineStatus.playing));
       await _frames(tester, 'leave playing');
       expect(find.byType(Slider), findsNWidgets(2));

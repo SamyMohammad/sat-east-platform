@@ -84,8 +84,7 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
   int _saveFailures = 0;
 
   /// Where the viewer was when playback stopped with an error.
-  ({String assetId, String? sessionId, double positionS, bool playing})?
-  _interrupted;
+  ({String assetId, double positionS, bool playing})? _interrupted;
   Future<void>? _closingFuture;
 
   bool get _active => !isClosed && !_closing;
@@ -114,9 +113,11 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     _engine = null;
     await oldEngine?.dispose();
     if (!_active || generation != _generation) return;
+    // The stream granted for this video is renewed, however the last load
+    // ended; only a refusal ("Play here") takes it over.
+    if (_assetId != assetId) _sessionId = null;
     _assetId = assetId;
     _provider = provider;
-    _sessionId = null;
     _recoveries.clear();
     _recovering = false;
     _tracker = null;
@@ -131,13 +132,9 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     // The repository validates both configured periods at the data boundary.
     _intervalS = config.progressIntervalS;
     final watermarkMoveS = config.watermarkMoveS;
-    // Coming back from an error renews the stream we held, so the spans still
-    // waiting stay valid; a lost stream ("Play here") is taken over anew.
+    // Renewing keeps the spans still waiting valid.
     final interrupted = _interrupted;
-    final result = await _repo.requestPlayback(
-      assetId,
-      sessionId: interrupted?.sessionId,
-    );
+    final result = await _repo.requestPlayback(assetId, sessionId: _sessionId);
     if (!_active || generation != _generation) return;
     if (result case Failure(:final error)) {
       _fail(error.code);
@@ -281,14 +278,23 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
         _recovering) {
       return;
     }
-    final target = s.clamp(0.0, current.durationS ?? double.infinity);
+    final duration = current.durationS ?? double.infinity;
+    final target = s.clamp(0.0, duration);
     unawaited(_flush());
     // Reset even for a small seek, which a position delta cannot identify.
     _tracker = ProgressTracker(intervalS: _intervalS)..onPosition(target);
     _lastMovement = now();
     _positionS = target;
     _engine?.seek(target);
-    emit(current.copyWith(positionS: target));
+    // Moving back from the end: there is something left to play again.
+    final leftTheEnd =
+        current.status == EngineStatus.ended && target < duration;
+    emit(
+      current.copyWith(
+        positionS: target,
+        status: leftTheEnd ? EngineStatus.paused : null,
+      ),
+    );
   }
 
   void setRate(double rate) {
@@ -511,13 +517,14 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     // Renew the session we hold: recovery must never take the stream over.
     final result = await _repo.requestPlayback(id, sessionId: _sessionId);
     if (!_active || generation != _generation) return;
-    if (result case Failure(:final error)) {
-      _fail(error.code);
-      return;
-    }
-    // A heartbeat may have stopped the player while the renewal was in flight.
+    // A heartbeat may have stopped the player while the renewal was in flight:
+    // its error stays.
     if (state is! VideoPlayerReady) {
       _recovering = false;
+      return;
+    }
+    if (result case Failure(:final error)) {
+      _fail(error.code);
       return;
     }
     final playback = _withResume(
@@ -526,6 +533,11 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     );
     final attached = await _engine!.attach(playback);
     if (!_active || generation != _generation) return;
+    final latest = state;
+    if (latest is! VideoPlayerReady) {
+      _recovering = false;
+      return;
+    }
     if (attached case Failure(:final error)) {
       _fail(error.code);
       return;
@@ -534,8 +546,6 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       ..onPosition(current.positionS);
     _lastMovement = now();
     _recovering = false;
-    final latest = state;
-    if (latest is! VideoPlayerReady) return;
     emit(
       latest.copyWith(
         playback: playback,
@@ -566,7 +576,6 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
     } else if (state case final VideoPlayerReady ready) {
       _interrupted = (
         assetId: _assetId!,
-        sessionId: _sessionId,
         positionS: ready.positionS,
         playing:
             ready.status == EngineStatus.playing ||
@@ -578,6 +587,7 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
       _supersededSession = _sessionId;
       _tracker = null;
       _unsaved.removeWhere((entry) => entry.sessionId == _sessionId);
+      _sessionId = null;
     }
     final wasFullscreen =
         state is VideoPlayerReady && (state as VideoPlayerReady).fullscreen;

@@ -205,4 +205,30 @@ void main() {
     expect(find.byTooltip('Unmute'), findsOneWidget);
     expect(tester.widget<Slider>(find.byType(Slider).last).value, 0);
   });
+
+  testWidgets('LRN-02: Alt+Left on the seek bar is left to the app', (
+    tester,
+  ) async {
+    final calls = await pump(tester);
+    await focusOn(tester, find.byType(Slider).first);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    final handled = await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(handled, isFalse);
+    expect(calls.seeks, isEmpty);
+  });
+
+  testWidgets('LRN-02: a right click does not hand focus away later', (
+    tester,
+  ) async {
+    final calls = await pump(tester);
+    await tester.tap(find.byType(Slider).last, buttons: kSecondaryButton);
+    await tester.pump();
+    await focusOn(tester, find.byType(Slider).last);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+
+    expect(calls.pointerDone, 0);
+  });
 }

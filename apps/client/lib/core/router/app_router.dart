@@ -142,7 +142,6 @@ GoRouter createRouter({
   final purchaseEnabled =
       !isAccessApp && (includePurchase ?? Env.enablePurchase);
   final licensesEnabled = windowsApp ?? Env.isWindowsApp;
-  final videoKey = GlobalKey<_DeferredVideoPlayerState>();
   // The teacher area and the mock hub are deferred (ADR-011): their code
   // and DI load on first visit. One loader per router shares that load.
   final teacher = DeferredLoader(
@@ -184,6 +183,10 @@ GoRouter createRouter({
     if (auth != null && auth.state is! AuthSignedIn) return true;
     return await confirmMockLeave?.call() ?? true;
   }
+
+  // Set by the newest video page. A route is asked to leave before the page
+  // that replaces it is built, so this is always the leaving one's.
+  Future<void> Function()? prepareVideoExit;
 
   final rootOverlays = RouteOverlayObserver();
   final branchOverlays = [
@@ -523,13 +526,14 @@ GoRouter createRouter({
                           context,
                           state,
                           child: _DeferredVideoPlayer(
-                            key: videoKey,
                             topicId: state.pathParameters['topicId']!,
                             assetId: state.pathParameters['assetId']!,
+                            onPrepareExit: (prepare) =>
+                                prepareVideoExit = prepare,
                           ),
                         ),
                         onExit: (_, _) =>
-                            videoKey.currentState?.confirmExit() ?? true,
+                            prepareVideoExit?.call().then((_) => true) ?? true,
                       ),
                       GoRoute(
                         path: 'topics/:topicId/notes/:assetId',
@@ -979,26 +983,21 @@ class _DeferredVideoPlayer extends StatefulWidget {
   const _DeferredVideoPlayer({
     required this.topicId,
     required this.assetId,
-    super.key,
+    required this.onPrepareExit,
   });
   final String topicId;
   final String assetId;
+  final ValueChanged<Future<void> Function()> onPrepareExit;
   @override
   State<_DeferredVideoPlayer> createState() => _DeferredVideoPlayerState();
 }
 
 class _DeferredVideoPlayerState extends State<_DeferredVideoPlayer> {
   late Future<void> _loaded;
-  Future<void> Function()? _prepareExit;
   @override
   void initState() {
     super.initState();
     _loaded = video_player.loadLibrary();
-  }
-
-  Future<bool> confirmExit() async {
-    await _prepareExit?.call();
-    return true;
   }
 
   @override
@@ -1029,7 +1028,7 @@ class _DeferredVideoPlayerState extends State<_DeferredVideoPlayer> {
         );
       }
       return video_player.VideoPlayerScreen(
-        onPrepareExit: (prepareExit) => _prepareExit = prepareExit,
+        onPrepareExit: widget.onPrepareExit,
         topicId: widget.topicId,
         assetId: widget.assetId,
       );
