@@ -194,12 +194,12 @@ class AccountView extends StatelessWidget {
         const Text('Contact your teacher to change your name.'),
         if (state.enrollments.isNotEmpty)
           AccountCourses(enrollments: state.enrollments),
-        _accountLinks(),
+        _accountLinks(context),
       ],
     ),
   );
 
-  Widget _accountLinks() => Column(
+  Widget _accountLinks(BuildContext context) => Column(
     children: [
       BlocSelector<AuthCubit, AuthState, bool>(
         selector: (state) =>
