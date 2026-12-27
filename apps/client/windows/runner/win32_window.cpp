@@ -98,6 +98,19 @@ std::optional<StoredPlacement> ReadPlacement(const std::wstring& key) {
   return check.visible ? std::optional<StoredPlacement>(placement) : std::nullopt;
 }
 
+RECT FitBoundsToWorkArea(const RECT& bounds, RECT work, LONG border) {
+  // Keep the caption inside the work area and allow the invisible resize
+  // border to sit outside the other three edges.
+  work.left -= border;
+  work.right += border;
+  work.bottom += border;
+  const LONG width = std::min(bounds.right - bounds.left, work.right - work.left);
+  const LONG height = std::min(bounds.bottom - bounds.top, work.bottom - work.top);
+  const LONG left = std::clamp(bounds.left, work.left, work.right - width);
+  const LONG top = std::clamp(bounds.top, work.top, work.bottom - height);
+  return {left, top, left + width, top + height};
+}
+
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
 // This API is only needed for PerMonitor V1 awareness mode.
 void EnableFullDpiSupportIfAvailable(HWND hwnd) {
@@ -189,6 +202,14 @@ bool Win32Window::Create(const std::wstring& title, const Size& size) {
   RECT bounds;
   if (const auto saved = ReadPlacement(placement_key_)) {
     bounds = saved->normal_bounds;
+    const HMONITOR monitor = MonitorFromRect(&bounds, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info = {sizeof(MONITORINFO)};
+    if (GetMonitorInfo(monitor, &info)) {
+      const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+      const LONG border = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) +
+                          GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+      bounds = FitBoundsToWorkArea(bounds, info.rcWork, border);
+    }
     maximized_ = saved->maximized != 0;
   } else {
     const HMONITOR monitor = MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY);
