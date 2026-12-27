@@ -6,6 +6,18 @@ Student-only Windows app, packed as an MSIX for the Microsoft Store. Spec: [Wind
 - **dev** and **staging** are fixed in the script: `Elmenshawy.Math.Dev` and `Elmenshawy.Math.Staging`, display names "Elmenshawy Math Dev" and "Elmenshawy Math Staging". They use the publisher ID Microsoft defines for unsigned packages, so they need no certificate.
 - **prod** takes the identity from Partner Center. The script needs `-IdentityName`, `-Publisher` and `-PublisherDisplayName`. The display name is "Elmenshawy Math".
 
+### Data folders
+The app keeps its data (Hive, preferences, the WebView2 profile) in `%APPDATA%\Elmenshawy\<ProductName>`. ProductName is set at build time, so builds never share a folder:
+
+| Build | ProductName |
+| --- | --- |
+| Unpackaged (`flutter run`, `flutter build windows`) | Elmenshawy Math Unpackaged |
+| dev package | Elmenshawy Math Dev |
+| staging package | Elmenshawy Math Staging |
+| prod package | Elmenshawy Math |
+
+This matters because Windows lets a packaged app write to files that already exist in the real `%APPDATA%`: with a shared folder, a running unpackaged build holds the storage lock and the installed app cannot start. `scripts/windows-package.ps1` passes the name through the `ELMENSHAWY_WINDOWS_PRODUCT_NAME` environment variable to `windows/runner/CMakeLists.txt`, and the check script fails if the packaged exe has the wrong one. Do not set the variable yourself.
+
 ## 2. Local build and check
 Run from the repo root. Local checks use `-SkipRuntimeCheck` (see section 3). Staging:
 

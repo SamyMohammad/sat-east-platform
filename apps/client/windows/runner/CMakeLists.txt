@@ -27,6 +27,17 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MINOR=${FLUTT
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_PATCH=${FLUTTER_VERSION_PATCH}")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTTER_VERSION_BUILD}")
 
+# ProductName names the app's data folder under %APPDATA% (path_provider,
+# shared_preferences, WebView2). A packaged app can write to existing files
+# there, so packaged and unpackaged builds must not share it (SEC-13).
+# scripts/windows-package.ps1 sets the variable; flutter runs CMake on every
+# build, so it is read again each time.
+set(PRODUCT_NAME "$ENV{ELMENSHAWY_WINDOWS_PRODUCT_NAME}")
+if(PRODUCT_NAME STREQUAL "")
+  set(PRODUCT_NAME "Elmenshawy Math Unpackaged")
+endif()
+target_compile_definitions(${BINARY_NAME} PRIVATE "PRODUCT_NAME=\"${PRODUCT_NAME}\"")
+
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 

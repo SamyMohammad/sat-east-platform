@@ -132,6 +132,22 @@ try {
         }
     }
 
+    # ---- ProductName ----
+    # It names the data folder under %APPDATA%; a package that shares it with an
+    # unpackaged build can hang on start-up (SEC-13). The names match
+    # windows-package.ps1; any other identity is the Store one.
+    $expectedProduct = 'Elmenshawy Math'
+    if ($IdentityName -ceq 'Elmenshawy.Math.Dev') { $expectedProduct = 'Elmenshawy Math Dev' }
+    if ($IdentityName -ceq 'Elmenshawy.Math.Staging') { $expectedProduct = 'Elmenshawy Math Staging' }
+    if ($entries.ContainsKey('elmenshawy_math.exe')) {
+        $exe = Join-Path $temp 'app.exe'
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entries['elmenshawy_math.exe'], $exe)
+        $product = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductName
+        if ($product -cne $expectedProduct) {
+            $failures.Add("ProductName is '$product', expected '$expectedProduct'")
+        }
+    }
+
     # ---- Visual C++ runtime ----
     if ($SkipRuntimeCheck) {
         Write-Host 'warning: runtime check skipped (-SkipRuntimeCheck); this package is not proven to start'

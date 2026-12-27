@@ -29,10 +29,39 @@ function New-PeStub([System.Version]$Linker) {
     return , $bytes
 }
 
+# The app exe needs a real version resource for its ProductName. The .NET
+# Framework compiler is on every Windows PC and runner, under 5.1 and pwsh 7.
+$csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$script:exeCache = @{}
+function New-AppExe([string]$ProductName, [System.Version]$Linker) {
+    if (-not $script:exeCache.ContainsKey($ProductName)) {
+        $source = Join-Path $tmp "app$($script:exeCache.Count).cs"
+        $target = [System.IO.Path]::ChangeExtension($source, '.exe')
+        $code = 'class P { static void Main() {} }'
+        if ($ProductName) {
+            $code = "[assembly: System.Reflection.AssemblyProduct(`"$ProductName`")] $code"
+        }
+        Set-Content -LiteralPath $source -Value $code -Encoding UTF8
+        & $csc /nologo "/out:$target" $source | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "csc failed for '$ProductName'" }
+        $script:exeCache[$ProductName] = [System.IO.File]::ReadAllBytes($target)
+    }
+    $bytes = [byte[]]$script:exeCache[$ProductName].Clone()
+    # Overwrite csc's linker version (PE optional header) with the one under test.
+    $pe = [System.BitConverter]::ToInt32($bytes, 0x3C)
+    $bytes[$pe + 26] = [byte]$Linker.Major
+    $bytes[$pe + 27] = [byte]$Linker.Minor
+    return , $bytes
+}
+
 function New-FakePackage([string]$Name, [hashtable]$Options) {
     $version = '1.2.3.0'
     $min = '10.0.19041.0'
     $linker = $oldestRuntime
+    $product = 'Elmenshawy Math Staging'
+    if ($Options.ContainsKey('Product')) { $product = $Options.Product }
+    $identityName = 'Elmenshawy.Math.Staging'
+    if ($Options.Identity) { $identityName = $Options.Identity }
     if ($Options.Version) { $version = $Options.Version }
     if ($Options.Min) { $min = $Options.Min }
     if ($Options.Linker) { $linker = $Options.Linker }
@@ -44,11 +73,12 @@ function New-FakePackage([string]$Name, [hashtable]$Options) {
         $files['AppxManifest.xml'] = [System.Text.Encoding]::UTF8.GetBytes(@"
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
-  <Identity Name="Elmenshawy.Math.Staging" Version="$version" Publisher="$publisher" />
+  <Identity Name="$identityName" Version="$version" Publisher="$publisher" />
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="$min" /></Dependencies>
 </Package>
 "@)
-        foreach ($file in 'elmenshawy_math.exe', 'mdk.dll', 'fvp.dll') {
+        $files['elmenshawy_math.exe'] = New-AppExe $product $linker
+        foreach ($file in 'mdk.dll', 'fvp.dll') {
             $files[$file] = New-PeStub $linker
         }
         foreach ($file in 'ffmpeg-notice.txt', 'ffmpeg-lgpl-2.1.txt', 'libmdk.txt') {
@@ -105,6 +135,14 @@ try {
         @{ Remove = 'data/flutter_assets/assets/licenses/ffmpeg-lgpl-2.1.txt' }
     Test-Check 'trimmed_dll' 1 'file must not ship: mdk-braw.dll' @{ Add = 'mdk-braw.dll' }
     Test-Check 'libass_dll' 1 'file must not ship: libass.dll' @{ Add = 'libass.dll' }
+    Test-Check 'unpackaged_product' 1 "ProductName is 'Elmenshawy Math Unpackaged', expected 'Elmenshawy Math Staging'" `
+        @{ Product = 'Elmenshawy Math Unpackaged' }
+    Test-Check 'no_product' 1 "ProductName is" @{ Product = '' }
+    Test-Check 'dev_product' 0 'package check passed' @{ Product = 'Elmenshawy Math Dev'; Identity = 'Elmenshawy.Math.Dev' } `
+        -Identity 'Elmenshawy.Math.Dev'
+    Test-Check 'prod_product' 0 'package check passed' @{ Product = 'Elmenshawy Math'; Identity = 'Contoso.Math' } `
+        -Identity 'Contoso.Math'
+    Test-Check 'product_skip_runtime' 1 'ProductName is' @{ Product = 'Elmenshawy Math' } -Extra '-SkipRuntimeCheck'
     Test-Check 'old_runtime' 1 'runtime too old' @{ Linker = $newer }
     Test-Check 'skip_runtime' 0 'runtime check skipped' @{ Linker = $newer } -Extra '-SkipRuntimeCheck'
 }
