@@ -110,3 +110,5 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 - Tablet (600–1024 px): two-pane where useful (navigator + question).
 - Laptop (≥ 1024 px): exam screen mirrors Bluebook split layout; teacher area designed for this size first.
 - Exam screen on phone: allowed but shows a warning recommending tablet/laptop.
+- Windows restores the last window bounds and maximized state if the title bar is still reachable. The default is a centered 1280 × 720 logical window fitted to the work area. It starts maximized if the work area is narrower than 1300 or shorter than 740 logical pixels. The window appears after about one second if the first Flutter frame is delayed.
+- A Windows close request can be cancelled by a screen that registers an exit guard. Windows shutdown and sign-out proceed without confirmation.

@@ -21,6 +21,7 @@ class FlutterWindow : public Win32Window {
   // Win32Window:
   bool OnCreate() override;
   void OnDestroy() override;
+  void SavePlacement() override;
   LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
                          LPARAM const lparam) noexcept override;
 
@@ -35,18 +36,20 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       secure_screen_channel_;
 
-  // Window helpers for the Dart side (sat/window): full screen for video.
+  // Window helpers for the Dart side (sat/window).
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
 
   // Placement and style to return to when full screen ends.
   WINDOWPLACEMENT saved_placement_ = {sizeof(WINDOWPLACEMENT)};
+  RECT saved_normal_bounds_ = {};
   LONG_PTR saved_style_ = 0;
   // True while we are the reason the window is borderless; exit restores
   // whenever it is set, even if the window was moved or resized meanwhile.
   bool borderless_by_us_ = false;
 
   void RegisterChannels();
+  void ShowAfterStartup();
 
   // True when the window really is borderless over its whole monitor.
   bool IsFullScreen();

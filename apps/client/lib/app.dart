@@ -1,8 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+
+import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/auth_refresh.dart';
@@ -12,6 +16,8 @@ import 'package:sat_east_client/core/secure_screen/presentation/secure_screen_sc
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
+import 'package:sat_east_client/core/window/windows_window.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 
 class App extends StatefulWidget {
@@ -59,6 +65,7 @@ class _AppState extends State<App> {
     );
     // Revocation check when the app comes back to the foreground.
     _lifecycle = AppLifecycleListener(
+      onExitRequested: WindowsWindow.isSupported ? _onExitRequested : null,
       onResume: () {
         unawaited(widget.auth?.checkDevice());
         // Windows: the window regained focus, so confirm protection is
@@ -66,6 +73,50 @@ class _AppState extends State<App> {
         widget.secureScreen?.recheck();
       },
     );
+    unawaited(_syncTitleBar(widget.themeMode?.state ?? ThemeMode.system));
+  }
+
+  @override
+  void didUpdateWidget(covariant App oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.themeMode != widget.themeMode) {
+      unawaited(_syncTitleBar(widget.themeMode?.state ?? ThemeMode.system));
+    }
+  }
+
+  Future<void> _syncTitleBar(ThemeMode mode) async {
+    if (!WindowsWindow.isSupported || !getIt.isRegistered<WindowsWindow>()) {
+      return;
+    }
+    final reporter = widget.reporter;
+    try {
+      await getIt<WindowsWindow>().setTitleBarDark(
+        dark: switch (mode) {
+          ThemeMode.system => null,
+          ThemeMode.light => false,
+          ThemeMode.dark => true,
+        },
+      );
+    } on Object catch (error, stack) {
+      unawaited(
+        reporter.captureError(error, stack, hint: 'Title bar theme'),
+      );
+    }
+  }
+
+  Future<AppExitResponse> _onExitRequested() async {
+    if (!getIt.isRegistered<ExitGuard>()) return AppExitResponse.exit;
+    final reporter = widget.reporter;
+    try {
+      return await getIt<ExitGuard>().canExit()
+          ? AppExitResponse.exit
+          : AppExitResponse.cancel;
+    } on Object catch (error, stack) {
+      unawaited(
+        reporter.captureError(error, stack, hint: 'Confirm app exit'),
+      );
+      return AppExitResponse.exit;
+    }
   }
 
   @override
@@ -81,8 +132,9 @@ class _AppState extends State<App> {
     final themeMode = widget.themeMode;
     final app = themeMode == null
         ? _materialApp(ThemeMode.system)
-        : BlocBuilder<ThemeModeCubit, ThemeMode>(
+        : BlocConsumer<ThemeModeCubit, ThemeMode>(
             bloc: themeMode,
+            listener: (context, mode) => unawaited(_syncTitleBar(mode)),
             builder: (context, mode) => _materialApp(mode),
           );
     final auth = widget.auth;
