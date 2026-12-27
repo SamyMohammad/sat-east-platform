@@ -123,6 +123,23 @@ void main() {
       verify(report.load).called(1);
     });
 
+    testWidgets('MCK-04: the group headings start where the cards do', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        width: 1264,
+        _cubit(finished),
+        height: 4000,
+        report: fakeReportCubit(MockReportLoaded(fakeMockReport())),
+      );
+
+      expect(
+        tester.getTopLeft(find.text(MockCopy.missedHeading(2))).dx,
+        tester.getTopLeft(find.byType(ReviewQuestionCard).first).dx,
+      );
+    });
+
     testWidgets('MCK-04: wrong cards come before correct ones, with labels', (
       tester,
     ) async {

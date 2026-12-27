@@ -152,9 +152,14 @@ class QuizCubit extends Cubit<QuizState> {
 
   void _answer(QuizRunning current, String answer) {
     final id = current.session.questions[current.index].id;
-    if (current.answers[id] == answer) return;
+    final eliminated = restoreEliminated(current.eliminated, id, answer);
+    if (current.answers[id] == answer &&
+        identical(eliminated, current.eliminated)) {
+      return;
+    }
     final next = current.copyWith(
       answers: Map.unmodifiable({...current.answers, id: answer}),
+      eliminated: eliminated,
     );
     emit(next);
     _record(next, id);

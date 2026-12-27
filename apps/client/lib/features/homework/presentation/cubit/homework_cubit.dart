@@ -5,6 +5,7 @@ import 'package:sat_east_client/core/attempts/answer_save_queue.dart';
 import 'package:sat_east_client/core/attempts/attempt_question.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/attempts/save_outcome.dart';
+import 'package:sat_east_client/core/attempts/toggle_eliminated.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/time/ticker.dart';
@@ -123,9 +124,14 @@ class HomeworkCubit extends Cubit<HomeworkState> {
 
   void _answer(HomeworkRunning current, String answer) {
     final id = current.session.questions[current.index].id;
-    if (current.answers[id] == answer) return;
+    final eliminated = restoreEliminated(current.eliminated, id, answer);
+    if (current.answers[id] == answer &&
+        identical(eliminated, current.eliminated)) {
+      return;
+    }
     final next = current.copyWith(
       answers: Map.unmodifiable({...current.answers, id: answer}),
+      eliminated: eliminated,
     );
     emit(next);
     _record(next, id);

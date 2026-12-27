@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/shared/widgets/app_dialog.dart';
@@ -165,6 +167,43 @@ void main() {
       },
     );
   }
+
+  testWidgets('QUZ-01: the exam bar spans a student page', (t) async {
+    _setSize(t, const Size(1264, 800));
+    late final GoRouter router;
+    router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, state) => StudentPage(
+            router: router,
+            pageKey: state.pageKey,
+            blocked: () => false,
+            child: Scaffold(
+              body: QuestionView(
+                title: _fullTitle,
+                question: _mcq,
+                mode: _mode(remaining: const Duration(minutes: 4)),
+                answer: const AnswerState(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await t.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await t.pumpAndSettle();
+
+    for (final type in [ExamBar, ExamWarningBanner]) {
+      final rect = t.getRect(find.byType(type));
+      expect(rect.left, 0, reason: '$type');
+      expect(rect.width, 1264, reason: '$type');
+    }
+  });
+
   for (final size in [_phone, _wide]) {
     final w = size.width.toInt();
     final compact = size == _phone;

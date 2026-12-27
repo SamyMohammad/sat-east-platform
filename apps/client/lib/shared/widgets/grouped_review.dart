@@ -13,9 +13,15 @@ List<Widget> groupedReviewSections<T>(
   required List<T> correct,
   required Widget Function(T item) card,
 }) {
-  Widget heading(String text) => Semantics(
-    header: true,
-    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+  // At the start of the column, like the cards: a list item with a loose width
+  // would otherwise be centred.
+  Widget heading(String text) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    heightFactor: 1,
+    child: Semantics(
+      header: true,
+      child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+    ),
   );
   return [
     if (missed.isNotEmpty) ...[

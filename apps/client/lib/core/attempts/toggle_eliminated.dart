@@ -15,3 +15,13 @@ Map<String, Set<String>> toggleEliminated(
   }
   return Map.unmodifiable(next);
 }
+
+/// [eliminated] with [label] restored on [questionId], for when that choice is
+/// selected. The same map when it was not struck out.
+Map<String, Set<String>> restoreEliminated(
+  Map<String, Set<String>> eliminated,
+  String questionId,
+  String label,
+) => (eliminated[questionId]?.contains(label) ?? false)
+    ? toggleEliminated(eliminated, questionId, label)
+    : eliminated;

@@ -22,6 +22,7 @@ import 'package:sat_east_client/features/attempt_review/presentation/cubit/attem
 import 'package:sat_east_client/features/attempt_review/presentation/screens/attempt_review_screen.dart';
 import 'package:sat_east_client/features/homework/presentation/homework_copy.dart';
 import 'package:sat_east_client/shared/widgets/choice_tile.dart';
+import 'package:sat_east_client/shared/widgets/review_question_card.dart';
 
 import '../../core/fakes/fake_rpc.dart';
 import 'review_fixture.dart';
@@ -272,8 +273,9 @@ void main() {
     WidgetTester tester,
     Map<String, Object?> payload, {
     String? topicTitle,
+    double width = 1280,
   }) async {
-    tester.view.physicalSize = const Size(1280, 2000);
+    tester.view.physicalSize = Size(width, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final rpc = FakeRpc()..response = payload;
@@ -298,6 +300,17 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('PRC-02: the group headings start where the cards do', (
+    tester,
+  ) async {
+    await pumpReport(tester, reviewPayload(), width: 1264);
+
+    expect(
+      tester.getTopLeft(find.text('Incorrect or unanswered (1)')).dx,
+      tester.getTopLeft(find.byType(ReviewQuestionCard).first).dx,
+    );
+  });
 
   testWidgets('PRC-02: wrong questions come first, numbers kept', (
     tester,
