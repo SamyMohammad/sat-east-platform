@@ -52,6 +52,10 @@ final class SecureScreenState extends Equatable {
       (protection == ProtectionStatus.pending ||
           protection == ProtectionStatus.failed);
 
+  /// Protected content is under a cover, blocked or hidden, so neither it nor
+  /// anything that acts on it may be used.
+  bool get covered => contentBlocked || (enabled && obscured);
+
   SecureScreenState copyWith({
     bool? obscured,
     String? watermark,

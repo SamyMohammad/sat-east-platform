@@ -14,8 +14,9 @@ import 'package:sat_east_client/features/video/presentation/cubit/video_player_c
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 
 /// Keeps the screen awake while the video plays, since watching means no
-/// input. Released on pause, end, error, the protection cover and leaving the
-/// page. Windows only: a browser does this itself.
+/// input. Released on pause, end, error, the protection cover, a minimised or
+/// hidden window (the video plays on) and leaving the page. Windows only: a
+/// browser does this itself.
 class KeepAwakeWhilePlaying extends StatefulWidget {
   const KeepAwakeWhilePlaying({required this.child, super.key});
 
@@ -30,6 +31,8 @@ class _KeepAwakeWhilePlayingState extends State<KeepAwakeWhilePlaying> {
   ErrorReporter? _reporter;
   StreamSubscription<VideoPlayerState>? _player;
   StreamSubscription<SecureScreenState>? _protection;
+  AppLifecycleListener? _lifecycle;
+  bool _hidden = false;
   bool _awake = false;
 
   @override
@@ -49,6 +52,7 @@ class _KeepAwakeWhilePlayingState extends State<KeepAwakeWhilePlaying> {
       // Buffering is part of playing: letting go there could blank the screen.
       _set(
         awake:
+            !_hidden &&
             state is VideoPlayerReady &&
             (state.status == EngineStatus.playing ||
                 state.status == EngineStatus.buffering) &&
@@ -58,6 +62,22 @@ class _KeepAwakeWhilePlayingState extends State<KeepAwakeWhilePlaying> {
 
     _player = player.stream.listen((_) => update());
     _protection = secure?.stream.listen((_) => update());
+    _hidden = switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.detached => true,
+      AppLifecycleState.resumed || AppLifecycleState.inactive || null => false,
+    };
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        _hidden = true;
+        update();
+      },
+      onShow: () {
+        _hidden = false;
+        update();
+      },
+    );
     update();
   }
 
@@ -65,6 +85,7 @@ class _KeepAwakeWhilePlayingState extends State<KeepAwakeWhilePlaying> {
   void dispose() {
     unawaited(_player?.cancel());
     unawaited(_protection?.cancel());
+    _lifecycle?.dispose();
     _set(awake: false);
     super.dispose();
   }

@@ -192,6 +192,7 @@ class _VideoControlsState extends State<VideoControls> {
               ],
             ),
             Wrap(
+              alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: AppSpace.s2,
               children: [
