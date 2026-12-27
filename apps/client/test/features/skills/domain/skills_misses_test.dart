@@ -136,8 +136,8 @@ void main() {
 
       expect(skills.byMisses.map((s) => s.code), ['A']);
       expect(skills.costliest?.code, 'A');
-      expect(skills.missShare(skills[0]), 0);
-      expect(skills.missShare(skills[1]), 1);
+      expect(skills[0].missShare, 0);
+      expect(skills[1].missShare, .5);
     });
 
     test('ANL-01: costliest_is_null_when_no_correct_is_known', () {
@@ -150,20 +150,20 @@ void main() {
       expect(skills.costliest, isNull);
     });
 
-    test('ANL-01: miss_share_is_relative_to_the_most_misses', () {
+    test('ANL-01: miss_share_is_relative_to_its_own_attempts', () {
       final skills = [
         _s('A', attempts: 8, correct: 0),
         _s('B', attempts: 4, correct: 2),
       ];
 
-      expect(skills.missShare(skills[0]), 1);
-      expect(skills.missShare(skills[1]), .25);
+      expect(skills[0].missShare, 1);
+      expect(skills[1].missShare, .5);
     });
 
     test('ANL-01: miss_share_is_zero_without_misses', () {
       final skills = [_s('A', attempts: 3, correct: 3)];
 
-      expect(skills.missShare(skills[0]), 0);
+      expect(skills[0].missShare, 0);
     });
   });
 

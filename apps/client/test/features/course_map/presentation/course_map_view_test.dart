@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +114,71 @@ const _twoUnits = [
 ];
 
 void main() {
+  testWidgets('LRN-01: the head continues to the numbered topic', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+    );
+    final action = find.text('Continue: 1.2 Systems');
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(find.text('topic:t2'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: first load reveals a current card deep in the map', (
+    tester,
+  ) async {
+    const height = 640.0;
+    await _pump(
+      tester,
+      CourseMapLoaded(
+        courseMapFixture(
+          continueTopic: continueMapTopic,
+          units: [
+            for (var i = 0; i < 6; i++)
+              MapUnit(
+                title: 'Passed unit ${i + 1}',
+                topics: const [completedMapTopic],
+              ),
+            const MapUnit(title: 'Current unit', topics: [openMapTopic]),
+            const MapUnit(title: 'Next unit', topics: [lockedMapTopic]),
+            const MapUnit(title: 'Later unit', topics: [lockedMapTopic]),
+          ],
+        ),
+      ),
+      size: const Size(360, height),
+    );
+    final button = find.text('Open topic');
+    expect(tester.getTopLeft(button).dy, greaterThan(0));
+    expect(tester.getBottomRight(button).dy, lessThan(height));
+    expect(find.text('Passed unit 1'), findsOneWidget);
+  });
+
+  testWidgets(
+    'LRN-01: refresh preserves the scroll position chosen by the student',
+    (tester) async {
+      final map = currentMapFixture();
+      final initial = CourseMapLoaded(map);
+      final cubit = courseMapCubit(initial);
+      final states = StreamController<CourseMapState>();
+      addTearDown(states.close);
+      whenListen(cubit, states.stream, initialState: initial);
+      await _pump(tester, initial, cubit: cubit, size: const Size(360, 420));
+      final scroll = find.byType(Scrollable);
+      final position = tester.state<ScrollableState>(scroll).position;
+      expect(position.pixels, greaterThan(0));
+      await tester.drag(scroll, const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+      states.add(CourseMapLoaded(map, step: const PracticeStep(6, 10)));
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+    },
+  );
+
   testWidgets('staff_preview: banner leads back to the teacher area', (
     tester,
   ) async {
@@ -279,7 +347,7 @@ void main() {
       PathDiscState.open,
     );
     expect(find.text('Open'), findsOneWidget);
-    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Open topic'), findsNothing);
   });
 
   testWidgets('unlock_reduced_motion_shows_open_state', (tester) async {
@@ -493,31 +561,32 @@ void main() {
         tester.widget<Container>(find.byKey(ValueKey('mini-step-$i'))),
     ].where((s) => (s.decoration! as BoxDecoration).color!.a == 1).length;
     expect(filled, 3);
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Open topic'));
     await tester.pumpAndSettle();
     expect(find.text('topic:t2'), findsOneWidget);
   });
 
-  testWidgets('LRN-01: without a step the current card is a bare Continue', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
-    );
-    expect(find.text('In progress'), findsOneWidget);
-    expect(find.textContaining('Practice'), findsNothing);
-    expect(find.byKey(const ValueKey('mini-step-0')), findsNothing);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('topic:t2'), findsOneWidget);
-  });
+  testWidgets(
+    'LRN-01: without a step the current card is a bare Open topic action',
+    (tester) async {
+      await _pump(
+        tester,
+        CourseMapLoaded(courseMapFixture(continueTopic: continueMapTopic)),
+      );
+      expect(find.text('In progress'), findsOneWidget);
+      expect(find.textContaining('Practice'), findsNothing);
+      expect(find.byKey(const ValueKey('mini-step-0')), findsNothing);
+      await tester.tap(find.text('Open topic'));
+      await tester.pumpAndSettle();
+      expect(find.text('topic:t2'), findsOneWidget);
+    },
+  );
 
   testWidgets('LRN-01: a finished course shows no current card', (
     tester,
   ) async {
     await _pump(tester, CourseMapLoaded(courseMapFixture()));
-    expect(find.text('Continue'), findsNothing);
+    expect(find.text('Open topic'), findsNothing);
     expect(find.textContaining('In progress'), findsNothing);
   });
 

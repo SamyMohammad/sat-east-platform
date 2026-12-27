@@ -18,35 +18,36 @@ import 'package:sat_east_client/features/topic/presentation/cubit/topic_cubit.da
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
+import 'package:sat_east_client/shared/widgets/focus_ring.dart';
 import 'package:sat_east_client/shared/widgets/icon_tile.dart';
+
+import '../topic_page_helpers.dart';
 
 class _Cubit extends MockCubit<TopicState> implements TopicCubit {}
 
-TopicLoaded _loaded(
-  QuizStatus quiz, {
-  int practice = 4,
-  TopicLink? next,
-}) => TopicLoaded(
-  TopicDetail(
-    id: 't1',
-    title: 'Linear equations',
-    sortLabel: '1.1',
-    status: TopicStatus.open,
-    practiceCount: practice,
-    practiceMin: 10,
-    quiz: quiz,
-    nextTopic: next,
-    passMark: 75,
-  ),
-);
+TopicLoaded _loaded(QuizStatus quiz, {int practice = 4, TopicLink? next}) =>
+    TopicLoaded(
+      TopicDetail(
+        id: 't1',
+        title: 'Linear equations',
+        sortLabel: '1.1',
+        status: TopicStatus.open,
+        practiceCount: practice,
+        practiceMin: 10,
+        quiz: quiz,
+        nextTopic: next,
+        passMark: 75,
+      ),
+    );
 
 Future<(_Cubit, GoRouter)> _pump(
   WidgetTester tester,
   TopicState state, {
   double width = 360,
   double scale = 1,
+  double height = 800,
 }) async {
-  tester.view.physicalSize = Size(width, 800);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final cubit = _Cubit();
@@ -114,6 +115,33 @@ Finder _button(String text) => find.ancestor(
 );
 
 void main() {
+  testWidgets('PRC-03: finished practice stays a compact touch target', (
+    tester,
+  ) async {
+    await _pump(tester, _loaded(const QuizAvailable(), practice: 10));
+    final row = find
+        .ancestor(
+          of: find.text('Practice'),
+          matching: find.byType(FocusRing),
+        )
+        .first;
+    expect(tester.getSize(row).height, 48);
+  });
+
+  testWidgets('PRC-03: first load reveals the full current quiz card', (
+    tester,
+  ) async {
+    const height = 340.0;
+    await _pump(
+      tester,
+      TopicLoaded(buildTopic()),
+      height: height,
+    );
+    final button = _button('Start quiz').first;
+    expect(tester.getTopLeft(find.text('Quiz')).dy, greaterThanOrEqualTo(0));
+    expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(height));
+  });
+
   testWidgets('topic_step_rows_have_distinct_hues_at_360_text2x', (
     tester,
   ) async {

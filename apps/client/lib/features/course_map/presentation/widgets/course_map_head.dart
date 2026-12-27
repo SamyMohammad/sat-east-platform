@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+
+import 'package:go_router/go_router.dart';
+
+import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/core/theme/app_type.dart';
+import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_copy.dart';
 import 'package:sat_east_client/shared/widgets/tint_grid_surface.dart';
 
@@ -15,11 +20,13 @@ class CourseMapHead extends StatelessWidget {
     required this.passed,
     required this.total,
     super.key,
+    this.current,
   });
 
   final String title;
   final int passed;
   final int total;
+  final MapTopic? current;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +40,29 @@ class CourseMapHead extends StatelessWidget {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= AppSize.pageHeadSplit;
             final heading = _Heading(title: title, wide: wide);
-            final progress = _Progress(passed: passed, total: total);
+            final progress = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.s2,
+              children: [
+                _Progress(passed: passed, total: total),
+                if (current case final topic?)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () => context.go(
+                        AppRoutes.topic(topic.id),
+                        extra: topic.title,
+                      ),
+                      child: Text(
+                        CourseMapCopy.continueTopic(
+                          topic.sortLabel,
+                          topic.title,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
             return Padding(
               padding: wide
                   ? const EdgeInsets.only(

@@ -47,6 +47,8 @@ class TopicStepTile extends StatefulWidget {
     this.last = false,
     this.status = TopicCurrentStatus.upNext,
     this.strongLine = false,
+    this.compact = false,
+    this.showExpandedSummary = true,
   });
 
   final IconData icon;
@@ -56,6 +58,10 @@ class TopicStepTile extends StatefulWidget {
   final String line;
   final List<Widget> children;
   final bool last;
+  final bool compact;
+
+  /// A single handout already shows its page count in the expanded list.
+  final bool showExpandedSummary;
 
   /// The status word of the current card.
   final TopicCurrentStatus status;
@@ -112,7 +118,7 @@ class _TopicStepTileState extends State<TopicStepTile> {
           if (!widget.last)
             PositionedDirectional(
               start: railStart,
-              top: AppSpace.s3 + AppSize.iconTile,
+              top: _rowInset + AppSize.iconTile,
               bottom: -(AppSpace.s2 + AppSpace.s3),
               child: ExcludeSemantics(
                 child: SizedBox(
@@ -174,11 +180,16 @@ class _TopicStepTileState extends State<TopicStepTile> {
     );
   }
 
-  /// A one-line row: title and status word, then the line beneath.
+  double get _rowInset => widget.compact ? AppSpace.s1 : AppSpace.s3;
+
+  /// Finished steps show just the title and status while another is current.
   Widget _row(BuildContext context, {bool chevron = false}) {
     final colors = context.appColors;
     return Padding(
-      padding: const EdgeInsets.all(AppSpace.s3),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpace.s3,
+        vertical: _rowInset,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpace.s3,
@@ -192,12 +203,13 @@ class _TopicStepTileState extends State<TopicStepTile> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _Heading(title: widget.title, state: widget.state),
-                  Text(
-                    widget.line,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.inkSecondary,
+                  if (!widget.compact && (!_open || widget.showExpandedSummary))
+                    Text(
+                      widget.line,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: colors.inkSecondary,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -234,7 +246,16 @@ class _TopicStepTileState extends State<TopicStepTile> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s2,
-        children: widget.children,
+        children: [
+          if (widget.compact && widget.showExpandedSummary)
+            Text(
+              widget.line,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.appColors.inkSecondary,
+              ),
+            ),
+          ...widget.children,
+        ],
       ),
     );
     return Column(

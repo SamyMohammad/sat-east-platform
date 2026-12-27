@@ -68,6 +68,11 @@ Future<FakeSkillsCubit> _pump(
         builder: (_, _) => const Scaffold(body: Text('courses page')),
         routes: [
           GoRoute(
+            path: 'topics/:id/practice',
+            builder: (_, s) =>
+                Scaffold(body: Text('practice:${s.pathParameters['id']}')),
+          ),
+          GoRoute(
             path: 'topics/:id',
             builder: (_, s) =>
                 Scaffold(body: Text('topic:${s.pathParameters['id']}')),
@@ -340,6 +345,18 @@ void main() {
       expect(find.text('topic:t2'), findsOneWidget);
     });
 
+    testWidgets('ANL-01: practise opens practice when progress confirms it', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(skillsOverviewFixture, 'c1', practiceOpen: const {'t2'}),
+      );
+      await tester.tap(find.text('Practise this skill'));
+      await tester.pumpAndSettle();
+      expect(find.text('practice:t2'), findsOneWidget);
+    });
+
     testWidgets('ANL-01: costly_with_topic_has_no_weakest_link', (
       tester,
     ) async {
@@ -361,7 +378,6 @@ void main() {
       ];
       for (final row in rows) {
         expect(row, findsOneWidget);
-        expect(_in(row, find.text('missed')), findsOneWidget);
       }
       expect(
         tester.getTopLeft(rows[0]).dy,
@@ -371,10 +387,10 @@ void main() {
         tester.getTopLeft(rows[1]).dy,
         lessThan(tester.getTopLeft(rows[2]).dy),
       );
-      expect(_in(rows[0], find.text('4')), findsOneWidget);
+      expect(_in(rows[0], find.text('4 of 7')), findsOneWidget);
       expect(_in(rows[0], find.text('Weak')), findsOneWidget);
       expect(_in(rows[0], find.byIcon(AppIcons.masteryWeak)), findsOneWidget);
-      expect(_in(rows[1], find.text('1')), findsOneWidget);
+      expect(_in(rows[1], find.text('1 of 9')), findsOneWidget);
       expect(_in(rows[1], find.text('Strong')), findsOneWidget);
     });
 
@@ -551,7 +567,7 @@ void main() {
       expect(find.textContaining('accuracy'), findsNothing);
       expect(
         tester.widget<Text>(find.byKey(const ValueKey('trend-current'))).data,
-        '57',
+        '57 / 100',
       );
       expect(
         find.bySemanticsLabel(RegExp('Weekly mastery.*57')),
@@ -570,10 +586,14 @@ void main() {
       final lines = chart.data.extraLinesData.horizontalLines;
       expect(lines, hasLength(1));
       expect(lines.single.y, 75);
+      expect(chart.data.titlesData.leftTitles.sideTitles.interval, 50);
       expect(lines.single.label.show, isTrue);
-      expect(lines.single.label.labelResolver(lines.single), 'Pass mark 75%');
       expect(
-        find.bySemanticsLabel(RegExp('Pass mark 75%')),
+        lines.single.label.labelResolver(lines.single),
+        'Quiz pass mark 75%',
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('Quiz pass mark 75%')),
         findsOneWidget,
       );
       semantics.dispose();
@@ -685,6 +705,72 @@ void main() {
       expect(trend.top, lessThan(costly.bottom));
       expect(all.left, trend.left);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ANL-01: wide topics sit in two columns below All skills', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(skillsOverviewFixture, 'c1'),
+        width: 1280,
+      );
+      final first = tester.getTopLeft(find.byKey(const ValueKey('t1')));
+      final second = tester.getTopLeft(find.byKey(const ValueKey('t2')));
+      expect(first.dy, second.dy);
+      expect(second.dx, greaterThan(first.dx));
+      expect(
+        first.dy,
+        greaterThan(
+          tester.getBottomRight(find.byKey(const ValueKey('GEO.CIR'))).dy,
+        ),
+      );
+    });
+
+    for (final (rowType, label) in [
+      ('missed answers', 'Systems of equations, 4 missed of 7 answers, Weak'),
+      (
+        'all skills',
+        'Systems of equations, 41 of 100, Weak, 50% correct \u00b7 45s avg',
+      ),
+      ('topics', 'Systems, 1 of 8 solved, Not enough answers yet'),
+    ]) {
+      testWidgets(
+        'ANL-01: a linked $rowType row exposes one named tap button',
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          try {
+            await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+            final row = find.bySemanticsLabel(label);
+            expect(row, findsOneWidget);
+            expect(
+              tester.getSemantics(row),
+              isSemantics(label: label, isButton: true, hasTapAction: true),
+            );
+          } finally {
+            semantics.dispose();
+          }
+        },
+      );
+    }
+
+    testWidgets('ANL-01: known skill and topic rows open their topic', (
+      tester,
+    ) async {
+      for (final (key, id) in [
+        ('ALG.SYS', 't2'),
+        ('missed-ALG.SYS', 't2'),
+        ('t1', 't1'),
+      ]) {
+        await _pump(tester, SkillsLoaded(skillsOverviewFixture, 'c1'));
+        final row = find.byKey(ValueKey(key));
+        expect(_in(row, find.byIcon(AppIcons.next)), findsOneWidget);
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(find.text('topic:$id'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('ANL-01: phone_layout_is_one_column_in_order', (tester) async {
@@ -835,7 +921,7 @@ void main() {
           )
           .map((fill) => fill.widthFactor)
           .toList();
-      expect(fills, [1, .25, .25]);
+      expect(fills, [4 / 7, 1 / 9, 1 / 2]);
     });
 
     testWidgets('ANL-01: bars_grow_when_motion_is_on', (tester) async {

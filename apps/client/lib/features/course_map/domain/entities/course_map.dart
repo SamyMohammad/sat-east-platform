@@ -49,6 +49,14 @@ class CourseMap extends Equatable {
   /// Topics passed across every unit.
   int get passedCount => units.fold(0, (sum, unit) => sum + unit.passedCount);
 
+  /// Passed topics have cleared the prerequisites for practice.
+  Set<String> get practiceOpenTopicIds => {
+    if (access == CourseAccess.full)
+      for (final unit in units)
+        for (final topic in unit.topics)
+          if (topic.status == TopicStatus.completed) topic.id,
+  };
+
   /// Every topic in the course.
   int get topicCount => units.fold(0, (sum, unit) => sum + unit.topics.length);
 

@@ -37,6 +37,7 @@ class TopicContent extends StatelessWidget {
     this.onReport,
     this.onNextTopic,
     this.onBackToCourse,
+    this.currentCardKey,
   });
 
   final TopicDetail topic;
@@ -50,10 +51,14 @@ class TopicContent extends StatelessWidget {
   final ValueChanged<String>? onReport;
   final ValueChanged<TopicLink>? onNextTopic;
   final VoidCallback? onBackToCourse;
+  final Key? currentCardKey;
 
   @override
   Widget build(BuildContext context) {
     final steps = topicStepsOf(topic);
+    final hasCurrent = steps.any(
+      (step) => step.state == TopicStepState.current,
+    );
     final done = steps.where((s) => s.state == TopicStepState.done).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,7 +83,12 @@ class TopicContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (i, step) in steps.indexed)
-                _tile(context, step, last: i == steps.length - 1),
+                _tile(
+                  context,
+                  step,
+                  last: i == steps.length - 1,
+                  hasCurrent: hasCurrent,
+                ),
             ],
           ),
       ],
@@ -89,6 +99,7 @@ class TopicContent extends StatelessWidget {
     BuildContext context,
     TopicStepEntry step, {
     required bool last,
+    required bool hasCurrent,
   }) {
     final current = step.state == TopicStepState.current;
     final locked = step.state == TopicStepState.locked;
@@ -108,7 +119,12 @@ class TopicContent extends StatelessWidget {
       TopicStepKind.quiz => (AppIcons.quiz, SubjectHue.rose, TopicCopy.quiz),
     };
     return TopicStepTile(
-      key: ValueKey((step.kind, step.state)),
+      key: current && currentCardKey != null
+          ? currentCardKey
+          : ValueKey((step.kind, step.state)),
+      compact: hasCurrent && step.state == TopicStepState.done,
+      showExpandedSummary:
+          step.kind != TopicStepKind.notes || topic.notes.length != 1,
       icon: icon,
       hue: hue,
       title: name,

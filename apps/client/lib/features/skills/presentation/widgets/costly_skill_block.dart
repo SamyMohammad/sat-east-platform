@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -18,6 +17,7 @@ class CostlySkillBlock extends StatelessWidget {
   const CostlySkillBlock({
     required this.skill,
     required this.topicId,
+    required this.routeForPractice,
     this.weakest,
     super.key,
   });
@@ -26,6 +26,7 @@ class CostlySkillBlock extends StatelessWidget {
 
   /// Where to practise [skill]; no button when null.
   final String? topicId;
+  final String Function(String topicId) routeForPractice;
 
   /// The weakest skill, offered as a link when [topicId] is null so the
   /// block still leads to practice; ignored while [topicId] is set.
@@ -73,7 +74,7 @@ class CostlySkillBlock extends StatelessWidget {
             LoadingButton(
               label: SkillsCopy.practiseSkill,
               icon: AppIcons.forward,
-              onPressed: () => context.go(AppRoutes.topic(topicId)),
+              onPressed: () => context.go(routeForPractice(topicId)),
             ),
           if (weakest != null)
             LoadingButton(
@@ -81,7 +82,7 @@ class CostlySkillBlock extends StatelessWidget {
               label: SkillsCopy.practiseNamed(weakest.name),
               icon: AppIcons.forward,
               variant: AppButtonVariant.tertiary,
-              onPressed: () => context.go(AppRoutes.topic(weakest.topicId)),
+              onPressed: () => context.go(routeForPractice(weakest.topicId)),
             ),
         ],
       ),

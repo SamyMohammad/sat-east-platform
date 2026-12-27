@@ -62,6 +62,50 @@ void main() {
     );
 
     blocTest<SkillsCubit, SkillsState>(
+      'ANL-01: passed map topics confirm practice is open',
+      setUp: () => when(courseMap.getCourseMap).thenAnswer(
+        (_) async => const Success(
+          CourseMap(
+            courseId: 'c1',
+            slug: 'sat-math',
+            title: 'SAT Math',
+            continueTopic: null,
+            units: [
+              MapUnit(
+                title: null,
+                topics: [
+                  MapTopic(
+                    id: 't1',
+                    slug: 'linear',
+                    title: 'Linear equations',
+                    sortLabel: '1',
+                    isFreePreview: false,
+                    status: TopicStatus.completed,
+                    lockReason: null,
+                  ),
+                  MapTopic(
+                    id: 't2',
+                    slug: 'systems',
+                    title: 'Systems',
+                    sortLabel: '2',
+                    isFreePreview: false,
+                    status: TopicStatus.open,
+                    lockReason: null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      build: build,
+      act: (cubit) => cubit.load(),
+      expect: () => [
+        SkillsLoaded(skillsOverviewFixture, 'c1', practiceOpen: const {'t1'}),
+      ],
+    );
+
+    blocTest<SkillsCubit, SkillsState>(
       'ANL-01: load_with_course_id_skips_course_lookup',
       build: build,
       act: (cubit) => cubit.load(courseId: 'c1'),

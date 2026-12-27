@@ -7,7 +7,9 @@ import 'package:sat_east_client/features/topic/domain/entities/current_step.dart
 abstract final class CourseMapCopy {
   static const headSubtitle =
       'Learn, practise, pass the quiz. Each pass opens the next topic.';
-  static const continueButton = 'Continue';
+  static const String openTopic = LearningCopy.openTopic;
+  static String continueTopic(String number, String title) =>
+      'Continue: $number $title';
   static const previewBanner =
       "You're previewing this course. "
       'Enter an activation code to unlock every topic.';

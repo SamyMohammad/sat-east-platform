@@ -112,6 +112,9 @@ extension SkillMisses on SkillMastery {
     final correct = this.correct;
     return correct == null ? 0 : math.max(0, attempts - correct);
   }
+
+  double get missShare =>
+      attempts <= 0 ? 0 : (misses / attempts).clamp(0.0, 1.0);
 }
 
 /// Where the student loses answers, for the "costs you the most" block and
@@ -142,12 +145,6 @@ extension SkillsByMisses on List<SkillMastery> {
       if (skill.band != MasteryBand.thin) return skill;
     }
     return null;
-  }
-
-  /// [skill]'s misses as a share (0-1) of the most misses in this list.
-  double missShare(SkillMastery skill) {
-    final most = fold(0, (most, s) => math.max(most, s.misses));
-    return most == 0 ? 0 : skill.misses / most;
   }
 }
 

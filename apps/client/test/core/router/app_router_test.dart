@@ -81,7 +81,7 @@ part 'fake_quiz_cubit.dart';
 /// Opens the finished practice row of the topic fixture, then presses
 /// Practice more.
 Future<void> _openPractice(WidgetTester tester) async {
-  await tester.tap(find.text('10 questions answered'));
+  await tester.tap(find.text('Practice'));
   await tester.pumpAndSettle();
   await tester.tap(
     find.ancestor(

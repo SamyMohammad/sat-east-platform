@@ -12,6 +12,7 @@ class SkillsCubit extends Cubit<SkillsState> {
   final CourseMapRepository _courseMap;
 
   String? _courseId;
+  Set<String> _practiceOpen = const {};
   int _loadVersion = 0;
 
   /// Loads the skills of [courseId], or of the student's current course (the
@@ -22,12 +23,14 @@ class SkillsCubit extends Cubit<SkillsState> {
     // Loaded and empty content stays visible while it refreshes.
     if (state is SkillsFailed) emit(const SkillsLoading());
     var id = courseId ?? _courseId;
+    if (id != _courseId) _practiceOpen = const {};
     if (id == null) {
       final course = await _courseMap.getCourseMap();
       if (isClosed || version != _loadVersion) return;
       switch (course) {
         case Success(:final value):
           id = value.courseId;
+          _practiceOpen = Set.unmodifiable(value.practiceOpenTopicIds);
         case Failure(:final error):
           emit(SkillsFailed(error));
           return;
@@ -41,7 +44,7 @@ class SkillsCubit extends Cubit<SkillsState> {
         emit(
           value.summary.gradedAnswers == 0
               ? const SkillsEmpty()
-              : SkillsLoaded(value, id),
+              : SkillsLoaded(value, id, practiceOpen: _practiceOpen),
         );
       case Failure(:final error):
         emit(SkillsFailed(error));

@@ -15,13 +15,18 @@ final class SkillsLoading extends SkillsState {
 }
 
 final class SkillsLoaded extends SkillsState {
-  const SkillsLoaded(this.overview, this.courseId);
+  const SkillsLoaded(
+    this.overview,
+    this.courseId, {
+    this.practiceOpen = const {},
+  });
 
   final SkillsOverview overview;
   final String courseId;
+  final Set<String> practiceOpen;
 
   @override
-  List<Object?> get props => [overview, courseId];
+  List<Object?> get props => [overview, courseId, practiceOpen];
 }
 
 /// The student has no graded answers yet.

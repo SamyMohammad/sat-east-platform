@@ -57,10 +57,9 @@ void main() {
             await tester.tap(find.text('Continue homework (8 / 20 answered)'));
             expect(opened, 1);
           case HomeworkState.submitted:
-            // The done row shows the score; opening it reveals the report.
-            expect(find.text('Score 8%'), findsOneWidget);
-            await tester.tap(find.text('Score 8%'));
+            await tester.tap(find.text('Homework'));
             await tester.pumpAndSettle();
+            expect(find.text('Score 8%'), findsOneWidget);
             await tester.tap(find.text('View report'));
             expect(reviewed, 1);
           case HomeworkState.skipped:
