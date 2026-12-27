@@ -16,15 +16,23 @@ class ShellChrome {
 }
 
 BackTarget? backTarget(String path) => switch (_segments(path)) {
-  ['courses', 'topics', _] ||
-  ['courses', 'topics', _, 'practice'] ||
+  ['courses', 'topics', _] => (
+    location: '/courses',
+    label: 'Back to Courses',
+  ),
   [
     'courses',
     'attempts',
     _,
     'review',
-  ] => (location: '/courses', label: 'Back to Courses'),
-  ['courses', 'topics', final id, 'homework' || 'review' || 'quiz'] ||
+  ] =>
+    (location: '/courses', label: 'Back'),
+  [
+    'courses',
+    'topics',
+    final id,
+    'practice' || 'homework' || 'review' || 'quiz',
+  ] ||
   ['courses', 'topics', final id, 'quiz', 'result'] ||
   [
     'courses',
@@ -49,7 +57,8 @@ ShellChrome shellChromeFor(String path) {
       ['courses', 'topics', _, 'practice' || 'homework' || 'review'] ||
       ['courses', 'topics', _, 'quiz', 'result'] ||
       ['courses', 'topics', _, 'video' || 'notes', _] ||
-      ['courses', 'attempts', _, 'review'] => false,
+      ['courses', 'attempts', _, 'review'] ||
+      ['profile', 'licenses'] => false,
       _ => true,
     },
     showNavigation: switch (segments) {

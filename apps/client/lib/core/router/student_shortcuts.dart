@@ -27,7 +27,8 @@ void navigateBack(
   required bool blocked,
 }) {
   if (blocked || target == null) return;
-  if (router.canPop()) {
+  final leaf = router.routerDelegate.currentConfiguration.lastOrNull;
+  if (leaf is ImperativeRouteMatch && router.canPop()) {
     router.pop();
   } else {
     router.go(target.location);

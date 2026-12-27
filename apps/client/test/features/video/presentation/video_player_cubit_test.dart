@@ -1,8 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_settings.dart';
@@ -11,6 +17,11 @@ import 'package:sat_east_client/features/video/domain/repositories/video_reposit
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
+import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart';
+import 'package:video_player/video_player.dart';
+
+import '../../../core/router/fake_course_map_cubit.dart';
+import '../../../core/router/fake_skills_cubit.dart';
 
 class _Timer implements Timer {
   _Timer(this.callback);
@@ -113,6 +124,11 @@ class _WindowEngine extends _Engine implements WindowFullscreenVideoEngine {
   }
 }
 
+class _WidgetWindowEngine extends _WindowEngine implements SurfaceVideoEngine {
+  @override
+  final ValueNotifier<VideoPlayerController?> surface = ValueNotifier(null);
+}
+
 class _Observer extends BlocObserver {
   final errors = <Object>[];
   @override
@@ -194,6 +210,7 @@ Future<void> _drain() async {
 }
 
 void main() {
+  setUpAll(preloadDeferredRoutes);
   late _Repo repo;
   late _Engine engine;
   late VideoPlayerCubit cubit;
@@ -227,6 +244,66 @@ void main() {
     Bloc.observer = previousObserver;
   });
   Future<void> load() => cubit.load('v', VideoProvider.r2Hls);
+
+  for (final refusesExit in [false, true]) {
+    testWidgets(
+      'LRN-02: Ctrl+3 clears the fullscreen portal (refusal: $refusesExit)',
+      (tester) async {
+        await registerFakeCourseMapCubit();
+        registerFakeSkillsCubit();
+        addTearDown(unregisterFakeCourseMapCubit);
+        addTearDown(unregisterFakeSkillsCubit);
+        final window = _WidgetWindowEngine();
+        final player = VideoPlayerCubit(
+          repo,
+          (_) => window,
+          periodic: (_, callback) => _Timer(callback),
+          now: () => now,
+        );
+        getIt.registerFactory<VideoPlayerCubit>(() => player);
+        addTearDown(() async {
+          await getIt.unregister<VideoPlayerCubit>();
+          await player.close();
+          await window.disposeStreams();
+          window.surface.dispose();
+        });
+        final router = createRouter(
+          initialLocation: AppRoutes.video('t1', 'v'),
+        );
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          router.dispose();
+        });
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await player.toggleFullscreen();
+        await tester.pump();
+        final portal = tester
+            .widget<OverlayPortal>(
+              find
+                  .descendant(
+                    of: find.byType(VideoPlayerScreen),
+                    matching: find.byType(OverlayPortal),
+                  )
+                  .first,
+            )
+            .controller;
+        expect(portal.isShowing, isTrue);
+        if (refusesExit) window.reportedFullscreen = true;
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(router.state.matchedLocation, AppRoutes.skills);
+        expect((player.state as VideoPlayerReady).fullscreen, isFalse);
+        expect(portal.isShowing, isFalse);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  }
+
   void advance() {
     for (var s = 12; s <= 26; s++) {
       engine.positions.add(s.toDouble());

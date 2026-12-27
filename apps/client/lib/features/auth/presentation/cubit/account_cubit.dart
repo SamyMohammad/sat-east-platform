@@ -14,24 +14,33 @@ class AccountCubit extends Cubit<AccountState> {
   bool _inFlight = false;
 
   Future<void> load() => _run(() async {
-    emit(const AccountLoading());
+    final current = state;
+    if (current is! AccountLoaded) emit(const AccountLoading());
+    void reportFailure(AppError error) {
+      if (current is AccountLoaded) {
+        _emitLoaded(current, error: error);
+      } else {
+        emit(AccountError(error));
+      }
+    }
+
     final profile = await _auth.getMyProfile();
     if (isClosed) return;
     switch (profile) {
       case Failure(:final error):
-        emit(AccountError(error));
+        reportFailure(error);
       case Success(value: final info):
         final devices = await _devices.listMine();
         if (isClosed) return;
         switch (devices) {
           case Failure(:final error):
-            emit(AccountError(error));
+            reportFailure(error);
           case Success(:final value):
             final enrollments = await _auth.listMyEnrollments();
             if (isClosed) return;
             switch (enrollments) {
               case Failure(:final error):
-                emit(AccountError(error));
+                reportFailure(error);
               case Success(value: final courses):
                 emit(
                   AccountLoaded(

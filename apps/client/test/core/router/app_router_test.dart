@@ -447,6 +447,25 @@ void main() {
   tearDown(() => getIt.unregister<MockOverviewCubit>());
   tearDown(() => getIt.unregister<MockFormCubit>());
 
+  testWidgets(
+    'L-3: desktop Back returns from notes opened with go to topic',
+    (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.courses);
+      addTearDown(router.dispose);
+      await _pumpRouter(tester, router);
+      router.go(AppRoutes.notes('t1', 'a1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Notes'), findsOneWidget);
+      await _pressAltLeft(tester);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.topic('t1'));
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   for (final signedIn in [false, true]) {
     testWidgets('L-3: notes route requires sign-in: $signedIn', (tester) async {
       final auth = auth_screens.mockCubit(

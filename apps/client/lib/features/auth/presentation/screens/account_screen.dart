@@ -181,7 +181,7 @@ class AccountView extends StatelessWidget {
               : authErrorCopy(error.code),
           kind: AppBannerKind.error,
         ),
-      const AccountPasswordForm(),
+      const AccountPasswordForm(key: ValueKey('account-password')),
       AccountDevices(
         devices: state.devices,
         changesLeft: state.changesLeft,

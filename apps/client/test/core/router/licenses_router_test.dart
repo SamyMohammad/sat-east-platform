@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,13 +10,18 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
+import 'package:sat_east_client/core/errors/error_codes.dart';
+import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/licenses/windows_licenses.dart';
 import 'package:sat_east_client/core/observability/error_reporter.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
+import 'package:sat_east_client/features/auth/domain/entities/my_devices.dart';
 import 'package:sat_east_client/features/auth/domain/entities/my_profile.dart';
+import 'package:sat_east_client/features/auth/domain/repositories/auth_repository.dart';
+import 'package:sat_east_client/features/auth/domain/repositories/device_repository.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_deletion_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_deletion_state.dart';
@@ -22,12 +29,17 @@ import 'package:sat_east_client/features/auth/presentation/cubit/account_state.d
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/account_screen.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_header.dart';
 
 import '../../features/auth/presentation/screens/auth_screen_harness.dart';
 
 class _Theme extends MockCubit<ThemeMode> implements ThemeModeCubit {}
 
 class _Account extends MockCubit<AccountState> implements AccountCubit {}
+
+class _AccountAuth extends Mock implements AuthRepository {}
+
+class _AccountDevices extends Mock implements DeviceRepository {}
 
 class _Deletion extends MockCubit<AccountDeletionState>
     implements AccountDeletionCubit {}
@@ -136,6 +148,60 @@ void main() {
 
   tearDown(getIt.reset);
 
+  testWidgets(
+    'S-34: F5 preserves the password draft during refresh',
+    (
+      tester,
+    ) async {
+      const profile = MyProfile(
+        fullName: 'Student Name',
+        email: 's@example.com',
+      );
+      final auth = _AccountAuth();
+      final devices = _AccountDevices();
+      final refresh = Completer<Result<MyProfile>>();
+      var loads = 0;
+      when(auth.getMyProfile).thenAnswer(
+        (_) => ++loads == 1
+            ? Future.value(const Success(profile))
+            : refresh.future,
+      );
+      when(auth.listMyEnrollments).thenAnswer((_) async => const Success([]));
+      when(devices.listMine).thenAnswer(
+        (_) async => Success(MyDevices(devices: [], changesLeft: 2)),
+      );
+      await getIt.unregister<AccountCubit>();
+      getIt.registerFactory<AccountCubit>(() => AccountCubit(auth, devices));
+      await _pump(tester, location: AppRoutes.profile);
+      final password = find.byType(EditableText).first;
+      await tester.ensureVisible(password);
+      await tester.enterText(password, 'draft password');
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await tester.pump();
+      expect(loads, 2);
+      expect(
+        tester.widget<EditableText>(password).controller.text,
+        'draft password',
+      );
+      refresh.complete(const Success(profile));
+      await _settle(tester);
+      expect(
+        tester.widget<EditableText>(password).controller.text,
+        'draft password',
+      );
+      when(auth.getMyProfile).thenAnswer(
+        (_) async => const Failure(AppError(ErrorCodes.network)),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await _settle(tester);
+      expect(
+        tester.widget<EditableText>(password).controller.text,
+        'draft password',
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   for (final size in [const Size(360, 800), const Size(1280, 900)]) {
     for (final (name, theme) in [
       ('light', AppTheme.light()),
@@ -159,7 +225,9 @@ void main() {
           expect(_path(router), AppRoutes.licenses);
           expect(find.byType(LicensePage), findsOneWidget);
 
-          await tester.tap(find.byTooltip('Back to Profile'));
+          expect(find.byType(ShellHeader), findsNothing);
+          expect(find.byType(BackButton), findsOneWidget);
+          await tester.tap(find.byType(BackButton));
           await _settle(tester);
 
           expect(_path(router), AppRoutes.profile);

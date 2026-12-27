@@ -452,6 +452,9 @@ class VideoPlayerCubit extends Cubit<VideoPlayerState> {
         addError(const AppError(ErrorCodes.internal), StackTrace.current);
       }
       if (isClosed) return;
+      if (state case final VideoPlayerReady ready when ready.fullscreen) {
+        emit(ready.copyWith(fullscreen: false));
+      }
       await engine.dispose();
       if (isClosed) return;
     }
