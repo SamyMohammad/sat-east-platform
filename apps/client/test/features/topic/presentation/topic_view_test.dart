@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -227,9 +225,9 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
     verify(() => repository.getTopic('t1')).called(1);
     await _lifecycle(tester, [AppLifecycleState.resumed]);
-    // Cancels the retry the still-cooling answer scheduled.
-    unawaited(cubit.close());
-    await tester.pump();
+    // Going off screen cancels the retry. Closing the cubit here would leave
+    // the teardown waiting on a future of the finished fake clock.
+    cubit.setAppActive(active: false, hidden: true);
   });
 
   testWidgets('PRC-03: a hidden page waits for the window to show again', (
@@ -259,9 +257,9 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
     verify(() => repository.getTopic('t1')).called(1);
     await _lifecycle(tester, [AppLifecycleState.resumed]);
-    // Cancels the retry the still-cooling answer scheduled.
-    unawaited(cubit.close());
-    await tester.pump();
+    // Going off screen cancels the retry. Closing the cubit here would leave
+    // the teardown waiting on a future of the finished fake clock.
+    cubit.setAppActive(active: false, hidden: true);
   });
 
   testWidgets('PRC-03: coming back to the app reloads the topic once', (
