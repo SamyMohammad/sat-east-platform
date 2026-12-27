@@ -2,9 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/errors/result.dart';
-import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/features/practice/domain/entities/practice.dart'
     as domain;
 import 'package:sat_east_client/features/practice/presentation/cubit/practice_cubit.dart';
@@ -23,8 +21,8 @@ class PracticeQuestionView extends StatelessWidget {
   const PracticeQuestionView({
     required this.title,
     required this.progress,
+    required this.onBack,
     super.key,
-    this.onBack,
     this.progressLabel,
     this.modeLabel = PracticeCopy.title,
   });
@@ -32,8 +30,8 @@ class PracticeQuestionView extends StatelessWidget {
   final String title;
   final practice.PracticeInProgress progress;
 
-  /// Leaves the screen. Practice goes back to the course map.
-  final VoidCallback? onBack;
+  /// Leaves practice or review for the current topic.
+  final VoidCallback onBack;
 
   /// Replaces the practice progress line (the review has no quiz to unlock).
   final String? progressLabel;
@@ -103,7 +101,7 @@ class PracticeQuestionView extends StatelessWidget {
               selected: progress.selected,
               sprText: progress.sprText,
             ),
-            onBack: onBack ?? () => context.go(AppRoutes.courses),
+            onBack: onBack,
             onSelect: cubit.select,
             onSprChanged: cubit.sprChanged,
             onCheck: () => unawaited(cubit.check()),

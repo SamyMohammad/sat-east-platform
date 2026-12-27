@@ -347,6 +347,21 @@ void main() {
     });
   }
 
+  testWidgets('PRC-01: failed practice can return to the topic', (
+    tester,
+  ) async {
+    final router = await _pump(
+      tester,
+      _cubit(const PracticeFailed(AppError(ErrorCodes.network))),
+    );
+    await tester.tap(find.text('Back to topic'));
+    await tester.pumpAndSettle();
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/courses/topics/topic-1',
+    );
+  });
+
   testWidgets('PRC-01: retry starts the current topic', (tester) async {
     final cubit = _cubit(const PracticeFailed(AppError(ErrorCodes.network)));
     await _pump(tester, cubit);
@@ -366,12 +381,15 @@ void main() {
     verify(cubit.check).called(1);
   });
 
-  testWidgets('PRC-01: app bar back returns to courses', (tester) async {
+  testWidgets('PRC-01: app bar back returns to the topic', (tester) async {
     final router = await _pump(tester, _cubit(_progress()));
     _question(tester).onBack!();
     await tester.pumpAndSettle();
-    expect(router.routeInformationProvider.value.uri.path, '/courses');
-    expect(find.text('Course map'), findsOneWidget);
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/courses/topics/topic-1',
+    );
+    expect(find.text('Topic destination'), findsOneWidget);
   });
 
   testWidgets('PRC-01: failed second check keeps hint and revised answer', (
