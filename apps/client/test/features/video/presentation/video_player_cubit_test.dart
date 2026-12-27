@@ -9,11 +9,13 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_settings.dart';
 import 'package:sat_east_client/features/video/domain/entities/watched_span.dart';
 import 'package:sat_east_client/features/video/domain/repositories/video_repository.dart';
 import 'package:sat_east_client/features/video/domain/services/video_engine.dart';
+import 'package:sat_east_client/features/video/presentation/cubit/video_lesson_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart';
@@ -21,6 +23,12 @@ import 'package:video_player/video_player.dart';
 
 import '../../../core/router/fake_course_map_cubit.dart';
 import '../../../core/router/fake_skills_cubit.dart';
+
+class _Lesson extends Cubit<TopicDetail?> implements VideoLessonCubit {
+  _Lesson() : super(null);
+  @override
+  Future<void> load(String topicId) async {}
+}
 
 class _Timer implements Timer {
   _Timer(this.callback, this.period);
@@ -260,12 +268,15 @@ void main() {
         final player = VideoPlayerCubit(
           repo,
           (_) => window,
-          periodic: (_, callback) => _Timer(callback),
+          periodic: (period, callback) => _Timer(callback, period),
           now: () => now,
         );
-        getIt.registerFactory<VideoPlayerCubit>(() => player);
+        getIt
+          ..registerFactory<VideoPlayerCubit>(() => player)
+          ..registerFactory<VideoLessonCubit>(_Lesson.new);
         addTearDown(() async {
           await getIt.unregister<VideoPlayerCubit>();
+          await getIt.unregister<VideoLessonCubit>();
           await player.close();
           await window.disposeStreams();
           window.surface.dispose();
