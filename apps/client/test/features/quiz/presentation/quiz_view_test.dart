@@ -360,11 +360,7 @@ void main() {
   testWidgets('PRC-03: Leave quiz works while a submit is running', (
     tester,
   ) async {
-    await _pump(
-      tester,
-      _cubit(_running().copyWith(submitting: true)),
-      fromTopic: true,
-    );
+    await _pump(tester, _cubit(_running().copyWith(submitting: true)));
     await tester.tap(find.byTooltip(QuizCopy.leaveQuiz));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
