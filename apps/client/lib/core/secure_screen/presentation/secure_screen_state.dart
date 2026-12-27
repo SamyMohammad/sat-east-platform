@@ -24,6 +24,7 @@ final class SecureScreenState extends Equatable {
     this.obscured = false,
     this.watermark,
     this.protection = ProtectionStatus.notRequired,
+    this.failures = 0,
   });
 
   /// A student is signed in, so protection applies.
@@ -38,6 +39,12 @@ final class SecureScreenState extends Equatable {
   /// Fail-closed progress on platforms that must confirm protection.
   final ProtectionStatus protection;
 
+  /// Failed enables in a row: the first one, then one per failed retry.
+  final int failures;
+
+  /// Two retries have failed, so the cover says what to try.
+  bool get retriesKeepFailing => failures > 2;
+
   /// Paid content must not be painted: protection is not confirmed yet or
   /// could not be confirmed. Never true for teachers or signed-out screens.
   bool get contentBlocked =>
@@ -49,16 +56,24 @@ final class SecureScreenState extends Equatable {
     bool? obscured,
     String? watermark,
     ProtectionStatus? protection,
+    int? failures,
   }) => SecureScreenState(
     enabled: enabled,
     obscured: obscured ?? this.obscured,
     watermark: watermark ?? this.watermark,
     protection: protection ?? this.protection,
+    failures: failures ?? this.failures,
   );
 
   @override
   bool? get stringify => false;
 
   @override
-  List<Object?> get props => [enabled, obscured, watermark, protection];
+  List<Object?> get props => [
+    enabled,
+    obscured,
+    watermark,
+    protection,
+    failures,
+  ];
 }

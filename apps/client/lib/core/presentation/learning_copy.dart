@@ -5,6 +5,15 @@ abstract final class LearningCopy {
   static const openTopic = 'Open topic';
   static const lockedBody =
       'This topic is locked. Pass the previous quiz first.';
+  static const lockedTitle = 'Not open yet';
+  static String quizToOpen(String noun) =>
+      "Pass the previous topic's quiz to open $noun.";
+  static String videoToOpen(String noun) =>
+      "Watch the topic's video to open $noun.";
+  static String enrollToOpen(String noun) =>
+      'Ask your teacher to enroll you in this course to open $noun.';
+  static String accessToOpen(String noun) =>
+      'Ask your teacher for access to open $noun.';
   static const notEnrolledTitle = 'No course yet';
   static const notEnrolledBody = "You're not enrolled in a course yet.";
 

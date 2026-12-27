@@ -120,6 +120,7 @@ class QuestionView extends StatelessWidget {
   Widget build(BuildContext context) {
     return ProtectedContent(
       watermark: true,
+      examClockRunning: mode is QuizMode && !mode.isTimeUp,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final gutters = StudentPage.isInScope(context)

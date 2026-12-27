@@ -269,4 +269,19 @@ void main() {
     ).saveProgress('v', const WatchedSpan(fromS: 0, toS: 14), 14);
     expect((result as Failure<({int pct, bool done})>).error.code, 'internal');
   });
+  testWidgets('LRN-02: a save that never answers times out as network', (
+    tester,
+  ) async {
+    final hung = Completer<Object?>();
+    Result<({int pct, bool done})>? result;
+    unawaited(
+      source(rpc: (_, _) => hung.future)
+          .saveProgress('v', const WatchedSpan(fromS: 0, toS: 14), 14)
+          .then((value) => result = value),
+    );
+
+    await tester.pump(const Duration(seconds: 10));
+
+    expect((result! as Failure<({int pct, bool done})>).error.code, 'network');
+  });
 }

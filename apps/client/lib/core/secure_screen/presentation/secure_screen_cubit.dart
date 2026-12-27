@@ -159,6 +159,7 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
     emit(
       state.copyWith(
         protection: ok ? ProtectionStatus.confirmed : ProtectionStatus.failed,
+        failures: ok ? 0 : state.failures + 1,
       ),
     );
   }
@@ -192,7 +193,12 @@ class SecureScreenCubit extends Cubit<SecureScreenState> {
     final ok = await _queue(_screen.enable, 'enable');
     _rechecking = false;
     if (isClosed || epoch != _epoch || ok) return;
-    emit(state.copyWith(protection: ProtectionStatus.failed));
+    emit(
+      state.copyWith(
+        protection: ProtectionStatus.failed,
+        failures: state.failures + 1,
+      ),
+    );
   }
 
   void _onDeviceObscured(bool obscured) {
