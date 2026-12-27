@@ -21,6 +21,7 @@ class ExamBar extends StatelessWidget {
     super.key,
     this.onToggleTimer,
     this.trailing,
+    this.shortcutsHelp,
   });
 
   final String title;
@@ -35,6 +36,7 @@ class ExamBar extends StatelessWidget {
 
   /// Optional end-aligned action (the mock exam's reference sheet).
   final Widget? trailing;
+  final Widget? shortcutsHelp;
 
   Widget _end() => Expanded(
     child: trailing == null
@@ -156,6 +158,11 @@ class ExamBar extends StatelessWidget {
               ],
             ),
             _end(),
+            if (shortcutsHelp case final help?)
+              IconTheme.merge(
+                data: IconThemeData(color: colors.onExamBar),
+                child: help,
+              ),
           ],
         ),
       ),
@@ -223,6 +230,11 @@ class ExamBar extends StatelessWidget {
               ],
             ),
             _end(),
+            if (shortcutsHelp case final help?)
+              IconTheme.merge(
+                data: IconThemeData(color: colors.onExamBar),
+                child: help,
+              ),
           ],
         ),
       ),

@@ -451,7 +451,7 @@ The spec draft listed different values for tertiary ink, correct, incorrect and 
 **Character:** Lexend's wide, open forms read well at small sizes and suit long practice sessions. Semibold (600) labels and titles over regular (400) body give hierarchy without heavy contrast.
 
 ### Hierarchy
-- **Display score** (400, 57px): quiz result score only. `displaySmall` (36px) is used for the practice summary figure.
+- **Display score** (400, 57px) is for quiz results. Practice uses `displaySmall` (36px) for the first-try score and makes See next step the primary summary action.
 - **Headline** (600, 32 / 28 / 24px): screen greeting and course page title / screen titles / card titles (`headlineSmall` on `CourseCard`).
 - **Title** (600, 22 / 16 / 14px): section heads, list-row titles, dock verdict. The shell wordmark name is `titleSmall` at 700.
 - **Stem** (`AppType.stem`, 500, 22px desktop; `stemCompact` 19px phone, line height 1.5, tracking -1%): question stems only.
@@ -513,8 +513,9 @@ Reuse before building. Everything below lives in `apps/client/lib/shared/widgets
 
 ### QuestionView + FeedbackDock (signature)
 One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionViewMode`). New question surfaces add a mode; they never fork the widget.
-- **Anatomy:** header with close, segmented progress (6px, 4px gaps) and a tabular count. Then a skill line + difficulty chip above the stem, then choices or the SPR input/keypad, then the hint and worked-example panels.
-- **The Check moment:** the sticky dock holds a full-width Check on compact and a right-aligned Check (180px min) on wider screens. On verdict, the dock tints from `background` to the verdict wash (320ms, emphasized). The verdict row rises in with an icon and "Correct" / "Not quite" (title size at weight 700) in a `liveRegion`. The teacher's line follows on the warm panel. Dock actions are re-themed so the primary button takes the verdict colour.
+- **Anatomy:** header with close, segmented progress (6px, 4px gaps) and a tabular set count. A skill line and difficulty chip precede the stem, answer controls and feedback panels. Below 760px tall, the body uses 16px top padding. A static More below cue follows the body’s scroll position.
+- **The Check moment:** the sticky dock holds a full-width Check on compact and a right-aligned Check (180px min) on wider screens. On verdict, the dock takes on the verdict colour and announces “Correct” or “Not quite” in a `liveRegion`. A misconception note sits with its hint. The dock offers See hint or See worked example when that panel is off screen.
+- **Keyboard:** the header always offers shortcut help on desktop and wide web. A visible typed-answer field receives focus when a question opens and can regain it after Check if the question stays editable. Enter checks or advances when available. Assessment submission requires its own control.
 - **Exam bar:** quiz and mock use the deep-navy `exam-bar` header with a tabular timer. At the warning threshold the clock turns `exam-bar-warning` with a single soft pulse.
 
 ### Brand mark (`BrandMark`)

@@ -4,6 +4,9 @@ import 'package:sat_east_client/core/presentation/learning_copy.dart';
 abstract final class PracticeCopy {
   static const title = 'Practice';
   static const summaryTitle = 'Practice complete';
+  static const summaryStatus =
+      'Your topic shows what’s open and what’s left to do.';
+  static const nextStepButton = 'See next step';
   static const moreButton = 'Practice more';
   static const backButton = 'Back to course';
   static const String lockedBody = LearningCopy.lockedBody;
@@ -27,9 +30,6 @@ abstract final class PracticeCopy {
     ErrorCodes.network => LearningCopy.networkBody,
     _ => "Couldn't send your report. Try again.",
   };
-
-  static String summaryBody(int correctFirstTry, int total) =>
-      'You got $correctFirstTry of $total right on the first try.';
 
   static String errorBody(String code) => code == ErrorCodes.notesNeeded
       ? 'Open the notes first.'

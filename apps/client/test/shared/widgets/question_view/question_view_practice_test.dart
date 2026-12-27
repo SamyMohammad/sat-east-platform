@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/choice_tile.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:sat_east_client/shared/widgets/question_view/answer_state.dart';
@@ -11,6 +12,7 @@ import 'package:sat_east_client/shared/widgets/question_view/parts/feedback_dock
 import 'package:sat_east_client/shared/widgets/question_view/parts/hint_panel.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/margin_note.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_header.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_scroll.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/worked_example.dart';
 import 'package:sat_east_client/shared/widgets/question_view/practice_feedback.dart';
 import 'package:sat_east_client/shared/widgets/question_view/question_data.dart';
@@ -72,6 +74,7 @@ Future<void> _pump(
   VoidCallback? onCheck,
   VoidCallback? onNext,
   VoidCallback? onPrev,
+  VoidCallback? onReport,
   ValueChanged<String>? onSelect,
   Widget Function(BuildContext, String)? figureBuilder,
 }) async {
@@ -86,6 +89,7 @@ Future<void> _pump(
         onCheck: onCheck,
         onNext: onNext,
         onPrev: onPrev,
+        onReport: onReport,
         onSelect: onSelect,
         figureBuilder: figureBuilder,
       ),
@@ -111,8 +115,122 @@ MarginNote _note(WidgetTester t) => t.widget<MarginNote>(
 );
 
 void main() {
+  testWidgets('F-4: end padding alone does not show a scroll cue', (t) async {
+    await t.pumpWidget(
+      _app(
+        const Center(
+          child: SizedBox(
+            height: 100,
+            width: 360,
+            child: QuestionScroll(
+              gutters: EdgeInsets.zero,
+              layout: AppLayout.compact,
+              dockOverlapsBody: false,
+              child: SizedBox(height: 75),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(
+      t.state<ScrollableState>(find.byType(Scrollable)).position.extentAfter,
+      greaterThan(0),
+    );
+    expect(find.text('More below'), findsNothing);
+  });
+
+  testWidgets('F-4: short question window uses 16 px top padding', (t) async {
+    await _pump(t, size: const Size(1280, 681), feedback: const Idle());
+    final scroll = t.widget<SingleChildScrollView>(
+      find.byType(SingleChildScrollView).first,
+    );
+    expect(scroll.padding!.resolve(TextDirection.ltr).top, 16);
+  });
+
+  testWidgets('F-4: more below disappears at the end of the question', (
+    t,
+  ) async {
+    await _pump(
+      t,
+      size: const Size(1280, 681),
+      question: _mcq(imagePaths: ['figure']),
+      feedback: const Idle(),
+      figureBuilder: (_, _) => const SizedBox(height: 600),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('More below'), findsOneWidget);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await t.pumpAndSettle();
+    expect(find.text('More below'), findsNothing);
+  });
+
+  for (final (feedback, label, panel) in [
+    (
+      const Correct(explanationMd: 'Work through each step.'),
+      'See worked example',
+      WorkedExample,
+    ),
+    (
+      const FirstMiss(
+        missed: 'A',
+        noteMd: 'Check the sign.',
+        hintMd: 'Subtract 3.',
+      ),
+      'See hint',
+      HintPanel,
+    ),
+  ]) {
+    testWidgets('F-4: $label brings off-screen feedback into view', (t) async {
+      await _pump(
+        t,
+        size: const Size(1280, 681),
+        question: _mcq(imagePaths: ['figure']),
+        feedback: feedback,
+        answer: const AnswerState(selected: 'A'),
+        onNext: () {},
+        figureBuilder: (_, _) => const SizedBox(height: 600),
+      );
+      await t.pumpAndSettle();
+      final scroll = t.state<ScrollableState>(find.byType(Scrollable).first);
+      expect(scroll.position.pixels, 0);
+      expect(find.text(label), findsOneWidget);
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+      expect(
+        t.getTopLeft(find.byType(panel)).dy,
+        lessThan(t.getTopLeft(find.byType(FeedbackDock)).dy),
+      );
+      expect(find.text(label), findsNothing);
+    });
+  }
+
   for (final size in [_phone, _wide]) {
     final w = size.width.toInt();
+    testWidgets('F-4: report reserves dock clearance only once at $w', (
+      t,
+    ) async {
+      await _pump(
+        t,
+        size: size,
+        question: _mcq(imagePaths: ['figure']),
+        feedback: const Idle(),
+        onReport: () {},
+        figureBuilder: (_, _) => const SizedBox(height: 1000),
+      );
+      await t.pumpAndSettle();
+      final scroll = t.widget<SingleChildScrollView>(
+        find.byType(SingleChildScrollView).first,
+      );
+      expect(scroll.padding!.resolve(TextDirection.ltr).bottom, AppSpace.s8);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+      await t.pumpAndSettle();
+      expect(
+        t.getBottomLeft(find.byKey(const ValueKey('choice-D'))).dy,
+        lessThan(t.getTopLeft(find.byType(FeedbackDock)).dy),
+      );
+    });
+
     testWidgets(
       'F-4: last choice scrolls above the FirstMiss dock at $w',
       (t) async {
@@ -134,6 +252,10 @@ void main() {
         final choice = t.getRect(find.byKey(const ValueKey('choice-D')));
         final dock = t.getRect(find.byType(FeedbackDock));
         expect(choice.bottom, lessThanOrEqualTo(dock.top));
+        expect(
+          t.getBottomLeft(find.byType(HintPanel)).dy,
+          lessThanOrEqualTo(dock.top),
+        );
         final scroll = t.widget<SingleChildScrollView>(
           find.byType(SingleChildScrollView).first,
         );
@@ -208,7 +330,7 @@ void main() {
       (t) async {
         await _pump(t, size: size, feedback: const Idle());
         expect(
-          t.getTopLeft(find.textContaining('Quiz unlocks at 10')).dx,
+          t.getTopLeft(find.text('Rep 7 of 10')).dx,
           t.getTopLeft(find.byType(ExerciseHeader)).dx,
         );
       },
@@ -260,13 +382,13 @@ void main() {
         expect(find.byType(ExerciseHeader), findsOneWidget);
         expect(
           find.bySemanticsLabel(
-            'Linear equations. Practice. Rep 7 of 10 \u2014 Quiz unlocks at 10',
+            'Linear equations. Practice. Rep 7 of 10',
           ),
           findsOneWidget,
         );
-        expect(find.textContaining('Quiz unlocks at 10'), findsOneWidget);
+        expect(find.text('Rep 7 of 10'), findsOneWidget);
         expect(
-          find.textContaining('Quiz unlocks at 10').hitTestable(),
+          find.text('Rep 7 of 10').hitTestable(),
           findsOneWidget,
         );
         expect(find.text('7 / 10'), findsOneWidget);
@@ -377,6 +499,13 @@ void main() {
         expect(note.tone, MarginNoteTone.miss);
         expect(note.author, 'Mr. Samy');
         expect(note.bodyMd, 'You added instead of subtracting.');
+        expect(
+          find.descendant(
+            of: find.byType(FeedbackDock),
+            matching: find.byType(MarginNote),
+          ),
+          findsNothing,
+        );
         expect(find.byType(HintPanel), findsOneWidget);
         expect(
           find.descendant(
@@ -393,8 +522,7 @@ void main() {
       });
 
       testWidgets(
-        'F-4: FirstMiss without noteMd uses the hint as the note body '
-        'and hides the HintPanel',
+        'F-4: FirstMiss without noteMd shows a standalone hint',
         (t) async {
           await _pump(
             t,
@@ -403,8 +531,8 @@ void main() {
             answer: const AnswerState(selected: 'A'),
             onCheck: () {},
           );
-          expect(_note(t).bodyMd, 'Subtract 3 first.');
-          expect(find.byType(HintPanel), findsNothing);
+          expect(find.byType(MarginNote), findsNothing);
+          expect(find.byType(HintPanel), findsOneWidget);
         },
       );
 

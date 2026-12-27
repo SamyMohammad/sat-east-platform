@@ -34,7 +34,10 @@ void main() {
     );
     expect(find.text('right on the first try.'), findsNothing);
     expect(find.text('Practice'), findsNothing);
-    expect(find.text('You got 2 of 3 right on the first try.'), findsOneWidget);
+    expect(
+      find.text('Your topic shows what’s open and what’s left to do.'),
+      findsOneWidget,
+    );
   });
   for (final width in [360.0, 599.0, 600.0, 1280.0]) {
     testWidgets('practice summary actions fit $width', (tester) async {
@@ -59,6 +62,13 @@ void main() {
           ),
         ),
       );
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.text('See next step'),
+        ),
+        findsOneWidget,
+      );
       final primary = tester.getRect(find.byType(FilledButton));
       final topic = tester.getRect(find.byType(OutlinedButton).first);
       final course = tester.getRect(find.byType(OutlinedButton).last);
@@ -76,15 +86,15 @@ void main() {
         expect(course.left, greaterThan(topic.right));
       }
       for (final label in [
+        'See next step',
         'Practice more',
-        'Back to topic',
         'Back to course',
       ]) {
         await tester.ensureVisible(find.text(label));
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }
-      expect(calls, ['more', 'topic', 'course']);
+      expect(calls, ['topic', 'more', 'course']);
       expect(tester.takeException(), isNull);
     });
   }

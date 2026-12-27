@@ -67,7 +67,7 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark |
 | S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download |
 | S-18 | Practice setup | Subtopic + difficulty filters |
-| S-19 | Question player (practice mode) | Immediate feedback, hint, explanation, Ask AI |
+| S-19 | Question player (practice mode) | Immediate feedback with links to off-screen hints or worked examples. Close and load errors lead back to the topic. The summary’s primary See next step action opens the topic, where step availability is shown. |
 | S-20 | Homework player | Navigator, autosave, submit confirm |
 | S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
 | S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and shows Back to topic. |

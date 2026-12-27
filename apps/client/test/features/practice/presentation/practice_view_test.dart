@@ -421,12 +421,15 @@ void main() {
     final cubit = _cubit(const PracticeSummary(correctFirstTry: 2, total: 3));
     await _pump(tester, cubit);
     expect(find.text('Practice complete'), findsOneWidget);
-    expect(find.text('You got 2 of 3 right on the first try.'), findsOneWidget);
+    expect(
+      find.text('Your topic shows what’s open and what’s left to do.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Practice more'));
     verify(cubit.practiceMore).called(1);
   });
 
-  testWidgets('PRC-03: summary Back to topic returns to the current topic', (
+  testWidgets('PRC-03: summary See next step returns to the current topic', (
     tester,
   ) async {
     final router = await _pump(
@@ -435,7 +438,7 @@ void main() {
     );
     expect(find.text('Practice more'), findsOneWidget);
     expect(find.text('Back to course'), findsOneWidget);
-    await tester.tap(find.text('Back to topic'));
+    await tester.tap(find.text('See next step'));
     await tester.pumpAndSettle();
     expect(
       router.routeInformationProvider.value.uri.path,

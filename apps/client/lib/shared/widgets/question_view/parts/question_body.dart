@@ -8,6 +8,7 @@ import 'package:sat_east_client/shared/widgets/question_view/parts/exercise_head
 import 'package:sat_east_client/shared/widgets/question_view/parts/hint_panel.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/margin_note.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/practice_question_layout.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/question_scroll.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/quiz_question_header.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/spr_answer_area.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/worked_example.dart';
@@ -29,6 +30,9 @@ class QuestionBody extends StatelessWidget {
     this.onEliminate,
     this.onRestore,
     this.onSprChanged,
+    this.onSprSubmitted,
+    this.autofocusSpr = false,
+    this.dockOverlapsBody = true,
     this.onMark,
     this.figureBuilder,
     this.showInlineFeedback = false,
@@ -45,6 +49,9 @@ class QuestionBody extends StatelessWidget {
   final ValueChanged<String>? onEliminate;
   final ValueChanged<String>? onRestore;
   final ValueChanged<String>? onSprChanged;
+  final VoidCallback? onSprSubmitted;
+  final bool autofocusSpr;
+  final bool dockOverlapsBody;
   final VoidCallback? onMark;
   final Widget Function(BuildContext, String path)? figureBuilder;
 
@@ -108,6 +115,7 @@ class QuestionBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = _feedbackParts(inline: true);
+    final feedbackKey = PracticeQuestionLayout.feedbackKeyOf(context);
     final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: _gap,
@@ -137,20 +145,33 @@ class QuestionBody extends StatelessWidget {
           ?parts.note,
           if (parts.hint case final hint?) HintPanel(md: hint),
         ] else if (mode case PracticeMode(
-          feedback: FirstMiss(noteMd: String(), hintMd: final hint?),
+          feedback: FirstMiss(:final noteMd, hintMd: final hint?),
         ))
-          HintPanel(md: hint),
+          Column(
+            key: feedbackKey,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _gap,
+            children: [
+              if (noteMd != null) ?parts.note,
+              HintPanel(md: hint),
+            ],
+          ),
         // The pinned dock holds only the verdict, the teacher line and the
         // actions, so the worked example lives below the choices.
         if (parts.explanation case final explanation?)
-          WorkedExample(label: question.label, md: explanation),
+          WorkedExample(
+            key: feedbackKey,
+            label: question.label,
+            md: explanation,
+          ),
       ],
     );
 
-    return _QuestionScroll(
+    return QuestionScroll(
+      key: ValueKey(question.id),
       gutters: gutters,
-      questionId: question.id,
       layout: layout,
+      dockOverlapsBody: dockOverlapsBody,
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -178,42 +199,12 @@ class QuestionBody extends StatelessWidget {
         key: ValueKey(question.id),
         text: answer.sprText,
         state: _sprState,
-        useKeypad: layout == AppLayout.compact,
+        useKeypad: layout == AppLayout.compact && !autofocusSpr,
+        autofocus: autofocusSpr,
+        onSubmitted: onSprSubmitted,
         correctAnswer: _sprKey,
         onChanged: mode.choicesInteractive ? onSprChanged : null,
       ),
     };
-  }
-}
-
-class _QuestionScroll extends StatelessWidget {
-  const _QuestionScroll({
-    required this.questionId,
-    required this.gutters,
-    required this.layout,
-    required this.child,
-  });
-
-  final String questionId;
-  final EdgeInsets gutters;
-  final AppLayout layout;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final compact = layout == AppLayout.compact;
-    return SingleChildScrollView(
-      key: ValueKey(questionId),
-      primary: true,
-      padding:
-          gutters +
-          EdgeInsets.fromLTRB(
-            compact ? AppSpace.s5 : AppSpace.s6,
-            compact ? AppSpace.s4 : AppSpace.s12,
-            compact ? AppSpace.s5 : AppSpace.s6,
-            AppSpace.s8 + PracticeQuestionLayout.bottomInsetOf(context),
-          ),
-      child: child,
-    );
   }
 }

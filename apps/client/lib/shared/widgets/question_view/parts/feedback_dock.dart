@@ -112,7 +112,7 @@ class _FeedbackDockState extends State<FeedbackDock>
     final teacher = switch (widget.feedback) {
       Correct(:final noteMd) => noteMd,
       Revealed(:final noteMd) => noteMd,
-      FirstMiss(:final noteMd, :final hintMd) => noteMd ?? hintMd,
+      FirstMiss(:final noteMd, hintMd: null) => noteMd,
       _ => null,
     };
     final verdictAnimation = _phase(AppMotion.stagger);
