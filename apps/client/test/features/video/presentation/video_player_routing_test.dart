@@ -137,7 +137,7 @@ TopicVideo _video(String id, {required bool done}) => TopicVideo(
   done: done,
 );
 
-/// [first] is watched; after it comes [second], unless there is none.
+/// The first video is watched; after it comes `second`, unless there is none.
 TopicDetail _topic({bool second = true}) => TopicDetail(
   id: 't1',
   title: 'Linear equations',
@@ -147,8 +147,6 @@ TopicDetail _topic({bool second = true}) => TopicDetail(
   practiceMin: 10,
   quiz: const QuizAvailable(),
   staffPreview: true,
-  notes: const [],
-  notesDone: true,
   videos: [
     _video('v1', done: true),
     if (second) _video('v2', done: false),
