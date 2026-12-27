@@ -13,7 +13,7 @@ import 'package:sat_east_client/shared/widgets/spr_input.dart';
 
 import 'mock_exam_fixture.dart';
 
-final _panel = find.byKey(const ValueKey('mock-reference-panel'));
+final Finder _panel = find.byKey(const ValueKey('mock-reference-panel'));
 
 Future<FakeMockExamCubit> _pump(
   WidgetTester tester, {

@@ -33,7 +33,7 @@ abstract final class MockCopy {
   static const noCalculatorRule =
       'There is no built-in calculator yet. Have your own ready, or open one '
       'in another window; your exam stays open.';
-  static const preExamRules = [
+  static const List<String> preExamRules = [
     'Two modules, 22 questions and 35 minutes each.',
     'The timer does not pause, even if you leave the page.',
     'Once you submit a module you cannot go back to it.',
