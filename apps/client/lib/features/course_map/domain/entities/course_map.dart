@@ -57,6 +57,13 @@ class CourseMap extends Equatable {
           if (topic.status == TopicStatus.completed) topic.id,
   };
 
+  /// Topics the student cannot open yet.
+  Set<String> get lockedTopicIds => {
+    for (final unit in units)
+      for (final topic in unit.topics)
+        if (topic.status == TopicStatus.locked) topic.id,
+  };
+
   /// Every topic in the course.
   int get topicCount => units.fold(0, (sum, unit) => sum + unit.topics.length);
 

@@ -69,30 +69,36 @@ class _MissedRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s2,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            spacing: AppSpace.s3,
-            children: [
-              Expanded(
-                child: Text(
-                  skill.name,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w500,
+          // The ratio takes its own width (at most half the row, for large
+          // text) and the name takes the rest.
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              spacing: AppSpace.s3,
+              children: [
+                Expanded(
+                  child: Text(
+                    skill.name,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.ink,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    textDirection: TextDirection.ltr,
                   ),
-                  textDirection: TextDirection.ltr,
                 ),
-              ),
-              Flexible(
-                child: Text(
-                  SkillsCopy.missRatio(skill.misses, skill.attempts),
-                  style: AppType.numeralRow.copyWith(color: colors.ink),
-                  textAlign: TextAlign.end,
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth / 2,
+                  ),
+                  child: Text(
+                    SkillsCopy.missRatio(skill.misses, skill.attempts),
+                    style: AppType.numeralRow.copyWith(color: colors.ink),
+                    textAlign: TextAlign.end,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           GrowingBar(
             value: skill.missShare,

@@ -559,7 +559,7 @@ The landing's method path for the course map: 40px discs on a 2px rail. Passed =
 Quiet, no confetti: a hand-authored Lottie (axes, the rising curve drawing, a lock rising, its shackle opening) on the band, recoloured from the band tokens. It plays once (about 1.8s) and shows the final frame under reduced motion. Decorative, excluded from semantics; the text "<Topic> is open" carries the meaning.
 
 ### Charts (`AppChartTheme`)
-`fl_chart` styling comes from tokens only: grid `line`, axes `inkTertiary`, line and area `rail`, tooltips `raised`. Chart motion goes through `AppMotion.chartMotion`. Weekly mastery shows 0, 50 and 100 on the left axis and labels the quiz pass mark. Missed-answer bars fill to each skill?s share of missed attempts.
+`fl_chart` styling comes from tokens only: grid `line`, axes `inkTertiary`, line and area `rail`, tooltips `raised`. Chart motion goes through `AppMotion.chartMotion`. Weekly mastery shows 0, 50 and 100 on the left axis and labels the quiz pass mark. Missed-answer bars fill to each skill's share of missed attempts.
 
 ### Icons and illustration
 - Icons: Lucide only, through semantic names in `AppIcons` (`AppIcons.correct`, `AppIcons.hint`...). Add a name there; never use `Icons.*` or Lucide directly in features. Sizes: 18 (status), 20 (default, `iconSmall`), 32 (status icon).

@@ -9,9 +9,12 @@ import 'package:sat_east_client/features/skills/presentation/widgets/skill_topic
 
 /// One topic: title, "X of Y solved" and its level icon and word.
 class TopicLevelRow extends StatelessWidget {
-  const TopicLevelRow({required this.topic, super.key});
+  const TopicLevelRow({required this.topic, super.key, this.locked = false});
 
   final TopicLevel topic;
+
+  /// No link; the spoken label says so.
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -19,9 +22,14 @@ class TopicLevelRow extends StatelessWidget {
     final colors = context.appColors;
     final solved = SkillsCopy.topicSolved(topic.solved, topic.total);
     return SkillTopicLink(
-      topicId: topic.topicId,
+      topicId: locked ? null : topic.topicId,
       title: topic.title,
-      label: '${topic.title}, $solved, ${SkillsCopy.band(topic.level)}',
+      label: [
+        topic.title,
+        solved,
+        SkillsCopy.band(topic.level),
+        if (locked) SkillsCopy.locked,
+      ].join(', '),
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colors.line)),

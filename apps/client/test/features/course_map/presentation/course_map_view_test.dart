@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -17,6 +18,7 @@ import 'package:sat_east_client/features/course_map/presentation/course_map_mark
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_cubit.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_state.dart';
 import 'package:sat_east_client/features/course_map/presentation/screens/course_map_screen.dart';
+import 'package:sat_east_client/features/course_map/presentation/widgets/current_topic_card.dart';
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_row.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
@@ -144,17 +146,91 @@ void main() {
                 topics: const [completedMapTopic],
               ),
             const MapUnit(title: 'Current unit', topics: [openMapTopic]),
-            const MapUnit(title: 'Next unit', topics: [lockedMapTopic]),
-            const MapUnit(title: 'Later unit', topics: [lockedMapTopic]),
+            for (var i = 0; i < 6; i++)
+              MapUnit(
+                title: 'Later unit ${i + 1}',
+                topics: const [lockedMapTopic],
+              ),
           ],
         ),
       ),
       size: const Size(360, height),
+      reduced: true,
     );
-    final button = find.text('Open topic');
-    expect(tester.getTopLeft(button).dy, greaterThan(0));
-    expect(tester.getBottomRight(button).dy, lessThan(height));
+    final viewport = tester.getRect(find.byType(Scrollable));
+    final card = tester.getRect(find.byType(CurrentTopicCard));
+    expect(
+      card.top - viewport.top,
+      moreOrLessEquals((viewport.height - card.height) / 3, epsilon: 2),
+    );
     expect(find.text('Passed unit 1'), findsOneWidget);
+  });
+
+  testWidgets('LRN-01: a map loaded behind practice reveals when it shows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final cubit = courseMapCubit(
+      CourseMapLoaded(
+        courseMapFixture(
+          continueTopic: continueMapTopic,
+          units: [
+            for (var i = 0; i < 8; i++)
+              MapUnit(
+                title: 'Passed unit ${i + 1}',
+                topics: const [completedMapTopic],
+              ),
+            const MapUnit(title: 'Current unit', topics: [openMapTopic]),
+          ],
+        ),
+      ),
+    );
+    late final GoRouter router;
+    Widget page(GoRouterState state, Widget child) => StudentPage(
+      router: router,
+      pageKey: state.pageKey,
+      blocked: () => false,
+      child: child,
+    );
+    router = GoRouter(
+      initialLocation: '/courses/topics/t2/practice',
+      routes: [
+        GoRoute(
+          path: '/courses',
+          builder: (context, s) => page(
+            s,
+            Scaffold(
+              body: BlocProvider<CourseMapCubit>.value(
+                value: cubit,
+                child: const CourseMapView(accessApp: false),
+              ),
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'topics/:id/practice',
+              builder: (context, s) =>
+                  page(s, const Scaffold(body: Text('practice page'))),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('practice page'), findsOneWidget);
+
+    router.go('/courses');
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byType(CurrentTopicCard));
+    expect(card.top, greaterThanOrEqualTo(0));
+    expect(card.bottom, lessThanOrEqualTo(640));
   });
 
   testWidgets(

@@ -14,6 +14,7 @@ import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_link.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
+import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_cubit.dart';
 import 'package:sat_east_client/features/topic/presentation/cubit/topic_state.dart';
 import 'package:sat_east_client/features/topic/presentation/screens/topic_screen.dart';
@@ -24,6 +25,49 @@ import 'package:sat_east_client/shared/widgets/icon_tile.dart';
 import '../topic_page_helpers.dart';
 
 class _Cubit extends MockCubit<TopicState> implements TopicCubit {}
+
+class _Repository extends Mock implements TopicRepository {}
+
+/// A [TopicView] on a real cubit whose clock the test moves.
+Future<TopicCubit> _pumpLive(
+  WidgetTester tester,
+  _Repository repository,
+  DateTime Function() now,
+) async {
+  final cubit = TopicCubit(repository, now: now);
+  addTearDown(cubit.close);
+  await cubit.load('t1');
+  final router = GoRouter(
+    initialLocation: '/courses/topics/t1',
+    routes: [
+      GoRoute(
+        path: '/courses/topics/t1',
+        builder: (_, _) => Scaffold(
+          body: BlocProvider<TopicCubit>.value(
+            value: cubit,
+            child: const TopicView(topicId: 't1'),
+          ),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+  );
+  await tester.pump();
+  return cubit;
+}
+
+Future<void> _lifecycle(
+  WidgetTester tester,
+  List<AppLifecycleState> states,
+) async {
+  for (final state in states) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+  await tester.pump();
+}
 
 TopicLoaded _loaded(QuizStatus quiz, {int practice = 4, TopicLink? next}) =>
     TopicLoaded(
@@ -140,6 +184,106 @@ void main() {
     final button = _button('Start quiz').first;
     expect(tester.getTopLeft(find.text('Quiz')).dy, greaterThanOrEqualTo(0));
     expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(height));
+  });
+
+  testWidgets('PRC-03: a current card taller than the page keeps its button', (
+    tester,
+  ) async {
+    const height = 420.0;
+    await _pump(
+      tester,
+      TopicLoaded(
+        buildTopic(
+          videos: [
+            for (var i = 1; i <= 8; i++) testVideo(i, pct: 0, done: false),
+          ],
+          videoDone: false,
+        ),
+      ),
+      height: height,
+    );
+    await tester.pumpAndSettle();
+    final button = loadingButton('Watch video');
+    expect(tester.getTopLeft(button).dy, greaterThanOrEqualTo(0));
+    expect(tester.getBottomRight(button).dy, lessThanOrEqualTo(height));
+  });
+
+  testWidgets('PRC-03: an unfocused visible page keeps its cooldown reload', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    var now = DateTime.utc(2026, 12, 27, 12);
+    final cooldown = QuizCooldown(
+      availableAt: now.add(const Duration(minutes: 1)),
+    );
+    when(() => repository.getTopic('t1')).thenAnswer(
+      (_) async => Success(_loaded(cooldown, practice: 10).topic),
+    );
+    final cubit = await _pumpLive(tester, repository, () => now);
+    verify(() => repository.getTopic('t1')).called(1);
+
+    await _lifecycle(tester, [AppLifecycleState.inactive]);
+    now = now.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(minutes: 1));
+    verify(() => repository.getTopic('t1')).called(1);
+    await _lifecycle(tester, [AppLifecycleState.resumed]);
+    // Cancels the retry the still-cooling answer scheduled.
+    await cubit.close();
+  });
+
+  testWidgets('PRC-03: a hidden page waits for the window to show again', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    var now = DateTime.utc(2026, 12, 27, 12);
+    final cooldown = QuizCooldown(
+      availableAt: now.add(const Duration(minutes: 1)),
+    );
+    when(() => repository.getTopic('t1')).thenAnswer(
+      (_) async => Success(_loaded(cooldown, practice: 10).topic),
+    );
+    final cubit = await _pumpLive(tester, repository, () => now);
+    verify(() => repository.getTopic('t1')).called(1);
+
+    await _lifecycle(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]);
+    now = now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(minutes: 2));
+    verifyNever(() => repository.getTopic('t1'));
+    // Shown again without focus: the overdue reload is waiting.
+    await _lifecycle(tester, [AppLifecycleState.inactive]);
+    now = now.add(const Duration(seconds: 30));
+    await tester.pump(const Duration(seconds: 30));
+    verify(() => repository.getTopic('t1')).called(1);
+    await _lifecycle(tester, [AppLifecycleState.resumed]);
+    // Cancels the retry the still-cooling answer scheduled.
+    await cubit.close();
+  });
+
+  testWidgets('PRC-03: coming back to the app reloads the topic once', (
+    tester,
+  ) async {
+    final repository = _Repository();
+    var now = DateTime.utc(2026, 12, 27, 12);
+    when(() => repository.getTopic('t1')).thenAnswer(
+      (_) async => Success(_loaded(const QuizAvailable()).topic),
+    );
+    await _pumpLive(tester, repository, () => now);
+    verify(() => repository.getTopic('t1')).called(1);
+
+    await _lifecycle(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+    ]);
+    now = now.add(const Duration(minutes: 5));
+    await _lifecycle(tester, [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+
+    verify(() => repository.getTopic('t1')).called(1);
   });
 
   testWidgets('topic_step_rows_have_distinct_hues_at_360_text2x', (

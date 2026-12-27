@@ -71,7 +71,15 @@ class _TopicViewState extends State<TopicView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    _cubit.setAppActive(active: state == AppLifecycleState.resumed);
+    _cubit.setAppActive(
+      active: state == AppLifecycleState.resumed,
+      hidden: switch (state) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => true,
+        AppLifecycleState.resumed || AppLifecycleState.inactive => false,
+      },
+    );
   }
 
   @override

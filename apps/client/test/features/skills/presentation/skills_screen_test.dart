@@ -10,7 +10,11 @@ import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
+import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
+import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_cubit.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_state.dart';
 import 'package:sat_east_client/features/skills/presentation/screens/skills_screen.dart';
@@ -22,6 +26,48 @@ import 'package:sat_east_client/shared/widgets/growing_bar.dart';
 import '../skills_fixtures.dart';
 
 class FakeSkillsCubit extends MockCubit<SkillsState> implements SkillsCubit {}
+
+class _SkillsRepository extends Mock implements SkillsRepository {}
+
+class _CourseMapRepository extends Mock implements CourseMapRepository {}
+
+/// A real cubit whose course map has the skills fixture's topic t2 locked.
+Future<SkillsCubit> _lockedTopicCubit() async {
+  final skills = _SkillsRepository();
+  final courseMap = _CourseMapRepository();
+  when(
+    () => skills.load('c1'),
+  ).thenAnswer((_) async => Success(skillsOverviewFixture));
+  when(courseMap.getCourseMap).thenAnswer(
+    (_) async => const Success(
+      CourseMap(
+        courseId: 'c1',
+        slug: 'sat-math',
+        title: 'SAT Math',
+        continueTopic: null,
+        units: [
+          MapUnit(
+            title: null,
+            topics: [
+              MapTopic(
+                id: 't2',
+                slug: 'systems',
+                title: 'Systems',
+                sortLabel: '2',
+                isFreePreview: false,
+                status: TopicStatus.locked,
+                lockReason: PreviousQuiz('Linear equations'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+  final cubit = SkillsCubit(skills, courseMap);
+  await cubit.load();
+  return cubit;
+}
 
 SkillsOverview _overview({
   List<SkillMastery>? skills,
@@ -44,6 +90,7 @@ Future<FakeSkillsCubit> _pump(
   bool reduced = false,
   double textScale = 1,
   bool accessApp = false,
+  SkillsCubit? real,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -58,7 +105,7 @@ Future<FakeSkillsCubit> _pump(
         path: '/skills',
         builder: (_, _) => Scaffold(
           body: BlocProvider<SkillsCubit>.value(
-            value: cubit,
+            value: real ?? cubit,
             child: SkillsView(accessApp: accessApp),
           ),
         ),
@@ -771,6 +818,68 @@ void main() {
         expect(find.text('topic:$id'), findsOneWidget);
         await tester.pumpWidget(const SizedBox.shrink());
       }
+    });
+
+    testWidgets('ANL-01: a locked topic is not offered as a link', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        final cubit = await _lockedTopicCubit();
+        addTearDown(cubit.close);
+        await _pump(tester, const SkillsLoading(), real: cubit);
+        await tester.pumpAndSettle();
+
+        for (final key in ['t2', 'ALG.SYS', 'missed-ALG.SYS']) {
+          final row = find.byKey(ValueKey(key));
+          expect(_in(row, find.byIcon(AppIcons.next)), findsNothing);
+          expect(_in(row, find.byType(InkWell)), findsNothing);
+        }
+        final row = find.bySemanticsLabel(
+          'Systems, 1 of 8 solved, Not enough answers yet, Locked',
+        );
+        expect(
+          tester.getSemantics(row),
+          isSemantics(isButton: false, hasTapAction: false),
+        );
+        expect(
+          _in(find.byKey(const ValueKey('t1')), find.byIcon(AppIcons.next)),
+          findsOneWidget,
+        );
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('ANL-01: a missed skill name gets the width the ratio leaves', (
+      tester,
+    ) async {
+      const name = 'Systems of two linear equations in two variables';
+      final overview = _overview(
+        skills: const [
+          SkillMastery(
+            code: 'ALG.SYS',
+            name: name,
+            domain: 'Algebra',
+            mastery: 41,
+            attempts: 7,
+            correct: 3,
+            band: MasteryBand.weak,
+          ),
+        ],
+      );
+      await _pump(tester, SkillsLoaded(overview, 'c1'));
+
+      final row = find.byKey(const ValueKey('missed-ALG.SYS'));
+      final nameRect = tester.getRect(_in(row, find.text(name)));
+      final ratioRect = tester.getRect(_in(row, find.text('4 of 7')));
+      expect(
+        ratioRect.left - nameRect.right,
+        moreOrLessEquals(AppSpace.s3, epsilon: 0.1),
+      );
+
+      await _pump(tester, SkillsLoaded(overview, 'c1'), textScale: 2);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('ANL-01: phone_layout_is_one_column_in_order', (tester) async {

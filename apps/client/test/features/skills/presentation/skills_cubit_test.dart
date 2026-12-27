@@ -26,6 +26,30 @@ const _map = CourseMap(
   units: [],
 );
 
+CourseMap _mapWith(Map<String, TopicStatus> topics) => CourseMap(
+  courseId: 'c1',
+  slug: 'sat-math',
+  title: 'SAT Math',
+  continueTopic: null,
+  units: [
+    MapUnit(
+      title: null,
+      topics: [
+        for (final MapEntry(key: id, value: status) in topics.entries)
+          MapTopic(
+            id: id,
+            slug: id,
+            title: id,
+            sortLabel: id,
+            isFreePreview: false,
+            status: status,
+            lockReason: null,
+          ),
+      ],
+    ),
+  ],
+);
+
 const _noAnswers = SkillsOverview(
   summary: SkillsSummary(solved: 0, total: 40, gradedAnswers: 0),
   skills: [],
@@ -152,10 +176,104 @@ void main() {
         await cubit.retry();
       },
       verify: (_) {
-        verify(courseMap.getCourseMap).called(1);
+        verify(courseMap.getCourseMap).called(2);
         verify(() => skills.load('c1')).called(2);
       },
     );
+
+    blocTest<SkillsCubit, SkillsState>(
+      'ANL-01: retry picks up a topic passed since the last load',
+      setUp: () {
+        var calls = 0;
+        when(courseMap.getCourseMap).thenAnswer(
+          (_) async => Success(
+            _mapWith({
+              't1': ++calls == 1 ? TopicStatus.open : TopicStatus.completed,
+            }),
+          ),
+        );
+      },
+      build: build,
+      act: (cubit) async {
+        await cubit.load();
+        await cubit.retry();
+      },
+      verify: (cubit) => expect(
+        cubit.state,
+        SkillsLoaded(skillsOverviewFixture, 'c1', practiceOpen: const {'t1'}),
+      ),
+    );
+
+    blocTest<SkillsCubit, SkillsState>(
+      'ANL-01: a failed map refresh keeps the previous topics',
+      setUp: () {
+        var calls = 0;
+        when(courseMap.getCourseMap).thenAnswer(
+          (_) async => ++calls == 1
+              ? Success(_mapWith({'t1': TopicStatus.completed}))
+              : const Failure(AppError(ErrorCodes.network)),
+        );
+      },
+      build: build,
+      act: (cubit) async {
+        await cubit.load();
+        await cubit.retry();
+      },
+      verify: (cubit) => expect(
+        cubit.state,
+        SkillsLoaded(skillsOverviewFixture, 'c1', practiceOpen: const {'t1'}),
+      ),
+    );
+
+    test('ANL-01: retry unlocks a topic that was locked', () async {
+      var status = TopicStatus.locked;
+      when(
+        courseMap.getCourseMap,
+      ).thenAnswer((_) async => Success(_mapWith({'t2': status})));
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.load();
+      expect(
+        cubit.state,
+        SkillsLoaded(skillsOverviewFixture, 'c1', lockedTopics: const {'t2'}),
+      );
+
+      status = TopicStatus.open;
+      await cubit.retry();
+      expect(cubit.state, SkillsLoaded(skillsOverviewFixture, 'c1'));
+    });
+
+    test('ANL-01: a slow map refresh does not hold back the skills', () async {
+      when(courseMap.getCourseMap).thenAnswer(
+        (_) async => Success(_mapWith({'t1': TopicStatus.open})),
+      );
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      final slow = Completer<Result<CourseMap>>();
+      when(courseMap.getCourseMap).thenAnswer((_) => slow.future);
+      final overview = SkillsOverview(
+        summary: skillsOverviewFixture.summary,
+        skills: const [],
+        weak: const [],
+        trend: const [],
+        topics: const [],
+      );
+      when(
+        () => skills.load('c1'),
+      ).thenAnswer((_) async => Success(overview));
+      final pending = cubit.retry();
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state, SkillsLoaded(overview, 'c1'));
+
+      slow.complete(Success(_mapWith({'t1': TopicStatus.completed})));
+      await pending;
+      expect(
+        cubit.state,
+        SkillsLoaded(overview, 'c1', practiceOpen: const {'t1'}),
+      );
+    });
 
     blocTest<SkillsCubit, SkillsState>(
       'ANL-01: retry_after_failed_course_lookup_looks_up_again',

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
@@ -17,6 +18,15 @@ class TopicCubit extends Cubit<TopicState> {
   static const _maxCooldownRetry = Duration(minutes: 4);
   static const _resumeRefreshAfter = Duration(minutes: 3);
 
+  /// Failures that trying again cannot fix: they replace the topic.
+  static const _terminalErrors = {
+    ErrorCodes.accessExpired,
+    ErrorCodes.notEnrolled,
+    ErrorCodes.topicLocked,
+    ErrorCodes.deviceRevoked,
+    ErrorCodes.notAuthenticated,
+  };
+
   final TopicRepository _repository;
   final DateTime Function() _now;
   int _loadVersion = 0;
@@ -24,7 +34,9 @@ class TopicCubit extends Cubit<TopicState> {
   Timer? _cooldownRefresh;
   DateTime? _cooldownRetryAt;
   Duration _nextCooldownRetry = _minCooldownRetry;
+  DateTime? _cooldownEndsAt;
   DateTime? _awaySince;
+  bool _hidden = false;
   bool Function()? _isVisible;
 
   /// Tells the cubit whether its page is on screen; null means always.
@@ -34,11 +46,20 @@ class TopicCubit extends Cubit<TopicState> {
     _isVisible = isVisible;
   }
 
-  void setAppActive({required bool active}) {
+  /// [active]: the app has input focus. [hidden]: it is off screen, which
+  /// stops the cooldown timer; an unfocused window that still shows keeps it.
+  void setAppActive({required bool active, bool hidden = false}) {
     if (isClosed) return;
+    final wasHidden = _hidden;
+    _hidden = hidden;
     if (!active) {
       _awaySince ??= _now();
-      _cooldownRefresh?.cancel();
+      if (hidden) {
+        _cooldownRefresh?.cancel();
+      } else if (wasHidden) {
+        // Deferred, so a resume that follows reloads instead of this.
+        _scheduleCooldown(deferOverdue: true);
+      }
       return;
     }
     final awaySince = _awaySince;
@@ -52,7 +73,7 @@ class TopicCubit extends Cubit<TopicState> {
     }
   }
 
-  bool get _canRefresh => _awaySince == null && (_isVisible?.call() ?? true);
+  bool get _canRefresh => !_hidden && (_isVisible?.call() ?? true);
 
   Future<void> load(String topicId) => _load(topicId, _Refresh.manual);
 
@@ -61,8 +82,8 @@ class TopicCubit extends Cubit<TopicState> {
     _cooldownRefresh?.cancel();
     final sameTopic = _topicId == topicId;
     if (!sameTopic) {
-      _cooldownRetryAt = null;
-      _nextCooldownRetry = _minCooldownRetry;
+      _cooldownEndsAt = null;
+      _resetCooldownBackoff();
     }
     _topicId = topicId;
     final version = ++_loadVersion;
@@ -71,32 +92,51 @@ class TopicCubit extends Cubit<TopicState> {
     if (isClosed || version != _loadVersion) return;
     switch (result) {
       case Success(:final value):
-        _nextCooldownRetry = _minCooldownRetry;
+        final endsAt = switch (value.quiz) {
+          QuizCooldown(:final availableAt) => availableAt,
+          _ => null,
+        };
+        if (endsAt == null || endsAt != _cooldownEndsAt) {
+          _resetCooldownBackoff();
+        } else if (refresh == _Refresh.cooldown && !endsAt.isAfter(_now())) {
+          // The device clock is ahead: the server still says later.
+          _backOffCooldown();
+        }
+        _cooldownEndsAt = endsAt;
         emit(TopicLoaded(value));
         _scheduleCooldown();
       case Failure(:final error):
-        if (refresh == _Refresh.manual || state is! TopicLoaded) {
+        if (refresh == _Refresh.manual ||
+            state is! TopicLoaded ||
+            _terminalErrors.contains(error.code)) {
           emit(TopicFailed(error));
         } else {
-          if (refresh == _Refresh.cooldown) {
-            _cooldownRetryAt = _now().add(_nextCooldownRetry);
-            final doubled = _nextCooldownRetry * 2;
-            _nextCooldownRetry = doubled > _maxCooldownRetry
-                ? _maxCooldownRetry
-                : doubled;
-          }
+          if (refresh == _Refresh.cooldown) _backOffCooldown();
           _scheduleCooldown(deferOverdue: refresh == _Refresh.resume);
         }
     }
   }
 
+  void _resetCooldownBackoff() {
+    _cooldownRetryAt = null;
+    _nextCooldownRetry = _minCooldownRetry;
+  }
+
+  void _backOffCooldown() {
+    _cooldownRetryAt = _now().add(_nextCooldownRetry);
+    final doubled = _nextCooldownRetry * 2;
+    _nextCooldownRetry = doubled > _maxCooldownRetry
+        ? _maxCooldownRetry
+        : doubled;
+  }
+
   void _scheduleCooldown({bool deferOverdue = false}) {
     _cooldownRefresh?.cancel();
-    if (_awaySince != null) return;
+    if (_hidden) return;
     final availableAt = switch (state) {
       TopicLoaded(
         topic: TopicDetail(
-          quiz: QuizCooldown(:final availableAt, passed: false),
+          quiz: QuizCooldown(:final availableAt),
         ),
       ) =>
         availableAt,

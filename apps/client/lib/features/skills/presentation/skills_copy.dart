@@ -19,6 +19,7 @@ abstract final class SkillsCopy {
   static const skillsTitle = 'All skills';
   static const noSkills = 'Skills appear once questions are tagged.';
   static const topicsTitle = 'Topics';
+  static const locked = 'Locked';
   static const emptyTitle = 'No skills yet';
   static const emptyBody =
       'Answer a few practice questions and your skills show up here.';

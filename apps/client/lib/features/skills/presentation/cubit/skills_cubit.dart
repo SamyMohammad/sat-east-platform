@@ -1,7 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
+import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
 import 'package:sat_east_client/features/skills/presentation/cubit/skills_state.dart';
 
@@ -13,6 +15,7 @@ class SkillsCubit extends Cubit<SkillsState> {
 
   String? _courseId;
   Set<String> _practiceOpen = const {};
+  Set<String> _lockedTopics = const {};
   int _loadVersion = 0;
 
   /// Loads the skills of [courseId], or of the student's current course (the
@@ -23,18 +26,25 @@ class SkillsCubit extends Cubit<SkillsState> {
     // Loaded and empty content stays visible while it refreshes.
     if (state is SkillsFailed) emit(const SkillsLoading());
     var id = courseId ?? _courseId;
-    if (id != _courseId) _practiceOpen = const {};
+    if (id != _courseId) {
+      _practiceOpen = const {};
+      _lockedTopics = const {};
+    }
+    Future<void>? topicRefresh;
     if (id == null) {
       final course = await _courseMap.getCourseMap();
       if (isClosed || version != _loadVersion) return;
       switch (course) {
         case Success(:final value):
           id = value.courseId;
-          _practiceOpen = Set.unmodifiable(value.practiceOpenTopicIds);
+          _keepTopicAccess(value);
         case Failure(:final error):
           emit(SkillsFailed(error));
           return;
       }
+    } else if (courseId == null) {
+      // Beside the skills request, so a slow map never holds the page.
+      topicRefresh = _refreshTopicAccess(id, version);
     }
     _courseId = id;
     final result = await _skills.load(id);
@@ -44,12 +54,42 @@ class SkillsCubit extends Cubit<SkillsState> {
         emit(
           value.summary.gradedAnswers == 0
               ? const SkillsEmpty()
-              : SkillsLoaded(value, id, practiceOpen: _practiceOpen),
+              : _loaded(value, id),
         );
       case Failure(:final error):
         emit(SkillsFailed(error));
     }
+    await topicRefresh;
   }
+
+  /// Picks up topics unlocked or passed since the last load; a failure keeps
+  /// what was known.
+  Future<void> _refreshTopicAccess(String courseId, int version) async {
+    final course = await _courseMap.getCourseMap();
+    if (isClosed || version != _loadVersion) return;
+    if (course case Success(:final value) when value.courseId == courseId) {
+      _keepTopicAccess(value);
+      if (state case SkillsLoaded(
+        :final overview,
+        courseId: final shownId,
+      ) when shownId == courseId) {
+        emit(_loaded(overview, courseId));
+      }
+    }
+  }
+
+  void _keepTopicAccess(CourseMap map) {
+    _practiceOpen = Set.unmodifiable(map.practiceOpenTopicIds);
+    _lockedTopics = Set.unmodifiable(map.lockedTopicIds);
+  }
+
+  SkillsLoaded _loaded(SkillsOverview overview, String courseId) =>
+      SkillsLoaded(
+        overview,
+        courseId,
+        practiceOpen: _practiceOpen,
+        lockedTopics: _lockedTopics,
+      );
 
   Future<void> retry() => load();
 }

@@ -72,10 +72,16 @@ class SkillsView extends StatelessWidget {
             AppSkeleton(label: 'Loading all skills'),
           ],
         ),
-        SkillsLoaded(:final overview, :final practiceOpen) => _Loaded(
-          overview: overview,
-          practiceOpen: practiceOpen,
-        ),
+        SkillsLoaded(
+          :final overview,
+          :final practiceOpen,
+          :final lockedTopics,
+        ) =>
+          _Loaded(
+            overview: overview,
+            practiceOpen: practiceOpen,
+            lockedTopics: lockedTopics,
+          ),
         SkillsEmpty() => const _Empty(),
         SkillsFailed(:final error) => _Failed(
           error: error,
@@ -174,10 +180,15 @@ class _Stack extends StatelessWidget {
 }
 
 class _Loaded extends StatefulWidget {
-  const _Loaded({required this.overview, required this.practiceOpen});
+  const _Loaded({
+    required this.overview,
+    required this.practiceOpen,
+    required this.lockedTopics,
+  });
 
   final SkillsOverview overview;
   final Set<String> practiceOpen;
+  final Set<String> lockedTopics;
 
   @override
   State<_Loaded> createState() => _LoadedState();
@@ -223,6 +234,12 @@ class _LoadedState extends State<_Loaded> {
       ? AppRoutes.practice(topicId)
       : AppRoutes.topic(topicId);
 
+  /// The topic a skill row links to; null when unknown or locked.
+  String? _linkedTopic(String code) {
+    final id = widget.overview.practiseTopicFor(code);
+    return widget.lockedTopics.contains(id) ? null : id;
+  }
+
   @override
   Widget build(BuildContext context) {
     final overview = widget.overview;
@@ -241,7 +258,7 @@ class _LoadedState extends State<_Loaded> {
           ),
         MissedAnswersSection(
           skills: overview.skills,
-          topicForSkill: overview.practiseTopicFor,
+          topicForSkill: _linkedTopic,
         ),
         if (overview.domains.isNotEmpty)
           DomainRadarCard(
@@ -262,12 +279,16 @@ class _LoadedState extends State<_Loaded> {
         _SkillsByDomain(
           skills: overview.skills,
           headingKey: _keyFor,
-          topicForSkill: overview.practiseTopicFor,
+          topicForSkill: _linkedTopic,
         ),
       ],
       footer: overview.topics.isEmpty
           ? null
-          : ({required wide}) => _Topics(topics: overview.topics, wide: wide),
+          : ({required wide}) => _Topics(
+              topics: overview.topics,
+              lockedTopics: widget.lockedTopics,
+              wide: wide,
+            ),
     );
   }
 }
@@ -336,13 +357,21 @@ class _SkillsByDomain extends StatelessWidget {
 }
 
 class _Topics extends StatelessWidget {
-  const _Topics({required this.topics, required this.wide});
+  const _Topics({
+    required this.topics,
+    required this.lockedTopics,
+    required this.wide,
+  });
 
   final List<TopicLevel> topics;
+  final Set<String> lockedTopics;
   final bool wide;
 
-  Widget _row(TopicLevel topic) =>
-      TopicLevelRow(key: ValueKey(topic.topicId), topic: topic);
+  Widget _row(TopicLevel topic) => TopicLevelRow(
+    key: ValueKey(topic.topicId),
+    topic: topic,
+    locked: lockedTopics.contains(topic.topicId),
+  );
 
   @override
   Widget build(BuildContext context) => SkillsSection(
