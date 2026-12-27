@@ -58,6 +58,7 @@ class QuestionView extends StatelessWidget {
     this.submitLabel = 'Submit quiz',
     this.onReview,
     this.examBarTrailing,
+    this.leaveLabel,
   });
 
   final bool showNavigation;
@@ -68,6 +69,10 @@ class QuestionView extends StatelessWidget {
   /// When set, quiz mode opens the caller's own review page instead of the
   /// built-in navigator and submit dialog (the mock exam).
   final VoidCallback? onReview;
+
+  /// Quiz mode: when set, the exam bar shows a leave control with this label
+  /// that calls [onBack].
+  final String? leaveLabel;
 
   /// Quiz mode: an extra action at the end of the exam bar.
   final Widget? examBarTrailing;
@@ -373,6 +378,8 @@ class QuestionView extends StatelessWidget {
               onToggleTimer: onToggleTimer,
               trailing: examBarTrailing,
               shortcutsHelp: help,
+              leaveLabel: leaveLabel,
+              onLeave: onBack,
             ),
             if (quiz.showsWarningBanner)
               ExamWarningBanner(

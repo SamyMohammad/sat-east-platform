@@ -38,6 +38,15 @@ void main() {
     expect(calls.map((call) => call.arguments), [true, false]);
   });
 
+  test('MCK-01: restore is sent to the Windows runner only', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    reply = () => null;
+    await WindowsWindow().restore();
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await WindowsWindow().restore();
+    expect(calls.map((call) => call.method), ['restore']);
+  });
+
   test('STUDY-11: Android keep-awake is a no-op', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await WindowsWindow().setKeepAwake(enabled: true);

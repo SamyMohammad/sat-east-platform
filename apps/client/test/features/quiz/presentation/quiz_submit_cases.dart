@@ -25,7 +25,13 @@ void _submitCases() {
         finalSave.complete(const Failure(_network));
         await pending;
         expect(h.repo.submitted, ['attempt']);
-        expect(h.cubit.state, const QuizSubmitted(_report));
+        expect(
+          h.cubit.state,
+          const QuizSubmitted(
+            _report,
+            lost: LateAnswers(saved: 1, outdated: 1),
+          ),
+        );
       },
     );
 

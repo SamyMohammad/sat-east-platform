@@ -13,9 +13,11 @@ import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/placeholder_screen.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
 import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
@@ -34,6 +36,7 @@ import 'package:sat_east_client/features/practice/presentation/screens/review_sc
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_cubit.dart';
 import 'package:sat_east_client/features/quiz/presentation/cubit/quiz_state.dart';
+import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_entry.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/screens/quiz_result_screen.dart';
@@ -77,6 +80,7 @@ import 'fake_skills_cubit.dart';
 import 'fake_topic_cubit.dart';
 
 part 'fake_quiz_cubit.dart';
+part 'quiz_leave_cases.dart';
 
 /// Opens the finished practice row of the topic fixture, then presses
 /// Practice more.
@@ -912,7 +916,8 @@ void main() {
           router.go(AppRoutes.courses);
         } else {
           if (fromTopic) {
-            await tester.tap(find.byTooltip('Back to topic'));
+            // The quiz has no shell header; a failed load has its own button.
+            await tester.tap(find.text('Back to topic'));
             await tester.pumpAndSettle();
             expect(router.state.matchedLocation, AppRoutes.topic('x'));
           }
@@ -1595,6 +1600,7 @@ void main() {
       throwsAssertionError,
     );
   });
+  group('leaving a quiz', _quizLeaveCases);
 }
 
 void _viewport(WidgetTester tester, double width) {

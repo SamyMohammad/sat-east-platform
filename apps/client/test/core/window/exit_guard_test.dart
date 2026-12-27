@@ -44,6 +44,34 @@ void main() {
     },
   );
 
+  test('MCK-01: the window is restored before the question', () async {
+    final order = <String>[];
+    final guard = ExitGuard(restore: () async => order.add('restore'))
+      ..register(() async {
+        order.add('ask');
+        return false;
+      });
+    await guard.canExit();
+    expect(order, ['restore', 'ask']);
+  });
+
+  test('MCK-01: nothing is restored without a registered screen', () async {
+    var restores = 0;
+    final guard = ExitGuard(restore: () async => restores++);
+    expect(await guard.canExit(), isTrue);
+    expect(restores, 0);
+  });
+
+  test('MCK-01: a failed restore still asks and is reported', () async {
+    final errors = <Object>[];
+    final guard = ExitGuard(
+      restore: () async => throw StateError('no window'),
+      onRestoreError: (error, _) => errors.add(error),
+    )..register(() async => false);
+    expect(await guard.canExit(), isFalse);
+    expect(errors, hasLength(1));
+  });
+
   testWidgets(
     'MCK-01: app exit follows the active confirmation',
     (tester) async {

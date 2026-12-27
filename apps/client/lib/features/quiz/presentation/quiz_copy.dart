@@ -4,6 +4,8 @@ import 'package:sat_east_client/core/presentation/learning_copy.dart';
 abstract final class QuizCopy {
   static const enterActivationCode = 'Enter activation code';
   static const title = 'Quiz';
+  static const leaveQuiz = 'Leave quiz';
+  static const leaveTitle = 'Leave the quiz?';
   static const passed = 'Quiz passed';
   static const notPassed = 'Quiz not passed';
   static const nextTopic = 'Next topic';
@@ -19,10 +21,15 @@ abstract final class QuizCopy {
 
   static String question(int index) => 'Question ${index + 1}';
 
-  static String score(int raw, int total, double pct) {
-    final value = pct == pct.truncateToDouble() ? pct.toInt() : pct;
-    return '$raw of $total correct \u00b7 $value%';
+  /// A whole number, unless rounding would make a fail read as the pass mark.
+  static String percent(double pct, int passMark) {
+    final rounded = pct.round();
+    final nearMiss = pct < passMark && rounded >= passMark;
+    return nearMiss ? '$pct%' : '$rounded%';
   }
+
+  static String score(int raw, int total, double pct, int passMark) =>
+      '$raw of $total correct \u00b7 ${percent(pct, passMark)}';
 
   static String passMark(int mark) => 'pass mark $mark%';
 

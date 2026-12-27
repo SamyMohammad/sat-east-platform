@@ -195,7 +195,7 @@ void main() {
       expect(find.text(MockCopy.backToHub), findsOneWidget);
       expect(
         tester.getTopLeft(find.text(MockCopy.backToHub)).dy,
-        lessThan(tester.getTopLeft(find.text(MockCopy.reportTitle)).dy),
+        lessThan(tester.getTopLeft(find.text(MockCopy.reportTitle(null))).dy),
       );
       await tester.tap(find.text(MockCopy.backToHub));
       await tester.pumpAndSettle();
@@ -229,7 +229,7 @@ void main() {
       tester,
       _cubit(MockExamFinished(resultId: 'r1', result: _result())),
     );
-    expect(find.text(MockCopy.reportTitle), findsOneWidget);
+    expect(find.text(MockCopy.reportTitle(null)), findsOneWidget);
     expect(find.text('560\u2013620'), findsOneWidget);
     expect(find.text(MockCopy.estimateNote), findsOneWidget);
     expect(find.text(MockCopy.rangeUnavailable), findsNothing);

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/window/exit_guard.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cubit.dart';
@@ -15,13 +16,9 @@ import 'package:sat_east_client/features/mock/presentation/widgets/mock_module_v
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_notices.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_page_column.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_review_page.dart';
-import 'package:sat_east_client/shared/widgets/app_dialog.dart';
-import 'package:sat_east_client/shared/widgets/app_overlays.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
-
-/// Hands the router a callback that asks whether the exam may be left.
-typedef MockLeaveSink = void Function(Future<bool> Function() confirmLeave);
+import 'package:sat_east_client/shared/widgets/timed_leave_guard.dart';
 
 /// One mock run, full screen outside the student shell. Opens cold (reload,
 /// deep link, Resume): the cubit asks the server where the run stands.
@@ -31,7 +28,7 @@ class MockExamScreen extends StatelessWidget {
   final String groupId;
 
   /// Receives the leave check the route's `onExit` calls.
-  final MockLeaveSink? onConfirmLeave;
+  final LeaveSink? onConfirmLeave;
 
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
@@ -63,51 +60,35 @@ class MockExamScreen extends StatelessWidget {
   );
 }
 
-/// Registers the leave check: it asks only while a module is running and not
-/// being submitted; any other stage (or a disposed screen) leaves freely.
-class _LeaveGuard extends StatefulWidget {
+/// The leave question for a running module (not while it is submitted or out
+/// of time; every other stage leaves freely).
+class _LeaveGuard extends StatelessWidget {
   const _LeaveGuard({required this.onConfirmLeave, required this.child});
 
-  final MockLeaveSink? onConfirmLeave;
+  final LeaveSink? onConfirmLeave;
   final Widget child;
 
   @override
-  State<_LeaveGuard> createState() => _LeaveGuardState();
-}
-
-class _LeaveGuardState extends State<_LeaveGuard> {
-  @override
-  void initState() {
-    super.initState();
-    widget.onConfirmLeave?.call(_confirmLeave);
-  }
-
-  Future<bool> _confirmLeave() async {
-    if (!mounted) return true;
-    final state = context.read<MockExamCubit>().state;
-    if (state is! MockExamModule || state.submitting) return true;
-    final leave = await showAppDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AppDialog(
-        title: MockCopy.leaveTitle,
-        content: const Text(MockCopy.leaveBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text(MockCopy.keepGoing),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(MockCopy.leaveButton),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) {
+    final cubit = context.read<MockExamCubit>();
+    return TimedLeaveGuard(
+      title: MockCopy.leaveTitle,
+      isActive: () {
+        final state = cubit.state;
+        return state is MockExamModule &&
+            !state.submitting &&
+            state.remaining > Duration.zero;
+      },
+      isSaved: () {
+        final state = cubit.state;
+        return state is! MockExamModule || !state.unsaved;
+      },
+      changes: cubit.stream,
+      onConfirmLeave: onConfirmLeave,
+      exitGuard: getIt.isRegistered<ExitGuard>() ? getIt<ExitGuard>() : null,
+      child: child,
     );
-    return leave ?? false;
   }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 /// Reads [MockExamCubit] from context and renders its stage.

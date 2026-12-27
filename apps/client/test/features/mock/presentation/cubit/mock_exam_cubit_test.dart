@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/attempts/attempt_question.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
+import 'package:sat_east_client/core/attempts/save_outcome.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/mock/domain/entities/mock_entities.dart';
@@ -721,6 +723,57 @@ void main() {
       await h.cubit.start();
       expect(h.module.module.moduleNo, 2);
       expect(h.ticks.hasListener, isTrue);
+    });
+  });
+
+  group('MockExamCubit late answers', () {
+    late _Harness h;
+    setUp(() => h = _Harness());
+    tearDown(() => h.close());
+
+    const refused = Failure<SaveOutcome>(AppError(ErrorCodes.deadlinePassed));
+
+    test('MCK-03: the break reports answers that never arrived', () async {
+      await h.startModule();
+      h.cubit.select('A');
+      await _settle();
+      h.repo
+        ..saveResult = refused
+        ..sessionResult = Success(h.gapStage());
+      h.cubit
+        ..next()
+        ..sprChanged('4');
+      await _settle();
+      expect(h.gap.lost, const LateAnswers(saved: 1, notArrived: 1));
+    });
+
+    test('MCK-03: the last module reports them on the result', () async {
+      await h.startModule(h.moduleStage(moduleNo: 2));
+      h.repo
+        ..saveResult = refused
+        ..sessionResult = const Success(
+          MockFinishedStage(groupId: fakeGroupId, resultId: 'r1'),
+        );
+      h.cubit.select('A');
+      await _settle();
+      expect(h.finished.lost, const LateAnswers(notArrived: 1));
+    });
+
+    test('MCK-03: the next module starts with a clean count', () async {
+      await h.startModule();
+      h.repo
+        ..saveResult = refused
+        ..sessionResult = Success(h.gapStage());
+      h.cubit.select('A');
+      await _settle();
+      expect(h.gap.lost.notArrived, 1);
+      h.repo
+        ..saveResult = const Success(SaveOutcome.saved)
+        ..startModule2Result = Success(h.moduleStage(moduleNo: 2))
+        ..submitResult = Success(h.gapStage());
+      await h.cubit.startModule2();
+      await h.cubit.submitModule();
+      expect(h.gap.lost, LateAnswers.none);
     });
   });
 }

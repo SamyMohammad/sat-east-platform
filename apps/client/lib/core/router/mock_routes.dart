@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_exam_screen.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_hub_screen.dart';
 import 'package:sat_east_client/features/mock/presentation/screens/mock_pre_exam_screen.dart';
+import 'package:sat_east_client/shared/widgets/timed_leave_guard.dart';
 
 Widget mockHub() => const MockHubScreen();
 
@@ -14,5 +15,5 @@ Widget mockPreExam() => const MockPreExamScreen();
 /// [onConfirmLeave] receives the check the run route's `onExit` calls.
 Widget mockRun({
   required String groupId,
-  required void Function(Future<bool> Function() confirmLeave) onConfirmLeave,
+  required LeaveSink onConfirmLeave,
 }) => MockExamScreen(groupId: groupId, onConfirmLeave: onConfirmLeave);

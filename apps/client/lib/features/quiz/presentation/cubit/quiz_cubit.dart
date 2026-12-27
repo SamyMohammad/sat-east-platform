@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/attempts/answer_save_queue.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -26,6 +27,7 @@ class QuizCubit extends Cubit<QuizState> {
   Future<void>? _submission;
   int _generation = 0;
   bool _autoSubmitted = false;
+  Map<String, String> _accepted = {};
 
   Future<void> start(String topicId) async {
     if (isClosed) return;
@@ -60,6 +62,11 @@ class QuizCubit extends Cubit<QuizState> {
     final clock = QuizAttemptClock(session, _now)
       ..show(session.questions.first.id);
     _clock = clock;
+    final accepted = <String, String>{};
+    for (final entry in session.answers.entries) {
+      recordAccepted(accepted, entry.key, entry.value.answer);
+    }
+    _accepted = accepted;
     // Unacknowledged local answers win over the server copy (R4a outbox).
     final local = _pending.forAttempt(session.attemptId);
     final answers = {
@@ -83,6 +90,7 @@ class QuizCubit extends Cubit<QuizState> {
       now: _now,
       isActive: () => !isClosed && generation == _generation,
       save: _save,
+      onChanged: () => _savesChanged(generation),
       onError: (error) => _saveError(generation, error),
       onDeadlinePassed: () {
         _pending.clearAttempt(session.attemptId);
@@ -207,22 +215,34 @@ class QuizCubit extends Cubit<QuizState> {
     // A newer local edit made while this call is in flight bumps the rev, so
     // the ack below leaves it in the outbox.
     final rev = _pending.revOf(attemptId, id);
+    final answer = current.answers[id];
+    final accepted = _accepted;
     // save_answer overwrites time_ms; after a reload the clock restarts at 0,
     // so never send less than the time already recorded in the outbox.
     final stored = _pending.forAttempt(attemptId)[id]?.timeMs ?? 0;
     final result = await _repository.save(
       attemptId: attemptId,
       questionId: id,
-      answer: current.answers[id],
+      answer: answer,
       marked: current.marked.contains(id),
       timeMs: math.max(stored, clock.timeMs(id)),
       eliminated: const [],
       clientSeq: seq,
     );
-    if (result is Success<SaveOutcome> && rev != null) {
-      _pending.ack(attemptId, id, rev);
+    if (result is Success<SaveOutcome>) {
+      recordAccepted(accepted, id, answer);
+      if (rev != null) _pending.ack(attemptId, id, rev);
     }
     return result;
+  }
+
+  void _savesChanged(int generation) {
+    if (isClosed || generation != _generation) return;
+    final current = _running;
+    final saves = _saves;
+    if (current != null && saves != null) {
+      emit(current.copyWith(unsaved: saves.isSaving));
+    }
   }
 
   void _saveError(int generation, AppError? error) {
@@ -280,6 +300,11 @@ class QuizCubit extends Cubit<QuizState> {
       case Failure(:final error):
         _submissionFailed(error, session, saves);
       case Success(:final value):
+        final lost = LateAnswers.from(
+          accepted: _accepted,
+          local: _running?.answers ?? const {},
+          unaccepted: saves.unaccepted,
+        );
         _pending.clearAttempt(session.attemptId);
         saves.dispose();
         final cancelTicker = _tickSub?.cancel();
@@ -288,7 +313,7 @@ class QuizCubit extends Cubit<QuizState> {
           await cancelTicker;
           if (isClosed || generation != _generation) return;
         }
-        emit(QuizSubmitted(value));
+        emit(QuizSubmitted(value, lost: lost));
     }
   }
 

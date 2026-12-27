@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -319,6 +320,28 @@ void main() {
     stream.add(const QuizSubmitted(_passed));
     await tester.pumpAndSettle();
     expect(find.text("Time's up. Linear equations submitted."), findsOneWidget);
+  });
+
+  testWidgets('MCK-01: the time-up dialog says what never arrived', (
+    tester,
+  ) async {
+    final stream = StreamController<QuizState>();
+    addTearDown(stream.close);
+    await _pump(tester, _cubit(_running(), stream: stream.stream));
+    stream.add(_running().copyWith(remaining: Duration.zero, submitting: true));
+    await tester.pump();
+    stream.add(
+      const QuizSubmitted(
+        _passed,
+        lost: LateAnswers(saved: 5, notArrived: 2),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('5 of your 7 answers were saved.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('submitted automatically'), findsOneWidget);
   });
 
   testWidgets('PRC-03: submitting disables answer interactions', (

@@ -51,7 +51,7 @@ void main() {
         ),
         (AppRoutes.video(topicId, 'v1'), false, true, topicBack),
         (AppRoutes.notes(topicId, 'n1'), false, true, topicBack),
-        (AppRoutes.quiz(topicId), true, false, topicBack),
+        (AppRoutes.quiz(topicId), false, false, topicBack),
         (AppRoutes.quizResult(topicId), false, true, topicBack),
       ]) {
     test('F-4: chrome and back destination for $path', () {

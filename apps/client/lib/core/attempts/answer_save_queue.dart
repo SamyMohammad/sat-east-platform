@@ -31,6 +31,7 @@ class AnswerSaveQueue {
   int _clientSeq;
   int _failures = 0;
   Set<String> _pending = {};
+  final Set<String> _dropped = {};
   Completer<void>? _flight;
   DateTime? _retryAt;
   bool _paused = false;
@@ -44,6 +45,10 @@ class AnswerSaveQueue {
   bool get hasPending => _pending.isNotEmpty;
   bool get isStopped => _stopped;
   AppError? get error => _error;
+
+  /// Questions with a change the server never accepted: dropped after the
+  /// deadline or still waiting. Read it before [dispose].
+  Set<String> get unaccepted => {..._dropped, ..._pending};
 
   void enqueue(String questionId) {
     if (!_active || _stopped) return;
@@ -101,6 +106,9 @@ class AnswerSaveQueue {
         _expired = true;
         _paused = true;
         _retryAt = null;
+        _dropped
+          ..add(id)
+          ..addAll(_pending);
         _pending.clear();
         _onDeadlinePassed();
       case Failure(:final error) when error.code == ErrorCodes.invalidInput:

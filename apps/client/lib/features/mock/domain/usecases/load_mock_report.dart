@@ -28,6 +28,7 @@ class LoadMockReport {
     if (found.length != 2 || first.length != 1 || second.length != 1) {
       return const Failure(AppError(ErrorCodes.internal));
     }
+    final number = _mockNumber(groupId);
     final results = await Future.wait([
       _reviews.load(first.single.attemptId),
       _reviews.load(second.single.attemptId),
@@ -41,6 +42,19 @@ class LoadMockReport {
           reviews.add((moduleNo: index + 1, review: value));
       }
     }
-    return Success(buildMockReport(reviews));
+    return Success(buildMockReport(reviews, mockNumber: await number));
+  }
+
+  /// Only names the report: a failed lookup leaves the title without it.
+  Future<int?> _mockNumber(String groupId) async {
+    final course = await _mock.satCourseId();
+    if (course case Success(value: final courseId?)) {
+      if (await _mock.hub(courseId) case Success(value: final hub)) {
+        for (final form in hub.forms) {
+          if (form.groupId == groupId) return form.k;
+        }
+      }
+    }
+    return null;
   }
 }

@@ -70,14 +70,14 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-19 | Question player (practice mode) | Immediate feedback with links to off-screen hints or worked examples. Close and load errors lead back to the topic. The summary’s primary See next step action opens the topic, where step availability is shown. |
 | S-20 | Homework player | Navigator, autosave, submit confirm |
 | S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
-| S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and shows Back to topic. |
+| S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and the shell header; Leave quiz in the exam bar, Back and section changes ask before leaving a running quiz, as does closing the Windows window. |
 | S-23 | Quiz failed → review set | Opened from the topic's Quiz step (Start / Continue review): the practice question flow on the missed skills, resumes at the first unanswered question, ends with a link back to the topic, which shows when the retake opens |
 | S-24 | Skills / analytics | Mastery bars, weak skills, trend |
 | S-25 | Mistake notebook | Filter by topic/skill, re-attempt |
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |
 | S-27 | Mock hub | Mock list, plan, score history, log official score. A finished form shows "View report" (opens S-31) |
 | S-28 | Mock pre-exam | Rules, tools tour, Back to Mock Exams in the shell header. |
-| S-29 | **Exam screen (Bluebook-style)** | See 08 §4. Built (MCK-01): `/mock-exams/run/:groupId`, shared `QuestionView`, review page, reference sheet, leave guard |
+| S-29 | **Exam screen (Bluebook-style)** | See 08 §4. Built (MCK-01): `/mock-exams/run/:groupId`, shared `QuestionView`, review page, reference sheet, Leave in the exam bar, leave guard (also on Windows close during a module) |
 | S-30 | Module break / transition | Built (MCK-01): gap view with server-synced countdown |
 | S-31 | Mock score report | Range, domains, time analysis, drill set CTA. Basic report built (MCK-04) on the run route `/mock-exams/run/:groupId`, also reopened from the hub: range, route, per module, per domain and per skill, then every question wrong-first with key and explanation; time chart, marked list and drill set still open |
 | S-32 | Live sessions | Upcoming (local time) + recordings |

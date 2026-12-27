@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/quiz/domain/entities/quiz.dart';
 
@@ -33,6 +34,7 @@ final class QuizRunning extends QuizState {
     this.saveError,
     this.submitError,
     this.submitting = false,
+    this.unsaved = false,
   });
 
   final QuizSession session;
@@ -45,6 +47,9 @@ final class QuizRunning extends QuizState {
   final AppError? submitError;
   final bool submitting;
 
+  /// A change is still waiting for the server (or in flight).
+  final bool unsaved;
+
   QuizRunning copyWith({
     int? index,
     Map<String, String?>? answers,
@@ -54,6 +59,7 @@ final class QuizRunning extends QuizState {
     AppError? saveError,
     AppError? submitError,
     bool? submitting,
+    bool? unsaved,
     bool clearSaveError = false,
     bool clearSubmitError = false,
   }) => QuizRunning(
@@ -66,6 +72,7 @@ final class QuizRunning extends QuizState {
     saveError: clearSaveError ? null : saveError ?? this.saveError,
     submitError: clearSubmitError ? null : submitError ?? this.submitError,
     submitting: submitting ?? this.submitting,
+    unsaved: unsaved ?? this.unsaved,
   );
 
   @override
@@ -79,14 +86,18 @@ final class QuizRunning extends QuizState {
     saveError,
     submitError,
     submitting,
+    unsaved,
   ];
 }
 
 final class QuizSubmitted extends QuizState {
-  const QuizSubmitted(this.report);
+  const QuizSubmitted(this.report, {this.lost = LateAnswers.none});
 
   final QuizReport report;
 
+  /// Answers the server never accepted before time ran out (MISS-01).
+  final LateAnswers lost;
+
   @override
-  List<Object?> get props => [report];
+  List<Object?> get props => [report, lost];
 }

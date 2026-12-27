@@ -280,7 +280,7 @@ void main() {
 
     testWidgets('keeps retake copy and polished score line', (tester) async {
       await _pump(tester, _fail);
-      expect(find.text('66.67%'), findsOneWidget);
+      expect(find.text('67%'), findsOneWidget);
       expect(find.text('Quiz not passed'), findsOneWidget);
       expect(find.text('8 of 12 correct · pass mark 75%'), findsOneWidget);
       expect(

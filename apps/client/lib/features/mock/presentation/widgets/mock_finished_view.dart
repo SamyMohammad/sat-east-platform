@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -15,6 +17,7 @@ import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_cub
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_report_state.dart';
 import 'package:sat_east_client/features/mock/presentation/mock_copy.dart';
 import 'package:sat_east_client/features/mock/presentation/widgets/mock_page_column.dart';
+import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_progress.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -52,15 +55,16 @@ class MockFinishedView extends StatelessWidget {
               children: [AppSkeleton(label: MockCopy.resultLoading)],
             );
           }
-          return _Result(result: result);
+          return _Result(result: result, lost: state.lost);
         },
       );
 }
 
 class _Result extends StatelessWidget {
-  const _Result({required this.result});
+  const _Result({required this.result, required this.lost});
 
   final MockResult result;
+  final LateAnswers lost;
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +92,17 @@ class _Result extends StatelessWidget {
                 child: const Text(MockCopy.backToHub),
               ),
             ),
-            Text(MockCopy.reportTitle, style: text.headlineSmall),
+            Text(
+              MockCopy.reportTitle(
+                report is MockReportLoaded ? report.report.mockNumber : null,
+              ),
+              style: text.headlineSmall,
+            ),
+            if (LearningCopy.lateAnswers(lost) case final line?)
+              AppBanner(
+                message: MockCopy.lastModule(line),
+                kind: AppBannerKind.warning,
+              ),
             if (low != null && high != null)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

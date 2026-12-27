@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
+import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
@@ -19,9 +21,18 @@ class MockGapView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    // What of the last module never reached the server.
+    final lost = context.select<MockExamCubit, LateAnswers>(
+      (cubit) => switch (cubit.state) {
+        MockExamGap(:final lost) => lost,
+        _ => LateAnswers.none,
+      },
+    );
     return MockPageColumn(
       children: [
         Text(MockCopy.gapTitle(1), style: text.headlineSmall),
+        if (LearningCopy.lateAnswers(lost) case final line?)
+          AppBanner(message: line, kind: AppBannerKind.warning),
         Text(MockCopy.gapBody, style: text.bodyLarge),
         Text(MockCopy.gapCountdown, style: text.titleMedium),
         const _Countdown(),

@@ -21,6 +21,7 @@ abstract final class MockCopy {
   static const retry = 'Retry';
 
   static String formTitle(int k) => 'Mock exam $k';
+  static String finishFirst(int k) => 'Finish ${formTitle(k)} first';
 
   static String unlockHint(int need, int passed) => need == 1
       ? 'Pass 1 topic to unlock. You have passed $passed.'
@@ -41,12 +42,9 @@ abstract final class MockCopy {
   static const startModule1 = 'Start module 1';
 
   // Exam.
-  static const leaveButton = 'Leave';
+  static const String leaveButton = LearningCopy.leave;
   static const leaveTitle = 'Leave the exam?';
-  static const leaveBody =
-      'The clock keeps running while you are away. You can resume from the '
-      'mock exams page until time runs out.';
-  static const keepGoing = 'Keep going';
+  static const String keepGoing = LearningCopy.keepGoing;
   static const reference = 'Reference';
   static const referenceTitle = 'Reference sheet';
   static const close = 'Close';
@@ -58,7 +56,9 @@ abstract final class MockCopy {
   static const submitError = "Couldn't submit this module. Try again.";
   static const retrySubmit = 'Retry submit';
   static const backToHub = 'Back to mock exams';
-  static const reportTitle = 'Mock exam report';
+  static String reportTitle(int? k) =>
+      k == null ? 'Mock exam report' : '${formTitle(k)} report';
+  static String lastModule(String line) => 'In the last module: $line';
   static const reportLoading = 'Loading your report';
   static const viewReport = 'View report';
   static const estimatedScore = 'Estimated score';
@@ -73,7 +73,7 @@ abstract final class MockCopy {
   static const gapCountdown = 'Module 2 starts in';
   static const gapStart = 'Start module 2 now';
   static const reviewIntro =
-      'Tap a question to go back to it. You cannot return to this module '
+      'Select a question to go back to it. You cannot return to this module '
       'after you submit.';
 
   static String moduleCorrect(int n, int correct) =>

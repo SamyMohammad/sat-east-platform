@@ -162,7 +162,18 @@ void configureDependencies({
     )
     ..registerLazySingleton<ExternalLinkLauncher>(() => launchExternalLink)
     ..registerLazySingleton<FilePickerService>(createFilePicker)
-    ..registerLazySingleton<ExitGuard>(ExitGuard.new)
+    ..registerLazySingleton<ExitGuard>(
+      () => ExitGuard(
+        restore: () => getIt<WindowsWindow>().restore(),
+        onRestoreError: (error, stack) => unawaited(
+          getIt<ErrorReporter>().captureError(
+            error,
+            stack,
+            hint: 'Restore window',
+          ),
+        ),
+      ),
+    )
     ..registerLazySingleton<WindowsWindow>(WindowsWindow.new)
     ..registerLazySingleton<Captcha>(
       () => createCaptcha(

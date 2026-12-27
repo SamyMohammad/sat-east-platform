@@ -22,6 +22,8 @@ class ExamBar extends StatelessWidget {
     this.onToggleTimer,
     this.trailing,
     this.shortcutsHelp,
+    this.leaveLabel,
+    this.onLeave,
   });
 
   final String title;
@@ -37,6 +39,32 @@ class ExamBar extends StatelessWidget {
   /// Optional end-aligned action (the mock exam's reference sheet).
   final Widget? trailing;
   final Widget? shortcutsHelp;
+
+  /// The way out of the run, at the start of the bar: an icon on phones, text
+  /// on wide. Disabled while [onLeave] is null.
+  final String? leaveLabel;
+  final VoidCallback? onLeave;
+
+  Widget _leave(BuildContext context, String label) {
+    final color = context.appColors.onExamBar;
+    if (compact) {
+      return IconButton(
+        onPressed: onLeave,
+        tooltip: label,
+        color: color,
+        icon: const Icon(AppIcons.close),
+      );
+    }
+    return TextButton.icon(
+      onPressed: onLeave,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        minimumSize: const Size(0, AppSize.touchTarget),
+      ),
+      icon: const Icon(AppIcons.close, size: AppSize.iconSmall),
+      label: Text(label),
+    );
+  }
 
   Widget _end() => Expanded(
     child: trailing == null
@@ -120,6 +148,7 @@ class ExamBar extends StatelessWidget {
         ),
         child: Row(
           children: [
+            if (leaveLabel case final label?) _leave(context, label),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,14 +213,22 @@ class ExamBar extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleMedium?.copyWith(
-                  color: colors.onExamBar,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Row(
+                spacing: AppSpace.s3,
+                children: [
+                  if (leaveLabel case final label?) _leave(context, label),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        color: colors.onExamBar,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Column(
@@ -281,7 +318,8 @@ class ExamWarningBanner extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final minutes = (warnAt.inMilliseconds / Duration.millisecondsPerMinute)
         .ceil();
-    final lead = '$minutes ${minutes == 1 ? 'minute' : 'minutes'} left.';
+    final lead =
+        'Less than $minutes ${minutes == 1 ? 'minute' : 'minutes'} left.';
     return Semantics(
       container: true,
       liveRegion: true,

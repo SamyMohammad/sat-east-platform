@@ -132,6 +132,18 @@ class _Loaded extends StatelessWidget {
     return null;
   }
 
+  /// An available form waits while another run is unfinished.
+  String? _blockedReason(MockHubForm form) {
+    if (form.state != MockFormState.available) return null;
+    if (state.hub.activeGroup == null) return null;
+    for (final other in state.hub.forms) {
+      if (other.state == MockFormState.inProgress) {
+        return MockCopy.finishFirst(other.k);
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final error = state.lastError;
@@ -156,6 +168,7 @@ class _Loaded extends StatelessWidget {
               form: form,
               passedTopics: state.hub.passedTopics,
               onAction: _action(context, form),
+              blockedReason: _blockedReason(form),
             ),
       ],
     );

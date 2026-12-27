@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sat_east_client/core/attempts/answer_save_queue.dart';
 import 'package:sat_east_client/core/attempts/attempt_question.dart';
+import 'package:sat_east_client/core/attempts/late_answers.dart';
 import 'package:sat_east_client/core/attempts/pending_answers.dart';
 import 'package:sat_east_client/core/attempts/save_outcome.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
@@ -46,6 +47,8 @@ class MockExamCubit extends Cubit<MockExamState> {
   bool _autoSubmitted = false;
   bool _gapSynced = false;
   bool _resyncing = false;
+  Map<String, String> _accepted = {};
+  LateAnswers _lost = LateAnswers.none;
 
   bool _stale(int generation) => isClosed || generation != _generation;
 
@@ -55,6 +58,7 @@ class MockExamCubit extends Cubit<MockExamState> {
     if (isClosed) return;
     final generation = ++_generation;
     _resyncing = false;
+    _lost = LateAnswers.none;
     emit(const MockExamLoading());
     if (!await _teardown(generation)) return;
     await _resolve(
@@ -87,6 +91,7 @@ class MockExamCubit extends Cubit<MockExamState> {
     void Function(AppError error) onError, {
     bool followMarker = true,
   }) async {
+    _captureLate();
     if (!await _teardown(generation)) return;
     switch (stage) {
       case MockModuleStage(:final module):
@@ -94,7 +99,7 @@ class MockExamCubit extends Cubit<MockExamState> {
       case MockGapStage():
         _openGap(stage);
       case MockFinishedStage(:final resultId):
-        emit(MockExamFinished(resultId: resultId));
+        emit(MockExamFinished(resultId: resultId, lost: _lost));
         await _loadResult(resultId, generation);
       case MockModuleStartedStage():
         // No payload yet: the next stage comes from session().
@@ -111,6 +116,18 @@ class MockExamCubit extends Cubit<MockExamState> {
             await _enter(value, generation, onError, followMarker: false);
         }
     }
+  }
+
+  /// Notes what the server never took, while the module's queue still exists.
+  void _captureLate() {
+    final module = _module;
+    final saves = _saves;
+    if (module == null || saves == null) return;
+    _lost = LateAnswers.from(
+      accepted: _accepted,
+      local: module.answers,
+      unaccepted: saves.unaccepted,
+    );
   }
 
   /// Releases the running module's timers and queue before the next stage.
@@ -148,6 +165,12 @@ class MockExamCubit extends Cubit<MockExamState> {
       now: _now,
     )..show(module.questions.first.id);
     _clock = clock;
+    _lost = LateAnswers.none;
+    final accepted = <String, String>{};
+    for (final entry in module.answers.entries) {
+      recordAccepted(accepted, entry.key, entry.value.answer);
+    }
+    _accepted = accepted;
     final answers = {
       for (final entry in module.answers.entries) entry.key: entry.value.answer,
     };
@@ -180,6 +203,7 @@ class MockExamCubit extends Cubit<MockExamState> {
       now: _now,
       isActive: () => !_stale(generation),
       save: _save,
+      onChanged: () => _savesChanged(generation),
       onError: (error) => _saveError(generation, error),
       onDeadlinePassed: () {
         _pending.clearAttempt(module.attemptId);
@@ -358,21 +382,33 @@ class MockExamCubit extends Cubit<MockExamState> {
     // A newer local edit made while this call is in flight bumps the rev, so
     // the ack below leaves it in the outbox.
     final rev = _pending.revOf(attemptId, id);
+    final answer = current.answers[id];
+    final accepted = _accepted;
     // save_answer overwrites time_ms; after a reload the clock restarts at 0.
     final stored = _pending.forAttempt(attemptId)[id]?.timeMs ?? 0;
     final result = await _repository.save(
       attemptId: attemptId,
       questionId: id,
-      answer: current.answers[id],
+      answer: answer,
       marked: current.marked.contains(id),
       timeMs: math.max(stored, clock.timeMs(id)),
       eliminated: (current.eliminated[id] ?? const <String>{}).toList()..sort(),
       clientSeq: seq,
     );
-    if (result is Success<SaveOutcome> && rev != null) {
-      _pending.ack(attemptId, id, rev);
+    if (result is Success<SaveOutcome>) {
+      recordAccepted(accepted, id, answer);
+      if (rev != null) _pending.ack(attemptId, id, rev);
     }
     return result;
+  }
+
+  void _savesChanged(int generation) {
+    if (_stale(generation)) return;
+    final current = _module;
+    final saves = _saves;
+    if (current != null && saves != null) {
+      emit(current.copyWith(unsaved: saves.isSaving));
+    }
   }
 
   void _saveError(int generation, AppError? error) {
@@ -521,6 +557,7 @@ class MockExamCubit extends Cubit<MockExamState> {
         groupId: stage.groupId,
         gapUntil: stage.gapUntil,
         remaining: countdown.remaining,
+        lost: _lost,
       ),
     );
     _listen();
@@ -559,10 +596,12 @@ class MockExamCubit extends Cubit<MockExamState> {
       Success(:final value) => MockExamFinished(
         resultId: resultId,
         result: value,
+        lost: _lost,
       ),
       Failure(:final error) => MockExamFinished(
         resultId: resultId,
         resultError: error,
+        lost: _lost,
       ),
     });
   }
@@ -570,7 +609,7 @@ class MockExamCubit extends Cubit<MockExamState> {
   Future<void> retryResult() async {
     final current = state;
     if (isClosed || current is! MockExamFinished || current.loading) return;
-    emit(MockExamFinished(resultId: current.resultId));
+    emit(MockExamFinished(resultId: current.resultId, lost: current.lost));
     await _loadResult(current.resultId, _generation);
   }
 

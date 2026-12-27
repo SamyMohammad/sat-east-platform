@@ -270,7 +270,7 @@ void main() {
       AppIllustrationName.quizRetry,
     );
     expect(find.byIcon(AppIcons.incorrect), findsOneWidget);
-    expect(find.text('66.67%'), findsOneWidget);
+    expect(find.text('67%'), findsOneWidget);
   });
   for (final report in [passedReport, failedReport]) {
     testWidgets('quiz result ${report.passed} fits 360 at 2x text', (

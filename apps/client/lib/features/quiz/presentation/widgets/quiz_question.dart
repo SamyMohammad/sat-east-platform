@@ -78,7 +78,10 @@ class QuizQuestionView extends StatelessWidget {
                 : '',
             marked: state.marked.contains(question.id),
           ),
-          onBack: () => context.go(AppRoutes.topic(topicId)),
+          onBack: state.submitting
+              ? null
+              : () => context.go(AppRoutes.topic(topicId)),
+          leaveLabel: QuizCopy.leaveQuiz,
           onSelect: state.submitting ? null : cubit.select,
           onSprChanged: state.submitting ? null : cubit.sprChanged,
           onMark: state.submitting ? null : cubit.toggleMark,

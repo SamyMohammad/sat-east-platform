@@ -1,5 +1,12 @@
 /// Coordinates cancelable app exits for the currently active screen.
 final class ExitGuard {
+  /// `restore` brings the window back before a question is shown, since a
+  /// minimised window would hide it. Its failures go to `onRestoreError` and
+  /// never skip the question.
+  ExitGuard({this._restore, this._onRestoreError});
+
+  final Future<void> Function()? _restore;
+  final void Function(Object error, StackTrace stack)? _onRestoreError;
   Future<bool> Function()? _confirm;
   bool _promptOpen = false;
 
@@ -13,15 +20,27 @@ final class ExitGuard {
   }
 
   Future<bool> canExit() async {
-    if (_promptOpen) return false;
-    final confirm = _confirm;
-    if (confirm == null) return true;
+    if (_promptOpen) {
+      if (_confirm != null) await _bringForward();
+      return false;
+    }
+    if (_confirm == null) return true;
 
     _promptOpen = true;
     try {
-      return await confirm();
+      await _bringForward();
+      final confirm = _confirm;
+      return confirm == null || await confirm();
     } finally {
       _promptOpen = false;
+    }
+  }
+
+  Future<void> _bringForward() async {
+    try {
+      await _restore?.call();
+    } on Object catch (error, stack) {
+      _onRestoreError?.call(error, stack);
     }
   }
 }

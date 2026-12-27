@@ -176,6 +176,16 @@ void FlutterWindow::RegisterChannels() {
                  result) {
         const auto* arguments = call.arguments();
         const auto* enable = std::get_if<bool>(arguments);
+        if (call.method_name() == "restore") {
+          // A close question must be seen: un-minimise and come forward.
+          const HWND hwnd = GetHandle();
+          if (::IsIconic(hwnd)) {
+            ::ShowWindow(hwnd, SW_RESTORE);
+          }
+          ::SetForegroundWindow(hwnd);
+          result->Success();
+          return;
+        }
         if (call.method_name() == "setFullScreen") {
           if (enable == nullptr) {
             result->Error("bad_arguments", "setFullScreen expects a bool");

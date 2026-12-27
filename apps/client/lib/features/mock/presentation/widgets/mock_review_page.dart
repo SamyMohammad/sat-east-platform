@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_cubit.dart';
 import 'package:sat_east_client/features/mock/presentation/cubit/mock_exam_state.dart';
@@ -52,6 +54,10 @@ class _ReviewBar extends StatelessWidget {
                   AppLayout.forWidth(constraints.maxWidth) == AppLayout.compact,
               onToggleTimer: context.read<MockExamCubit>().toggleTimer,
               trailing: const MockReferenceButton(),
+              leaveLabel: MockCopy.leaveButton,
+              onLeave: state.submitting
+                  ? null
+                  : () => context.go(AppRoutes.mockExams),
             ),
           );
         },

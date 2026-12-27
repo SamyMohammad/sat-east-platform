@@ -185,6 +185,13 @@ GoRouter createRouter({
     return await confirmMockLeave?.call() ?? true;
   }
 
+  // Set by the open quiz screen.
+  Future<bool> Function()? confirmQuizLeave;
+  Future<bool> confirmQuizExit() async {
+    if (auth != null && auth.state is! AuthSignedIn) return true;
+    return await confirmQuizLeave?.call() ?? true;
+  }
+
   final rootOverlays = RouteOverlayObserver();
   final branchOverlays = [
     for (final _ in AppShellDestination.values) RouteOverlayObserver(),
@@ -601,8 +608,11 @@ GoRouter createRouter({
                           state,
                           child: QuizScreen(
                             topicId: state.pathParameters['topicId']!,
+                            onConfirmLeave: (confirm) =>
+                                confirmQuizLeave = confirm,
                           ),
                         ),
+                        onExit: (context, state) => confirmQuizExit(),
                       ),
                       GoRoute(
                         path: 'topics/:topicId/quiz/result',

@@ -31,6 +31,12 @@ final class WindowsWindow {
     await _channel.invokeMethod<void>('setTitleBarDark', dark);
   }
 
+  /// Un-minimises the window and brings it to the front.
+  Future<void> restore() async {
+    if (!isSupported) return;
+    await _channel.invokeMethod<void>('restore');
+  }
+
   /// Keeps the display and system awake on Windows while [enabled] is true.
   Future<void> setKeepAwake({required bool enabled}) async {
     if (!isSupported) return;
