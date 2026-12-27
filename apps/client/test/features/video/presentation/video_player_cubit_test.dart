@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/theme/app_theme.dart';
 import 'package:sat_east_client/core/video/surface_video_engine.dart';
 import 'package:sat_east_client/core/video/video_provider.dart';
 import 'package:sat_east_client/features/video/domain/entities/video_playback.dart';
@@ -273,7 +274,9 @@ void main() {
           await tester.pumpWidget(const SizedBox.shrink());
           router.dispose();
         });
-        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpWidget(
+          MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await player.toggleFullscreen();
@@ -293,7 +296,12 @@ void main() {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await tester.pump();
+        // Leaving waits for the player to close. Cancelling its subscriptions
+        // completes outside the fake clock, so the real loop has to turn.
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump();
+        }
         await tester.pump(const Duration(milliseconds: 400));
         expect(router.state.matchedLocation, AppRoutes.skills);
         expect((player.state as VideoPlayerReady).fullscreen, isFalse);
