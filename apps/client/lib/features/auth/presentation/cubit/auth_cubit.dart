@@ -99,11 +99,7 @@ class AuthCubit extends Cubit<AuthState> {
             : const AuthBusy(),
       );
       try {
-        await _register(
-          await _auth.getCurrentUser(),
-          gen,
-          retryOnTemporaryFailure: true,
-        );
+        await _registerCurrent(gen, retryOnTemporaryFailure: true);
       } finally {
         // A throw must not leave Retry disabled.
         if (!_stale(gen) && state == const AuthOffline(retrying: true)) {
@@ -138,7 +134,7 @@ class AuthCubit extends Cubit<AuthState> {
       if (_stale(gen)) return;
       switch (result) {
         case Success():
-          await _register(await _auth.getCurrentUser(), gen);
+          await _registerCurrent(gen);
         case Failure(:final error):
           if (error.code == ErrorCodes.notAuthenticated ||
               error.code == ErrorCodes.linkExpired) {
@@ -236,11 +232,7 @@ class AuthCubit extends Cubit<AuthState> {
         _resentAt = _now();
         emit(AuthConfirmationSent(email));
       case Success(value: SignUpOutcome.signedIn):
-        await _register(
-          await _auth.getCurrentUser(),
-          gen,
-          form: AuthForm.signUp,
-        );
+        await _registerCurrent(gen, form: AuthForm.signUp);
       case Failure(:final error):
         _emitFormError(AuthForm.signUp, error);
     }
@@ -261,7 +253,7 @@ class AuthCubit extends Cubit<AuthState> {
       if (_stale(gen)) return;
       switch (result) {
         case Success():
-          await _register(await _auth.getCurrentUser(), gen);
+          await _registerCurrent(gen);
         case Failure(:final error):
           emit(
             AuthDeviceGate(
@@ -312,15 +304,11 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Drops the error of another auth form, as [showing] appears. Start-up
-  /// errors and [showing]'s own error stay.
-  void clearFormError(AuthForm showing) {
+  /// Drops an error that came from a form, as an auth form appears: its
+  /// fields start blank. Start-up and link errors stay.
+  void clearFormError() {
     final current = state;
-    if (current is AuthSignedOut &&
-        current.form != null &&
-        current.form != showing) {
-      clearError();
-    }
+    if (current is AuthSignedOut && current.form != null) clearError();
   }
 
   void _emitFormError(AuthForm form, AppError error) =>
@@ -376,6 +364,10 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> _signOut(SignOutReason? reason) async {
     _signingOut = true;
     _invalidateInFlight();
+    // The retry screen shows it is busy while the sign-out runs.
+    if (!isClosed && state is AuthOffline) {
+      emit(const AuthOffline(retrying: true));
+    }
     try {
       await _cancelTicker();
       // Repository error ignored: the UI signs out regardless.
@@ -489,6 +481,33 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  /// Registers the device for the user of the stored session, once its role
+  /// has been read.
+  Future<void> _registerCurrent(
+    int gen, {
+    bool retryOnTemporaryFailure = false,
+    AuthForm? form,
+  }) async {
+    final user = await _auth.getCurrentUser();
+    if (_stale(gen)) return;
+    switch (user) {
+      case Success(:final value):
+        await _register(
+          value,
+          gen,
+          retryOnTemporaryFailure: retryOnTemporaryFailure,
+          form: form,
+        );
+      case Failure(:final error):
+        await _registerFailed(
+          error,
+          gen,
+          retryOnTemporaryFailure: retryOnTemporaryFailure,
+          form: form,
+        );
+    }
+  }
+
   Future<void> _register(
     AppUser? user,
     int gen, {
@@ -519,18 +538,32 @@ class AuthCubit extends Cubit<AuthState> {
         emit(AuthDeviceGate(devices: devices, changesLeft: changesLeft));
       case Failure(:final error):
         if (keepStateOnFailure) return;
-        await _cancelTicker();
-        if (_stale(gen)) return;
-        // No connection, or the server failed: the session is kept.
-        if (retryOnTemporaryFailure &&
-            (error.code == ErrorCodes.network ||
-                error.code == ErrorCodes.internal)) {
-          emit(const AuthOffline());
-        } else if (form != null) {
-          _emitFormError(form, error);
-        } else {
-          emit(AuthSignedOut(error: error));
-        }
+        await _registerFailed(
+          error,
+          gen,
+          retryOnTemporaryFailure: retryOnTemporaryFailure,
+          form: form,
+        );
+    }
+  }
+
+  Future<void> _registerFailed(
+    AppError error,
+    int gen, {
+    required bool retryOnTemporaryFailure,
+    AuthForm? form,
+  }) async {
+    await _cancelTicker();
+    if (_stale(gen)) return;
+    // No connection, or the server failed: the session is kept.
+    if (retryOnTemporaryFailure &&
+        (error.code == ErrorCodes.network ||
+            error.code == ErrorCodes.internal)) {
+      emit(const AuthOffline());
+    } else if (form != null) {
+      _emitFormError(form, error);
+    } else {
+      emit(AuthSignedOut(error: error));
     }
   }
 

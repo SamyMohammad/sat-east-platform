@@ -55,7 +55,9 @@ void main() {
     addTearDown(recovery.close);
     when(() => auth.passwordRecovery).thenAnswer((_) => recovery.stream);
 
-    when(auth.getCurrentUser).thenAnswer((_) async => auth.currentUser);
+    when(
+      auth.getCurrentUser,
+    ).thenAnswer((_) async => Success<AppUser?>(auth.currentUser));
     when(() => auth.currentUser).thenReturn(_user);
     when(() => auth.signOut()).thenAnswer((_) async => const Success(null));
     when(auth.clearDeviceData).thenAnswer((_) async {});
@@ -72,7 +74,9 @@ void main() {
   const teacher = AppUser(id: 'u1', email: 'a@b.co', role: UserRole.teacher);
   for (final action in ['restore', 'signIn', 'signUp']) {
     test('ADM-01: $action carries teacher role into signed-in state', () async {
-      when(auth.getCurrentUser).thenAnswer((_) async => teacher);
+      when(
+        auth.getCurrentUser,
+      ).thenAnswer((_) async => const Success<AppUser?>(teacher));
       when(
         () => auth.signIn(
           email: any(named: 'email'),
@@ -1715,6 +1719,62 @@ void main() {
       verify: (_) => verifyNever(() => auth.signOut()),
     );
 
+    test('ENT-02: signing out from the retry page shows it is busy', () async {
+      offline();
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final states = <AuthState>[];
+      final sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      await cubit.signOut();
+      await pumpEventQueue();
+
+      expect(states, [
+        const AuthOffline(retrying: true),
+        const AuthSignedOut(),
+      ]);
+    });
+
+    void noRole(String code) => when(
+      auth.getCurrentUser,
+    ).thenAnswer((_) async => Failure<AppUser?>(AppError(code)));
+
+    for (final code in [ErrorCodes.network, ErrorCodes.internal]) {
+      test(
+        'ENT-02: a role that cannot be read ($code) stays offline',
+        () async {
+          noRole(code);
+          final cubit = build();
+          addTearDown(cubit.close);
+
+          await cubit.start();
+
+          expect(cubit.state, const AuthOffline());
+          verifyNever(() => devices.register());
+          verifyNever(() => auth.signOut());
+        },
+      );
+    }
+
+    test('ENT-02: after sign-up an unreadable role is not signed in', () async {
+      noRole(ErrorCodes.network);
+      when(
+        () => auth.signUp(email: 'a@b.co', password: 'pw', fullName: 'Sam'),
+      ).thenAnswer((_) async => const Success(SignUpOutcome.signedIn));
+      final cubit = build();
+      addTearDown(cubit.close);
+
+      await cubit.signUp('a@b.co', 'pw', 'Sam');
+
+      expect(
+        cubit.state,
+        const AuthSignedOut(error: _network, form: AuthForm.signUp),
+      );
+      verifyNever(() => devices.register());
+    });
+
     test('ENT-02: a throw while retrying leaves Retry usable', () async {
       offline();
       final cubit = build();
@@ -1858,19 +1918,10 @@ void main() {
       return cubit;
     }
 
-    test('ENT-02: drops an error from the other form', () async {
+    test("ENT-02: a form's error does not survive reopening a form", () async {
       final cubit = await failedSignIn();
-      cubit.clearFormError(AuthForm.forgotPassword);
+      cubit.clearFormError();
       expect(cubit.state, const AuthSignedOut());
-    });
-
-    test('ENT-02: keeps the error of the form on screen', () async {
-      final cubit = await failedSignIn();
-      cubit.clearFormError(AuthForm.signIn);
-      expect(
-        cubit.state,
-        const AuthSignedOut(error: _invalid, form: AuthForm.signIn),
-      );
     });
 
     test('ENT-02: a late failure belongs to the form that sent it', () async {
@@ -1889,7 +1940,7 @@ void main() {
       final cubit = build();
       addTearDown(cubit.close);
       await cubit.start();
-      cubit.clearFormError(AuthForm.signIn);
+      cubit.clearFormError();
       expect(cubit.state, const AuthSignedOut(error: _forbidden));
     });
   });

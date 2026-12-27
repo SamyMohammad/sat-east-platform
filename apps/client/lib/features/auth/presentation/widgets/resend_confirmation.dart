@@ -6,6 +6,7 @@ import 'package:sat_east_client/core/captcha/captcha.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 /// 'Send it again' for the sign-up confirmation email. The form around it
@@ -26,6 +27,7 @@ class ResendConfirmation extends StatefulWidget {
 
   static const prompt = "Didn't get it? Check spam, or send it again.";
   static const label = 'Send it again';
+  static const wait = 'You can send another in a minute.';
   static const sent =
       'If that email needs confirming, a new link is on its way. '
       'You can send another in a minute.';
@@ -66,8 +68,12 @@ class _ResendConfirmationState extends State<ResendConfirmation> {
 
   Future<void> _send() async {
     final cubit = context.read<AuthCubit>();
-    // The button may not have rebuilt yet since these changed.
-    if (_sending ||
+    final email = widget.email();
+    // The button may not have rebuilt yet since these changed. A sign-in in
+    // flight still holds the token.
+    if (email.isEmpty ||
+        _sending ||
+        cubit.state is AuthBusy ||
         cubit.resendWait > Duration.zero ||
         widget.provider.enabled && !widget.controller.hasToken) {
       return;
@@ -80,7 +86,7 @@ class _ResendConfirmationState extends State<ResendConfirmation> {
       _message = null;
     });
     final error = await cubit.resendConfirmation(
-      widget.email(),
+      email,
       captchaToken: token,
       returnTo: widget.returnTo,
     );
@@ -116,7 +122,10 @@ class _ResendConfirmationState extends State<ResendConfirmation> {
         ),
       ),
       if (_message case final message?)
-        Semantics(liveRegion: true, child: Text(message)),
+        Semantics(liveRegion: true, child: Text(message))
+      else if (!_sending &&
+          context.read<AuthCubit>().resendWait > Duration.zero)
+        const Text(ResendConfirmation.wait),
     ],
   );
 }

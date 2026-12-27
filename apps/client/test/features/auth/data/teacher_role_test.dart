@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:sat_east_client/features/auth/domain/entities/app_user.dart';
@@ -51,7 +52,7 @@ void main() {
             ? (await source.signIn(email: 'email', password: 'pw')
                       as Success<AppUser>)
                   .value
-            : await source.getCurrentUser();
+            : (await source.getCurrentUser() as Success<AppUser?>).value;
         expect(requestUri.path, '/rest/v1/profiles');
         expect(requestUri.queryParameters['select'], 'role');
         expect(requestUri.queryParameters['id'], 'eq.u1');
@@ -63,7 +64,7 @@ void main() {
   }
 
   for (final status in [403, 500]) {
-    test('ADM-01: role failure $status preserves the session', () async {
+    test('ADM-01: role failure $status is never a student', () async {
       final auth = MockGoTrueClient();
       when(() => auth.currentUser).thenReturn(user);
       when(
@@ -76,38 +77,37 @@ void main() {
       );
       addTearDown(client.dispose);
       final source = AuthRemoteDataSource(auth, client: client);
-      expect((await source.getCurrentUser())?.isTeacher, isFalse);
-      expect((await source.getCurrentUser())?.isStaff, isFalse);
-      final result = await source.signIn(email: 'email', password: 'pw');
-      expect((result as Success<AppUser>).value.isTeacher, isFalse);
-      expect(result.value.isStaff, isFalse);
+      expect(await source.getCurrentUser(), isA<Failure<AppUser?>>());
+      expect(
+        await source.signIn(email: 'email', password: 'pw'),
+        isA<Failure<AppUser>>(),
+      );
       verifyNever(auth.signOut);
     });
   }
 
   for (final missing in [false, true]) {
-    test(
-      'ADM-01: missing row or transport failure stays signed in $missing',
-      () async {
-        final auth = MockGoTrueClient();
-        when(() => auth.currentUser).thenReturn(user);
-        final client = SupabaseClient(
-          'https://example.test',
-          'public-key',
-          httpClient: MockClient((request) async {
-            if (missing) return http.Response('[]', 200, request: request);
-            throw StateError('Transport unavailable');
-          }),
-        );
-        addTearDown(client.dispose);
-        final source = AuthRemoteDataSource(auth, client: client);
-        final actual = await source.getCurrentUser();
-        expect(actual?.id, user.id);
-        expect(actual?.isTeacher, isFalse);
-        expect(actual?.isStaff, isFalse);
-        verifyNever(auth.signOut);
-      },
-    );
+    final name = missing ? 'a missing row' : 'a transport failure';
+    test('ADM-01: $name is a failure and keeps the session', () async {
+      final auth = MockGoTrueClient();
+      when(() => auth.currentUser).thenReturn(user);
+      final client = SupabaseClient(
+        'https://example.test',
+        'public-key',
+        httpClient: MockClient((request) async {
+          if (missing) return http.Response('[]', 200, request: request);
+          throw http.ClientException('Transport unavailable');
+        }),
+      );
+      addTearDown(client.dispose);
+      final source = AuthRemoteDataSource(auth, client: client);
+      final actual = await source.getCurrentUser();
+      expect(
+        (actual as Failure<AppUser?>).error.code,
+        missing ? ErrorCodes.internal : ErrorCodes.network,
+      );
+      verifyNever(auth.signOut);
+    });
   }
 
   test('ADM-01: signed out restore does not query profiles', () async {
@@ -115,7 +115,10 @@ void main() {
     when(() => auth.currentUser).thenReturn(null);
     final client = MockSupabaseClient();
     final source = AuthRemoteDataSource(auth, client: client);
-    expect(await source.getCurrentUser(), isNull);
+    expect(
+      (await source.getCurrentUser() as Success<AppUser?>).value,
+      isNull,
+    );
     verifyNever(() => client.from(any()));
   });
 

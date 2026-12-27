@@ -61,7 +61,7 @@ class _SignInScreenState extends State<SignInScreen> {
     // Drop an error left over from the other auth screen.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<AuthCubit>().clearFormError(AuthForm.signIn);
+        context.read<AuthCubit>().clearFormError();
       }
     });
   }

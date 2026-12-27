@@ -623,6 +623,22 @@ void main() {
         withReturnTo(AppRoutes.signIn, buy),
       );
       expect(buying(offline, AppRoutes.offline, from: buy), isNull);
+      // Through the device-limit gate too.
+      final gate = withReturnTo(AppRoutes.devices, buy);
+      expect(buying(_gate, AppRoutes.offline, from: buy), gate);
+      expect(buying(_gate, AppRoutes.signIn, from: buy), gate);
+      expect(buying(_gate, buy), gate);
+      expect(buying(_gate, AppRoutes.devices, from: buy), isNull);
+      expect(buying(_gate, '/profile'), AppRoutes.devices);
+      expect(
+        buying(_signedIn, AppRoutes.devices, from: 'https://evil.example'),
+        AppRoutes.home,
+      );
+      expect(buying(_signedIn, AppRoutes.devices, from: buy), buy);
+      expect(
+        buying(_signedOut, AppRoutes.devices, from: buy),
+        withReturnTo(AppRoutes.signIn, buy),
+      );
       expect(
         buying(_signedIn, AppRoutes.offline, from: '/profile'),
         AppRoutes.home,

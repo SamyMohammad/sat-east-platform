@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
@@ -43,6 +45,21 @@ void main() {
       when(
         () => auth.signInWithPassword(email: 'a@b.co', password: 'pw'),
       ).thenAnswer((_) async => AuthResponse(session: _session(user)));
+
+      // The role is read from the profile row.
+      final client = SupabaseClient(
+        'https://example.test',
+        'public-key',
+        httpClient: MockClient(
+          (request) async => http.Response(
+            '[{"role":"student"}]',
+            200,
+            request: request,
+          ),
+        ),
+      );
+      addTearDown(client.dispose);
+      source = AuthRemoteDataSource(auth, client: client);
 
       final result = await source.signIn(email: 'a@b.co', password: 'pw');
 
@@ -285,6 +302,18 @@ void main() {
 
       expect((result as Failure<void>).error.code, ErrorCodes.network);
     });
+  });
+
+  testWidgets('P1-2: a server that never answers does not hold sign out', (
+    tester,
+  ) async {
+    when(() => auth.signOut()).thenAnswer((_) => Completer<void>().future);
+    Result<void>? result;
+    unawaited(source.signOut().then((value) => result = value));
+
+    await tester.pump(const Duration(seconds: 6));
+
+    expect((result! as Failure<void>).error.code, ErrorCodes.network);
   });
 
   group('P1-2: currentUser and userChanges', () {

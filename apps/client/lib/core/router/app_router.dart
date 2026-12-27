@@ -898,11 +898,18 @@ String? authRedirect(
           ? null
           : withReturnTo(
               AppRoutes.signIn,
-              safeReturnPath(path == AppRoutes.offline ? from : path),
+              safeReturnPath(
+                path == AppRoutes.offline || path == AppRoutes.devices
+                    ? from
+                    : path,
+              ),
             ),
     AuthConfirmationSent() || AuthResetLinkSent() =>
       path == AppRoutes.checkInbox ? null : AppRoutes.checkInbox,
-    AuthDeviceGate() => path == AppRoutes.devices ? null : AppRoutes.devices,
+    AuthDeviceGate() =>
+      path == AppRoutes.devices
+          ? null
+          : withReturnTo(AppRoutes.devices, safeReturnPath(path) ?? from),
     AuthSignedIn(:final user) =>
       _signedOutPaths.contains(path) ||
               path == AppRoutes.checkInbox ||
@@ -915,14 +922,16 @@ String? authRedirect(
   };
 }
 
-/// A student leaving sign-in, sign-up or the retry screen returns to the
-/// checkout they came from (PAY-02) when purchase is on; otherwise home.
+/// A student leaving sign-in, sign-up, the retry screen or the device gate
+/// returns to the checkout they came from (PAY-02) when purchase is on;
+/// otherwise home.
 String _studentReturn(String path, String? from, bool purchaseOn) {
   final target =
       purchaseOn &&
           (path == AppRoutes.signIn ||
               path == AppRoutes.signUp ||
-              path == AppRoutes.offline)
+              path == AppRoutes.offline ||
+              path == AppRoutes.devices)
       ? safeReturnPath(from)
       : null;
   return target ?? AppRoutes.home;

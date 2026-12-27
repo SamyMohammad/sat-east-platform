@@ -246,6 +246,79 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('ENT-07: no address, nothing is sent', (tester) async {
+      final cubit = mockCubit(
+        const AuthSignedOut(error: AppError(ErrorCodes.emailNotConfirmed)),
+      );
+      await pump(
+        tester,
+        const SignInScreen(),
+        '/sign-in',
+        cubit: cubit,
+        size: const Size(1264, 681),
+      );
+      await tester.tap(find.text('Solve captcha'));
+      await tester.pump();
+      final button = loadingButton(ResendConfirmation.label);
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await tester.pump();
+
+      verifyNever(
+        () => cubit.resendConfirmation(
+          any(),
+          captchaToken: any(named: 'captchaToken'),
+          returnTo: any(named: 'returnTo'),
+        ),
+      );
+    });
+
+    testWidgets('ENT-07: a press after Sign in does not reuse its token', (
+      tester,
+    ) async {
+      final cubit = sent();
+      await pump(
+        tester,
+        const CheckInboxScreen(),
+        '/check-inbox',
+        cubit: cubit,
+      );
+      await tester.tap(find.text('Solve captcha'));
+      await tester.pump();
+      final press = tester
+          .widget<LoadingButton>(loadingButton(ResendConfirmation.label))
+          .onPressed!;
+
+      when(() => cubit.state).thenReturn(const AuthBusy());
+      press();
+      await tester.pump();
+
+      verifyNever(
+        () => cubit.resendConfirmation(
+          any(),
+          captchaToken: any(named: 'captchaToken'),
+          returnTo: any(named: 'returnTo'),
+        ),
+      );
+    });
+
+    testWidgets('ENT-07: a disabled resend says why', (tester) async {
+      final cubit = sent();
+      when(() => cubit.resendWait).thenReturn(const Duration(seconds: 60));
+      await pump(
+        tester,
+        const CheckInboxScreen(),
+        '/check-inbox',
+        cubit: cubit,
+      );
+
+      expect(find.text('You can send another in a minute.'), findsOneWidget);
+      when(() => cubit.resendWait).thenReturn(Duration.zero);
+      await tester.pump(const Duration(seconds: 60));
+      expect(find.text('You can send another in a minute.'), findsNothing);
+    });
+
     testWidgets('ENT-07: offering it leaves the security check in view', (
       tester,
     ) async {
