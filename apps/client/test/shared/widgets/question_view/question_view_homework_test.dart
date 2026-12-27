@@ -538,6 +538,7 @@ void main() {
 
     final headerBottom = t.getRect(find.byType(QuestionHeader)).bottom;
     final exerciseTop = t.getRect(find.byType(ExerciseHeader)).top;
-    expect(exerciseTop - headerBottom, lessThanOrEqualTo(48));
+    // The label is centred on the 48 px Mark for review button beside it.
+    expect(exerciseTop - headerBottom, lessThanOrEqualTo(64));
   });
 }

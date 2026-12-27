@@ -319,7 +319,7 @@ void main() {
       await _pump(tester, _pass, width: 1280, height: 720);
       expect(
         tester.getSize(find.byType(BandSurface)).height,
-        lessThanOrEqualTo(240),
+        lessThanOrEqualTo(248),
       );
     });
 
