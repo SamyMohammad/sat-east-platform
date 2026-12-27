@@ -303,8 +303,9 @@ void main() {
         addTearDown(() async {
           await getIt.unregister<VideoPlayerCubit>();
           await getIt.unregister<VideoLessonCubit>();
-          await player.close();
-          await window.disposeStreams();
+          // Their futures belong to the test's fake clock, which has stopped.
+          unawaited(player.close());
+          unawaited(window.disposeStreams());
           window.surface.dispose();
         });
         final router = createRouter(
@@ -336,7 +337,12 @@ void main() {
         await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-        await tester.pump();
+        // Leaving waits for the player to close. Cancelling its subscriptions
+        // completes outside the fake clock, so the real loop has to turn.
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump();
+        }
         await tester.pump(const Duration(milliseconds: 400));
         expect(router.state.matchedLocation, AppRoutes.skills);
         expect((player.state as VideoPlayerReady).fullscreen, isFalse);
