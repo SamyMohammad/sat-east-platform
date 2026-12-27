@@ -191,7 +191,11 @@ class QuestionView extends StatelessWidget {
             onPrimary: primary,
             child: Column(
               children: [
-                if (showNavigation) fixed(_header(context, layout, help)),
+                if (showNavigation)
+                  // The quiz's exam bar spans the window, as in the mock exam.
+                  mode is QuizMode
+                      ? _header(context, layout, help)
+                      : fixed(_header(context, layout, help)),
                 if (mode is PracticeMode && showNavigation)
                   Expanded(
                     child: PracticeQuestionLayout(

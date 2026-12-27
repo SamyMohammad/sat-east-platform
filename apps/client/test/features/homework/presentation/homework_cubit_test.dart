@@ -98,6 +98,31 @@ void main() {
       expect(repo.saves[1].marked, isFalse);
     },
   );
+  test('PRC-05: selecting a crossed-out choice restores it', () async {
+    await cubit.start('t1');
+    cubit
+      ..eliminate('A')
+      ..eliminate('B')
+      ..select('A');
+    await Future<void>.delayed(Duration.zero);
+    final state = cubit.state as HomeworkRunning;
+    expect(state.answers['q1'], 'A');
+    expect(state.eliminated, {
+      'q1': {'B'},
+    });
+    expect(repo.saves.last.answer, 'A');
+    expect(repo.saves.last.eliminated, ['B']);
+  });
+  test('PRC-05: reselecting a crossed-out answer restores it', () async {
+    await cubit.start('t1');
+    cubit.eliminate('B');
+    await Future<void>.delayed(Duration.zero);
+    cubit.select('B');
+    await Future<void>.delayed(Duration.zero);
+    expect((cubit.state as HomeworkRunning).eliminated, isEmpty);
+    expect(repo.saves.last.answer, 'B');
+    expect(repo.saves.last.eliminated, isEmpty);
+  });
   test('PRC-05: navigation bounds and SPR edits', () async {
     await cubit.start('t1');
     cubit.goTo(-1);

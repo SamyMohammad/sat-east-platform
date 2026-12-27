@@ -74,6 +74,33 @@ void _autosaveCases() {
       expect(h.repo.saves.last.eliminated, isEmpty);
     });
 
+    test('QUZ-01: selecting a crossed-out choice restores it', () async {
+      await h.cubit.start('topic');
+      h.cubit
+        ..toggleEliminate('A')
+        ..toggleEliminate('B');
+      await _settle();
+      h.cubit.select('B');
+      await _settle();
+      expect(h.running.answers['mcq'], 'B');
+      expect(h.running.eliminated, {
+        'mcq': {'A'},
+      });
+      expect(h.repo.saves.last.answer, 'B');
+      expect(h.repo.saves.last.eliminated, ['A']);
+    });
+
+    test('QUZ-01: the only cross-out is saved as none', () async {
+      await h.cubit.start('topic');
+      h.cubit.toggleEliminate('B');
+      await _settle();
+      h.cubit.select('B');
+      await _settle();
+      expect(h.running.answers['mcq'], 'B');
+      expect(h.running.eliminated, isEmpty);
+      expect(h.repo.saves.last.eliminated, isEmpty);
+    });
+
     test('PRC-03: the chosen answer cannot be crossed out', () async {
       await h.cubit.start('topic');
       h.cubit.select('B');

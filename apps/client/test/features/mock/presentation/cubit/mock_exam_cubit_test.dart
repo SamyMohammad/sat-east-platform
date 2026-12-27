@@ -297,6 +297,34 @@ void main() {
       await _settle();
     });
 
+    test('MCK-01: selecting a crossed-out choice restores it', () async {
+      final h = _harness();
+      await h.startModule();
+      h.cubit
+        ..toggleEliminate('A')
+        ..toggleEliminate('B');
+      await _settle();
+      h.cubit.select('B');
+      await _settle();
+      expect(h.module.answers['q1'], 'B');
+      expect(h.module.eliminated, {
+        'q1': {'A'},
+      });
+      expect(h.repo.saves.last.answer, 'B');
+      expect(h.repo.saves.last.eliminated, ['A']);
+    });
+
+    test('MCK-01: the only cross-out is saved as none', () async {
+      final h = _harness();
+      await h.startModule();
+      h.cubit.toggleEliminate('B');
+      await _settle();
+      h.cubit.select('B');
+      await _settle();
+      expect(h.module.eliminated, isEmpty);
+      expect(h.repo.saves.last.eliminated, isEmpty);
+    });
+
     test('MCK-01: invalid input is ignored', () async {
       final h = _harness();
       await h.startModule();

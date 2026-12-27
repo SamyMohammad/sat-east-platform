@@ -154,17 +154,6 @@ class _Loaded extends StatelessWidget {
                       ),
                     ],
                   ),
-                if (QuestionShortcuts.supportsKeyboardUi(context)) ...[
-                  Text(
-                    MockCopy.shortcutsHeading,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  for (final line in [
-                    ..._examShortcuts,
-                    MockCopy.closeReferenceShortcut,
-                  ])
-                    Text(line, style: theme.textTheme.bodyMedium),
-                ],
               ],
             ),
           ),
@@ -177,6 +166,28 @@ class _Loaded extends StatelessWidget {
             onPressed: onStart,
           ),
         ),
+        // Below the button, so the list never pushes it off a laptop screen.
+        if (QuestionShortcuts.supportsKeyboardUi(context))
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: AppSpace.s3,
+                children: [
+                  Text(
+                    MockCopy.shortcutsHeading,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  for (final line in [
+                    ..._examShortcuts,
+                    MockCopy.closeReferenceShortcut,
+                  ])
+                    Text(line, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
