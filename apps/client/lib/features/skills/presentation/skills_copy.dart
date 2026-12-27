@@ -19,6 +19,7 @@ abstract final class SkillsCopy {
   static const skillsTitle = 'All skills';
   static const noSkills = 'Skills appear once questions are tagged.';
   static const topicsTitle = 'Topics';
+  static const locked = 'Locked';
   static const emptyTitle = 'No skills yet';
   static const emptyBody =
       'Answer a few practice questions and your skills show up here.';
@@ -146,7 +147,11 @@ abstract final class SkillsCopy {
       '${skill.name}, ${missedOf(skill.misses, skill.attempts)}, '
       '${band(skill.band)}';
 
-  static String passMark(int mark) => LearningCopy.passMark(mark);
+  static String passMark(int mark) => 'Quiz pass mark $mark%';
+
+  static String missRatio(int misses, int attempts) => '$misses of $attempts';
+
+  static String trendScore(double value) => '${mastery(value)} / 100';
 
   static String topicSolved(int solved, int total) =>
       '$solved of $total solved';

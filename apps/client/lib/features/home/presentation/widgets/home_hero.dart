@@ -88,7 +88,7 @@ HomeStepAction homeStepAction(
     route: route,
     line: line,
     name: name,
-    button: opensTopic ? HomeCopy.openTopic : HomeCopy.continueButton,
+    button: opensTopic ? HomeCopy.openTopic : HomeCopy.continueStep(name),
     opensTopic: opensTopic,
     icon: icon,
   );

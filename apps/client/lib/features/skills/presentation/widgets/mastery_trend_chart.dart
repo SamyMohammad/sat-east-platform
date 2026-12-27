@@ -52,7 +52,7 @@ class MasteryTrendSection extends StatelessWidget {
           if (hasTrend) ...[
             const SizedBox(height: AppSpace.s1),
             Text(
-              SkillsCopy.mastery(trend.last.mastery),
+              SkillsCopy.trendScore(trend.last.mastery),
               key: const ValueKey('trend-current'),
               style: AppType.numeralMedium.copyWith(color: colors.ink),
             ),
@@ -123,7 +123,7 @@ class _Delta extends StatelessWidget {
 }
 
 /// Weekly mean mastery as one `rail` line with a soft area, 0-100 on the y
-/// axis, first and last week dated, and a dashed "Pass mark NN%" line when
+/// axis, first and last week dated, and a dashed "Quiz pass mark NN%" line when
 /// [passMark] is a valid 1-100 value. Static under reduced motion.
 class MasteryTrendChart extends StatelessWidget {
   const MasteryTrendChart({required this.points, this.passMark, super.key});
@@ -169,7 +169,19 @@ class MasteryTrendChart extends StatelessWidget {
               gridData: chart.grid,
               borderData: chart.border,
               titlesData: chart.titles(
-                left: const SideTitles(),
+                left: SideTitles(
+                  showTitles: true,
+                  interval: 50,
+                  reservedSize: labelHeight * 2 + AppSpace.s2,
+                  getTitlesWidget: (value, meta) => SideTitleWidget(
+                    meta: meta,
+                    fitInside: SideTitleFitInsideData.fromTitleMeta(
+                      meta,
+                      distanceFromEdge: 0,
+                    ),
+                    child: Text('${value.round()}', style: chart.axisLabel),
+                  ),
+                ),
                 bottom: SideTitles(
                   showTitles: true,
                   interval: maxX,

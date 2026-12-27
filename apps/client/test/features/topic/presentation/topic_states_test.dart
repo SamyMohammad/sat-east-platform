@@ -359,15 +359,15 @@ void main() {
       tester,
     ) async {
       await pumpTopic(tester, midwayTopic());
-      expect(find.text('2 videos \u00b7 18 min'), findsOneWidget);
-      expect(find.text('14 pages'), findsOneWidget);
+      expect(find.text('2 videos \u00b7 18 min'), findsNothing);
+      expect(find.text('14 pages'), findsNothing);
       expect(find.text('Done'), findsNWidgets(2));
       expect(find.text('Lesson 1'), findsNothing);
-      await tester.tap(find.text('2 videos \u00b7 18 min'));
+      await tester.tap(find.text('Video'));
       await tester.pumpAndSettle();
       expect(find.text('Lesson 1'), findsOneWidget);
       expect(find.text('Lesson 2'), findsOneWidget);
-      await tester.tap(find.text('2 videos \u00b7 18 min'));
+      await tester.tap(find.text('Video'));
       await tester.pumpAndSettle();
       expect(find.text('Lesson 1'), findsNothing);
     });
@@ -394,7 +394,7 @@ void main() {
         hasExpandedState: true,
         isExpanded: value,
       );
-      final row = find.text('2 videos \u00b7 18 min');
+      final row = find.text('Video');
       expect(tester.getSemantics(row), expanded(value: false));
       await tester.tap(row);
       await tester.pumpAndSettle();
@@ -406,11 +406,11 @@ void main() {
       tester,
     ) async {
       await pumpTopic(tester, midwayTopic(), reduceMotion: true);
-      await tester.tap(find.text('2 videos \u00b7 18 min'));
+      await tester.tap(find.text('Video'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Lesson 1'), findsOneWidget);
-      await tester.tap(find.text('2 videos \u00b7 18 min'));
+      await tester.tap(find.text('Video'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Lesson 1'), findsNothing);
@@ -419,7 +419,7 @@ void main() {
     testWidgets('a done row is at least 48px tall', (tester) async {
       await pumpTopic(tester, midwayTopic());
       final row = find.ancestor(
-        of: find.text('2 videos \u00b7 18 min'),
+        of: find.text('Video'),
         matching: find.byType(FocusRing),
       );
       expect(
@@ -464,7 +464,7 @@ void main() {
     ) async {
       final calls = TopicCalls();
       await pumpTopic(tester, buildTopic(), calls: calls);
-      await tester.tap(find.text('10 questions answered'));
+      await tester.tap(find.text('Practice'));
       await tester.pumpAndSettle();
       expect(find.text('Practice more'), findsOneWidget);
       // A reload moves practice back to the current step...
@@ -474,7 +474,7 @@ void main() {
       // ...and when it is done again its row starts closed.
       await pumpTopic(tester, buildTopic(), calls: calls);
       await tester.pumpAndSettle();
-      expect(find.text('10 questions answered'), findsOneWidget);
+      expect(find.text('10 questions answered'), findsNothing);
       expect(find.text('Practice more'), findsNothing);
     });
   });
@@ -523,6 +523,8 @@ void main() {
           practiceCount: 0,
         ),
       );
+      await tester.tap(find.text('Video'));
+      await tester.pumpAndSettle();
       expect(find.text('1 of 3 watched'), findsOneWidget);
     });
 
@@ -534,18 +536,35 @@ void main() {
           notes: const [TopicNote(assetId: 'n', title: 'H', pageCount: 1)],
         ),
       );
+      await tester.tap(find.text('Video'));
+      await tester.pumpAndSettle();
       expect(find.text('1 video \u00b7 10 min'), findsOneWidget);
+      await tester.tap(find.text('Video'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
       expect(find.text('1 page'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'H'),
+          matching: find.text('1 page'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('11 answered questions never read 11 of 10', (tester) async {
       await pumpTopic(tester, buildTopic(practiceCount: 11));
+      await tester.tap(find.text('Practice'));
+      await tester.pumpAndSettle();
       expect(find.text('11 questions answered'), findsOneWidget);
       expect(find.textContaining('11 of 10'), findsNothing);
     });
 
     testWidgets('one answered question is singular', (tester) async {
       await pumpTopic(tester, buildTopic(practiceCount: 1, practiceMin: 1));
+      await tester.tap(find.text('Practice'));
+      await tester.pumpAndSettle();
       expect(find.text('1 question answered'), findsOneWidget);
     });
 
@@ -724,6 +743,8 @@ void main() {
         find.text('Answer 6 more questions to finish this step.'),
         findsOneWidget,
       );
+      await tester.tap(find.text('Video'));
+      await tester.pumpAndSettle();
       expect(find.text('2 videos \u00b7 18 min'), findsOneWidget);
       expect(find.text('Finish practice first'), findsNWidgets(2));
     });

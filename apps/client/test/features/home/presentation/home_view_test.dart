@@ -159,17 +159,20 @@ void main() {
     ]) {
       final action = homeStepAction(QuizStep(quiz), 'topic-id');
       expect(action.opensTopic, opensTopic);
-      expect(action.button, opensTopic ? 'Open topic' : 'Continue');
+      expect(action.button, opensTopic ? 'Open topic' : 'Continue quiz');
     }
-    for (final step in <CurrentStep>[
-      _video,
-      const NotesStep(TopicNote(assetId: 'note-id', title: 'Notes')),
-      const PracticeStep(3, 5),
-      _homework,
+    for (final (step, label) in <(CurrentStep, String)>[
+      (_video, 'Continue video'),
+      (
+        const NotesStep(TopicNote(assetId: 'note-id', title: 'Notes')),
+        'Continue notes',
+      ),
+      (const PracticeStep(3, 5), 'Continue practice'),
+      (_homework, 'Continue homework'),
     ]) {
       final action = homeStepAction(step, 'topic-id');
       expect(action.opensTopic, isFalse);
-      expect(action.button, 'Continue');
+      expect(action.button, label);
     }
   });
   testWidgets('LRN-07: loading shows skeleton', (tester) async {
@@ -356,7 +359,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, HomeLoaded(_ready()));
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue homework'));
     await tester.pumpAndSettle();
     expect(
       find.text('route:/courses/topics/topic-id/homework'),
@@ -378,7 +381,7 @@ void main() {
     );
     expect(find.text('Homework is ready to start.'), findsOneWidget);
     expect(find.text('0 answered'), findsNothing);
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue homework'));
     await tester.pumpAndSettle();
     expect(
       find.text('route:/courses/topics/topic-id/homework'),
@@ -455,7 +458,7 @@ void main() {
     );
     expect(step, const VideoStep(unwatched));
     await _pump(tester, HomeLoaded(_ready(step: step)));
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Continue video'));
     await tester.pumpAndSettle();
     expect(
       find.text('route:/courses/topics/topic-id/video/video-2'),
@@ -466,7 +469,7 @@ void main() {
     testWidgets('LRN-07: $name copy and route', (tester) async {
       await _pump(tester, HomeLoaded(_ready(step: step)));
       expect(find.text(line), findsOneWidget);
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Continue ${suffix.split('/').first}'));
       await tester.pumpAndSettle();
       expect(
         find.text('route:/courses/topics/topic-id/$suffix'),
@@ -598,7 +601,7 @@ void main() {
       expect(find.textContaining('costs you most'), findsNothing);
       expect(find.text('Linear equations'), findsOneWidget);
       expect(find.text('9 of 40 topics passed'), findsOneWidget);
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Continue homework'));
       await tester.pumpAndSettle();
       expect(
         find.text('route:/courses/topics/topic-id/homework'),

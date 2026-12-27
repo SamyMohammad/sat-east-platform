@@ -60,10 +60,10 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 |---|--------|-------|
 | S-10 | Onboarding: profile + target test + test date | Sets access window |
 | S-11 | Device limit screen | List devices (last used, short device code), remove one; one sign-out button |
-| S-12 | Home | Continue card, next deadline-free step, streak, upcoming live session. Beta (LRN-07, 2026-11-02): greeting, continue card, course progress, expiry banner; no streak or live session yet |
+| S-12 | Home | Continue card with a step-specific action, next deadline-free step, streak, upcoming live session. Beta (LRN-07, 2026-11-02): greeting, continue card, course progress, expiry banner; no streak or live session yet |
 | S-13 | My courses | SAT / EST cards, access expiry |
-| S-14 | Course map | Units → topics, lock states, progress rings. Empty and error cards share the map reading column. |
-| S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, done steps collapse to one line, locked steps say what unlocks them; the shell header links back to Courses, and a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
+| S-14 | Course map | Units → topics, lock states, progress rings. The map initially reveals the current topic. The head links to the numbered topic beside progress, and the current card says Open topic. Empty and error cards share the map reading column. |
+| S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, finished steps use compact expandable rows while another step is current, and the current card is brought fully into view on first load when needed. Locked steps say what unlocks them. A visible topic refreshes when its quiz cooldown ends or when the app resumes after three minutes away. A failed automatic refresh keeps the topic visible, and a failed cooldown refresh retries with increasing delays. The shell header links back to Courses, and a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
 | S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark |
 | S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download |
 | S-18 | Practice setup | Subtopic + difficulty filters |
@@ -72,7 +72,7 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
 | S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and shows Back to topic. |
 | S-23 | Quiz failed → review set | Opened from the topic's Quiz step (Start / Continue review): the practice question flow on the missed skills, resumes at the first unanswered question, ends with a link back to the topic, which shows when the retake opens |
-| S-24 | Skills / analytics | Mastery bars, weak skills, trend |
+| S-24 | Skills / analytics | Weekly mastery out of 100 with a labelled quiz pass mark, and missed answers as a share of attempts. Topic rows and skills with a known topic open that topic; locked topics are never linked or offered for practice. Practice actions open practice when progress confirms access. On wide pages, Weekly mastery and All skills sit beside the main content, with Topics in two columns below. |
 | S-25 | Mistake notebook | Filter by topic/skill, re-attempt |
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |
 | S-27 | Mock hub | Mock list, plan, score history, log official score. A finished form shows "View report" (opens S-31) |

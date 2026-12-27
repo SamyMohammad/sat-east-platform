@@ -553,13 +553,13 @@ The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, 
 The landing hero's rising curve as a progress meter: solid to the fraction (`bandAccent` on the band, `rail` on a surface), dashed remainder, a dot at the fraction. It draws once from 0 to the fraction and renders the end state under reduced motion. The meaning goes in the `semanticLabel` ("9 of 40 topics passed") and in text beside it.
 
 ### Path rail (`PathRailDisc`, `PathRailLine`)
-The landing's method path for the course map: 40px discs on a 2px rail. Passed = navy disc, Baby Blue 2px ring, number in Domine. Current = surface disc, `rail` 2px ring plus a soft outer ring. Locked = `surface` disc with the lock icon (still icon + word in the row beside it). The rail is `line` and fills with `rail` to the passed fraction.
+The landing's method path for the course map: 40px discs on a 2px rail. Passed = navy disc, Baby Blue 2px ring, number in Domine. Current = surface disc, `rail` 2px ring plus a soft outer ring. Locked = `surface` disc with the lock icon (still icon + word in the row beside it). The rail is `line` and fills with `rail` to the passed fraction. While a topic step is current, finished steps use expandable rows with a 48px minimum touch target.
 
 ### Unlock celebration (`UnlockCelebration`)
 Quiet, no confetti: a hand-authored Lottie (axes, the rising curve drawing, a lock rising, its shackle opening) on the band, recoloured from the band tokens. It plays once (about 1.8s) and shows the final frame under reduced motion. Decorative, excluded from semantics; the text "<Topic> is open" carries the meaning.
 
 ### Charts (`AppChartTheme`)
-`fl_chart` styling comes from tokens only: grid `line`, axes `inkTertiary`, line and area `rail`, tooltips `raised`. Chart motion goes through `AppMotion.chartMotion`.
+`fl_chart` styling comes from tokens only: grid `line`, axes `inkTertiary`, line and area `rail`, tooltips `raised`. Chart motion goes through `AppMotion.chartMotion`. Weekly mastery shows 0, 50 and 100 on the left axis and labels the quiz pass mark. Missed-answer bars fill to each skill's share of missed attempts.
 
 ### Icons and illustration
 - Icons: Lucide only, through semantic names in `AppIcons` (`AppIcons.correct`, `AppIcons.hint`...). Add a name there; never use `Icons.*` or Lucide directly in features. Sizes: 18 (status), 20 (default, `iconSmall`), 32 (status icon).
