@@ -396,13 +396,20 @@ void main() {
         ),
       ).thenAnswer((_) async => AuthResponse(session: _session(_user())));
 
-      final result = await source.signIn(
+      // What sign-in returns depends on the profile role (teacher_role_test).
+      await source.signIn(
         email: 'a@b.co',
         password: 'pw',
         captchaToken: 'tok',
       );
 
-      expect(result, isA<Success<AppUser>>());
+      verify(
+        () => auth.signInWithPassword(
+          email: 'a@b.co',
+          password: 'pw',
+          captchaToken: 'tok',
+        ),
+      ).called(1);
     });
 
     test('P3-2: signUp passes the captcha token to GoTrue', () async {
