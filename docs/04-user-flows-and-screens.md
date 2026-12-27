@@ -53,27 +53,30 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 | S-04 | Legal: Terms, Privacy, Refund policy | Required by payment gateway |
 
 ### Student
+
+Section navigation uses the visible page. On native desktop, Back shortcuts work on subpages, and Ctrl+1 through Ctrl+5 switch sections while section navigation is shown. F5 and Ctrl+R refresh the visible Home, Courses, Topic, Skills, Mock Exams hub, or Profile page on native desktop. Page Up, Page Down, Home and End scroll the current page.
+
 | # | Screen | Notes |
 |---|--------|-------|
 | S-10 | Onboarding: profile + target test + test date | Sets access window |
 | S-11 | Device limit screen | List devices, remove one |
 | S-12 | Home | Continue card, next deadline-free step, streak, upcoming live session. Beta (LRN-07, 2026-11-02): greeting, continue card, course progress, expiry banner; no streak or live session yet |
 | S-13 | My courses | SAT / EST cards, access expiry |
-| S-14 | Course map | Units → topics, lock states, progress rings |
-| S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, done steps collapse to one line, locked steps say what unlocks them; a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
+| S-14 | Course map | Units → topics, lock states, progress rings. Empty and error cards share the map reading column. |
+| S-15 | Topic page | One path of up to 5 steps (Video, Notes, Practice, Homework, Quiz): the current step is the open card with the only primary action, done steps collapse to one line, locked steps say what unlocks them; the shell header links back to Courses, and a passed topic links to the next one (spec `superpowers/specs/2026-12-19-topic-page-redesign-design.md`) |
 | S-16 | Video player | Encrypted HLS player (DRM later), chapters, moving watermark |
 | S-17 | Notes viewer | Paged PDF viewer (identity stamped into the file by the server), no download |
 | S-18 | Practice setup | Subtopic + difficulty filters |
 | S-19 | Question player (practice mode) | Immediate feedback, hint, explanation, Ask AI |
 | S-20 | Homework player | Navigator, autosave, submit confirm |
 | S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
-| S-22 | Quiz player | Timer, no feedback, spiral questions |
+| S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and shows Back to topic. |
 | S-23 | Quiz failed → review set | Opened from the topic's Quiz step (Start / Continue review): the practice question flow on the missed skills, resumes at the first unanswered question, ends with a link back to the topic, which shows when the retake opens |
 | S-24 | Skills / analytics | Mastery bars, weak skills, trend |
 | S-25 | Mistake notebook | Filter by topic/skill, re-attempt |
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |
 | S-27 | Mock hub | Mock list, plan, score history, log official score. A finished form shows "View report" (opens S-31) |
-| S-28 | Mock pre-exam | Rules, tools tour |
+| S-28 | Mock pre-exam | Rules, tools tour, Back to Mock Exams in the shell header. |
 | S-29 | **Exam screen (Bluebook-style)** | See 08 §4. Built (MCK-01): `/mock-exams/run/:groupId`, shared `QuestionView`, review page, reference sheet, leave guard |
 | S-30 | Module break / transition | Built (MCK-01): gap view with server-synced countdown |
 | S-31 | Mock score report | Range, domains, time analysis, drill set CTA. Basic report built (MCK-04) on the run route `/mock-exams/run/:groupId`, also reopened from the hub: range, route, per module, per domain and per skill, then every question wrong-first with key and explanation; time chart, marked list and drill set still open |

@@ -18,6 +18,7 @@ import 'package:sat_east_client/features/home/presentation/widgets/home_greeting
 import 'package:sat_east_client/features/home/presentation/widgets/home_hero.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_ledger.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_message_card.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 
@@ -53,6 +54,8 @@ class HomeView extends StatelessWidget {
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: SingleChildScrollView(
+        primary: true,
+        padding: pageGutters(context),
         child: BlocBuilder<HomeCubit, HomeState>(
           builder: (context, state) => switch (state) {
             HomeLoading() => const _Narrow(child: AppSkeleton()),

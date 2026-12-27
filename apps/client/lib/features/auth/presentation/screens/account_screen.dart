@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
+import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
@@ -22,6 +23,7 @@ import 'package:sat_east_client/features/auth/presentation/widgets/account_devic
 import 'package:sat_east_client/features/auth/presentation/widgets/account_password_form.dart';
 import 'package:sat_east_client/features/payments/presentation/payments_copy.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
@@ -66,118 +68,142 @@ class AccountView extends StatelessWidget {
   final bool enablePurchase;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
+  Widget build(BuildContext context) {
+    final gutters = pageGutters(context, horizontalOnly: true);
+    Widget readingColumn(Widget child) => Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
+        child: child,
+      ),
+    );
+
+    return RouteRefreshListener(
+      location: AppRoutes.profile,
+      refreshOnReveal: false,
+      onRefresh: () => unawaited(context.read<AccountCubit>().load()),
       child: Column(
         children: [
-          const _AppearanceControl(),
+          Padding(
+            padding: gutters,
+            child: readingColumn(const _AppearanceControl()),
+          ),
           Expanded(
-            child: BlocBuilder<AccountCubit, AccountState>(
-              builder: (context, state) => switch (state) {
-                AccountLoading() => const Padding(
-                  padding: EdgeInsets.all(AppSpace.s4),
-                  child: AppSkeleton(),
+            child: SingleChildScrollView(
+              primary: true,
+              padding: gutters,
+              child: readingColumn(
+                BlocBuilder<AccountCubit, AccountState>(
+                  builder: (context, state) => switch (state) {
+                    AccountLoading() => const Padding(
+                      padding: EdgeInsets.all(AppSpace.s4),
+                      child: AppSkeleton(),
+                    ),
+                    AccountError(:final error) => ErrorRetry(
+                      title: 'Could not load your account',
+                      message: authErrorCopy(error.code),
+                      onRetry: () =>
+                          unawaited(context.read<AccountCubit>().load()),
+                    ),
+                    AccountLoaded() => Padding(
+                      padding: const EdgeInsets.all(AppSpace.s4),
+                      child: _loaded(context, state),
+                    ),
+                  },
                 ),
-                AccountError(:final error) => ErrorRetry(
-                  title: 'Could not load your account',
-                  message: authErrorCopy(error.code),
-                  onRetry: () => unawaited(context.read<AccountCubit>().load()),
-                ),
-                AccountLoaded() => _loaded(context, state),
-              },
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(AppSpace.s4),
-            child: LoadingButton(
-              label: 'Sign out',
-              expanded: true,
-              variant: AppButtonVariant.secondary,
-              onPressed: () => unawaited(context.read<AuthCubit>().signOut()),
+            padding: gutters,
+            child: readingColumn(
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.s4),
+                child: LoadingButton(
+                  label: 'Sign out',
+                  expanded: true,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () =>
+                      unawaited(context.read<AuthCubit>().signOut()),
+                ),
+              ),
             ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 
-  Widget _loaded(BuildContext context, AccountLoaded state) =>
-      SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpace.s4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s5,
-          children: [
-            Text(
-              'My account',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            BlocSelector<AuthCubit, AuthState, bool>(
-              selector: (state) =>
-                  !(accessApp ?? Env.isAccessApp) &&
-                  state is AuthSignedIn &&
-                  state.user.isTeacher,
-              builder: (context, isTeacher) => isTeacher
-                  ? ListTile(
-                      leading: const Icon(AppIcons.teacher),
-                      title: const Text('Teacher area'),
-                      trailing: const Icon(AppIcons.next),
-                      onTap: () => context.go(AppRoutes.teacher),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            // Purchase UI never shows in the access app, even with the flag
-            // on: the router drops `/orders` there (ADR-006).
-            if (enablePurchase && !(accessApp ?? Env.isAccessApp))
-              ListTile(
-                leading: const Icon(AppIcons.courses),
-                title: const Text(PaymentsCopy.ordersTitle),
+  Widget _loaded(BuildContext context, AccountLoaded state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.s5,
+    children: [
+      Text(
+        'My account',
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      BlocSelector<AuthCubit, AuthState, bool>(
+        selector: (state) =>
+            !(accessApp ?? Env.isAccessApp) &&
+            state is AuthSignedIn &&
+            state.user.isTeacher,
+        builder: (context, isTeacher) => isTeacher
+            ? ListTile(
+                leading: const Icon(AppIcons.teacher),
+                title: const Text('Teacher area'),
                 trailing: const Icon(AppIcons.next),
-                onTap: () => context.go(AppRoutes.orders),
-              ),
-            Text('Profile', style: Theme.of(context).textTheme.titleLarge),
-            Text(
-              state.profile.fullName,
-              textDirection: TextDirection.ltr,
-            ),
-            Text(state.profile.email),
-            const Text('Contact your teacher to change your name.'),
-            if (state.enrollments.isNotEmpty)
-              AccountCourses(enrollments: state.enrollments),
-            if (state.error case final error?)
-              AppBanner(
-                message: error.code == ErrorCodes.deviceLimit
-                    ? 'No changes left this month'
-                    : authErrorCopy(error.code),
-                kind: AppBannerKind.error,
-              ),
-            const AccountPasswordForm(),
-            AccountDevices(
-              devices: state.devices,
-              changesLeft: state.changesLeft,
-              busy: state.busy,
-              now: (now ?? DateTime.now)(),
-            ),
-            if (windowsApp ?? Env.isWindowsApp)
-              ListTile(
-                leading: const Icon(AppIcons.info),
-                title: const Text('Open-source licences'),
-                trailing: const Icon(AppIcons.next),
-                onTap: () => context.go(AppRoutes.licenses),
-              ),
-            if (deletion case final section?)
-              BlocSelector<AuthCubit, AuthState, bool>(
-                selector: (state) =>
-                    state is AuthSignedIn &&
-                    state.user.role == UserRole.student,
-                builder: (context, isStudent) =>
-                    isStudent ? section : const SizedBox.shrink(),
-              ),
-          ],
+                onTap: () => context.go(AppRoutes.teacher),
+              )
+            : const SizedBox.shrink(),
+      ),
+      // Purchase UI never shows in the access app, even with the flag
+      // on: the router drops `/orders` there (ADR-006).
+      if (enablePurchase && !(accessApp ?? Env.isAccessApp))
+        ListTile(
+          leading: const Icon(AppIcons.courses),
+          title: const Text(PaymentsCopy.ordersTitle),
+          trailing: const Icon(AppIcons.next),
+          onTap: () => context.go(AppRoutes.orders),
         ),
-      );
+      Text('Profile', style: Theme.of(context).textTheme.titleLarge),
+      Text(
+        state.profile.fullName,
+        textDirection: TextDirection.ltr,
+      ),
+      Text(state.profile.email),
+      const Text('Contact your teacher to change your name.'),
+      if (state.enrollments.isNotEmpty)
+        AccountCourses(enrollments: state.enrollments),
+      if (state.error case final error?)
+        AppBanner(
+          message: error.code == ErrorCodes.deviceLimit
+              ? 'No changes left this month'
+              : authErrorCopy(error.code),
+          kind: AppBannerKind.error,
+        ),
+      const AccountPasswordForm(),
+      AccountDevices(
+        devices: state.devices,
+        changesLeft: state.changesLeft,
+        busy: state.busy,
+        now: (now ?? DateTime.now)(),
+      ),
+      if (windowsApp ?? Env.isWindowsApp)
+        ListTile(
+          leading: const Icon(AppIcons.info),
+          title: const Text('Open-source licences'),
+          trailing: const Icon(AppIcons.next),
+          onTap: () => context.go(AppRoutes.licenses),
+        ),
+      if (deletion case final section?)
+        BlocSelector<AuthCubit, AuthState, bool>(
+          selector: (state) =>
+              state is AuthSignedIn && state.user.role == UserRole.student,
+          builder: (context, isStudent) =>
+              isStudent ? section : const SizedBox.shrink(),
+        ),
+    ],
+  );
 }
 
 class _AppearanceControl extends StatelessWidget {

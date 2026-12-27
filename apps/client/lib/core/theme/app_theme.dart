@@ -55,7 +55,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: colors.background,
       canvasColor: colors.background,
       shadowColor: colors.shadow,
-      focusColor: colors.brandLine,
+      focusColor: colors.brandLine.withValues(alpha: AppOpacity.focusWash),
       splashFactory: NoSplash.splashFactory,
       extensions: [colors],
       dividerTheme: DividerThemeData(

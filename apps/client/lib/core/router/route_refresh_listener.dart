@@ -1,6 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:go_router/go_router.dart';
+
+import 'package:sat_east_client/core/env/env.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
+import 'package:sat_east_client/core/router/student_shortcuts.dart';
 
 /// Refreshes retained route content when its page becomes the visible leaf.
 class RouteRefreshListener extends StatefulWidget {
@@ -10,12 +15,14 @@ class RouteRefreshListener extends StatefulWidget {
     required this.child,
     super.key,
     this.refreshOnReselect = false,
+    this.refreshOnReveal = true,
   });
 
   final String location;
   final VoidCallback onRefresh;
   final Widget child;
   final bool refreshOnReselect;
+  final bool refreshOnReveal;
 
   @override
   State<RouteRefreshListener> createState() => _RouteRefreshListenerState();
@@ -25,6 +32,16 @@ class _RouteRefreshListenerState extends State<RouteRefreshListener> {
   GoRouter? _router;
   bool _visible = false;
   bool _refreshScheduled = false;
+
+  late final bool _desktopShortcuts = Env.isNativeDesktop;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_desktopShortcuts) {
+      FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -39,13 +56,28 @@ class _RouteRefreshListenerState extends State<RouteRefreshListener> {
   }
 
   // The delegate leaf includes pushed pages, unlike the reported URL.
-  bool get _isVisible =>
-      _router?.routerDelegate.currentConfiguration.last.matchedLocation ==
-      widget.location;
+  bool get _isVisible => visibleLeafPath(_router) == widget.location;
+
+  KeyEventResult _onKey(KeyEvent event) {
+    final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyDownEvent &&
+        (key == LogicalKeyboardKey.f5 ||
+            (key == LogicalKeyboardKey.keyR && keyboard.isControlPressed)) &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        _isVisible &&
+        StudentPage.acceptsInput(context)) {
+      widget.onRefresh();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
 
   void _routeChanged() {
     final visible = _isVisible;
-    if (visible && !_visible) _scheduleRefresh();
+    if (widget.refreshOnReveal && visible && !_visible) _scheduleRefresh();
     _visible = visible;
   }
 
@@ -74,6 +106,9 @@ class _RouteRefreshListenerState extends State<RouteRefreshListener> {
 
   @override
   void dispose() {
+    if (_desktopShortcuts) {
+      FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    }
     _removeListeners();
     super.dispose();
   }

@@ -23,6 +23,7 @@ import 'package:sat_east_client/features/video/presentation/video_copy.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/video_controls.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/protected_content.dart';
@@ -202,7 +203,10 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                           previous.playback != next.playback)),
               builder: (context, state) => switch (state) {
                 VideoPlayerError(:final code) => SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpace.s4),
+                  primary: true,
+                  padding:
+                      pageGutters(context, horizontalOnly: true) +
+                      const EdgeInsets.all(AppSpace.s4),
                   child: ErrorRetry(
                     title: VideoCopy.error(code),
                     message: '',
@@ -212,8 +216,10 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
                   ),
                 ),
                 VideoPlayerReady(fullscreen: true) => const SizedBox.expand(),
-                VideoPlayerReady() ||
-                VideoPlayerLoading() => _player(context, fullscreen: false),
+                VideoPlayerReady() || VideoPlayerLoading() => Padding(
+                  padding: pageGutters(context, horizontalOnly: true),
+                  child: _player(context, fullscreen: false),
+                ),
               },
             ),
           ),

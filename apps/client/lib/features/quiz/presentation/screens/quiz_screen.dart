@@ -12,7 +12,7 @@ import 'package:sat_east_client/features/quiz/presentation/quiz_copy.dart';
 import 'package:sat_east_client/features/quiz/presentation/quiz_result_args.dart';
 import 'package:sat_east_client/features/quiz/presentation/widgets/quiz_notices.dart';
 import 'package:sat_east_client/features/quiz/presentation/widgets/quiz_question.dart';
-import 'package:sat_east_client/features/quiz/presentation/widgets/quiz_status_content.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_reading_scroll.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/question_view/quiz_time_up_dialog.dart';
@@ -97,10 +97,10 @@ class _QuizViewState extends State<QuizView> {
             next is! QuizSubmitted &&
             (previous.runtimeType != next.runtimeType || next is QuizFailed),
         builder: (context, state) => switch (state) {
-          QuizLoading() || QuizSubmitted() => const QuizStatusContent(
+          QuizLoading() || QuizSubmitted() => const ShellReadingScroll(
             child: AppSkeleton(),
           ),
-          QuizFailed(:final error) => QuizStatusContent(
+          QuizFailed(:final error) => ShellReadingScroll(
             child: EmptyState(
               title: QuizCopy.errorTitle(error.code),
               message: QuizCopy.errorBody(error.code),

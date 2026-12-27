@@ -32,9 +32,11 @@ class QuestionBody extends StatelessWidget {
     this.onMark,
     this.figureBuilder,
     this.showInlineFeedback = false,
+    this.gutters = EdgeInsets.zero,
   });
 
   final bool showInlineFeedback;
+  final EdgeInsets gutters;
   final QuestionData question;
   final QuestionViewMode mode;
   final AnswerState answer;
@@ -146,6 +148,7 @@ class QuestionBody extends StatelessWidget {
     );
 
     return _QuestionScroll(
+      gutters: gutters,
       questionId: question.id,
       layout: layout,
       child: Align(
@@ -186,11 +189,13 @@ class QuestionBody extends StatelessWidget {
 class _QuestionScroll extends StatelessWidget {
   const _QuestionScroll({
     required this.questionId,
+    required this.gutters,
     required this.layout,
     required this.child,
   });
 
   final String questionId;
+  final EdgeInsets gutters;
   final AppLayout layout;
   final Widget child;
 
@@ -199,12 +204,15 @@ class _QuestionScroll extends StatelessWidget {
     final compact = layout == AppLayout.compact;
     return SingleChildScrollView(
       key: ValueKey(questionId),
-      padding: EdgeInsets.fromLTRB(
-        compact ? AppSpace.s5 : AppSpace.s6,
-        compact ? AppSpace.s4 : AppSpace.s12,
-        compact ? AppSpace.s5 : AppSpace.s6,
-        AppSpace.s8 + PracticeQuestionLayout.bottomInsetOf(context),
-      ),
+      primary: true,
+      padding:
+          gutters +
+          EdgeInsets.fromLTRB(
+            compact ? AppSpace.s5 : AppSpace.s6,
+            compact ? AppSpace.s4 : AppSpace.s12,
+            compact ? AppSpace.s5 : AppSpace.s6,
+            AppSpace.s8 + PracticeQuestionLayout.bottomInsetOf(context),
+          ),
       child: child,
     );
   }

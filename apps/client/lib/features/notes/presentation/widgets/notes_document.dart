@@ -23,6 +23,7 @@ Widget buildNotesDocument(
   sourceName: sourceName,
   params: PdfViewerParams(
     margin: AppSpace.s4,
+    keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
     backgroundColor: context.appColors.background,
     pageDropShadow: null,
     pagePaintCallbacks: [

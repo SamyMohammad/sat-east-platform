@@ -10,11 +10,13 @@ class FocusRing extends StatelessWidget {
     required this.borderRadius,
     required this.child,
     super.key,
+    this.inset = 0,
   });
 
   final bool visible;
   final double borderRadius;
   final Widget child;
+  final double inset;
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +25,7 @@ class FocusRing extends StatelessWidget {
           ? FocusRingPainter(
               color: context.appColors.brandLine,
               borderRadius: borderRadius,
+              inset: inset,
             )
           : null,
       child: child,
@@ -31,9 +34,14 @@ class FocusRing extends StatelessWidget {
 }
 
 class FocusRingPainter extends CustomPainter {
-  const FocusRingPainter({required this.color, required this.borderRadius});
+  const FocusRingPainter({
+    required this.color,
+    required this.borderRadius,
+    this.inset = 0,
+  });
 
   final Color color;
+  final double inset;
   final double borderRadius;
 
   static const double _outset = AppStroke.focusGap + AppStroke.focusRing / 2;
@@ -45,7 +53,7 @@ class FocusRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        ringRect(size),
+        ringRect(size).deflate(inset),
         Radius.circular(borderRadius + _outset),
       ),
       Paint()
@@ -57,5 +65,36 @@ class FocusRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FocusRingPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.borderRadius != borderRadius;
+      oldDelegate.color != color ||
+      oldDelegate.borderRadius != borderRadius ||
+      oldDelegate.inset != inset;
+}
+
+/// Draws a ring for an existing interactive descendant without adding a stop.
+class FocusRingScope extends StatefulWidget {
+  const FocusRingScope({required this.child, this.inset = 0, super.key});
+
+  final Widget child;
+  final double inset;
+
+  @override
+  State<FocusRingScope> createState() => _FocusRingScopeState();
+}
+
+class _FocusRingScopeState extends State<FocusRingScope> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onFocusChange: (focused) => setState(() => _focused = focused),
+    child: FocusRing(
+      visible: _focused,
+      borderRadius: AppRadius.control,
+      inset: widget.inset,
+      child: widget.child,
+    ),
+  );
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sat_east_client/core/router/shell_chrome.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/app_shell_destination.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/shell_header.dart';
@@ -11,6 +12,8 @@ class AppShell extends StatefulWidget {
     required this.onDestinationSelected,
     super.key,
     this.onNotifications,
+    this.chrome = const ShellChrome(),
+    this.onBack,
   }) : assert(
          selectedIndex >= 0 &&
              selectedIndex < AppShellDestination.destinationCount,
@@ -18,6 +21,8 @@ class AppShell extends StatefulWidget {
        );
 
   final Widget child;
+  final ShellChrome chrome;
+  final VoidCallback? onBack;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
   final VoidCallback? onNotifications;
@@ -54,14 +59,9 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final layout = AppLayout.forWidth(MediaQuery.sizeOf(context).width);
     final compact = layout == AppLayout.compact;
-    final margin = switch (layout) {
-      AppLayout.compact => AppSpace.s4,
-      AppLayout.medium => AppSpace.s6,
-      AppLayout.expanded => AppSpace.s8,
-    };
     return Scaffold(
       body: SafeArea(
-        bottom: !compact,
+        bottom: !compact || !widget.chrome.showNavigation,
         child: FocusTraversalGroup(
           policy: OrderedTraversalPolicy(),
           child: Stack(
@@ -71,7 +71,7 @@ class _AppShellState extends State<AppShell> {
                   Expanded(
                     child: Row(
                       children: [
-                        if (!compact)
+                        if (!compact && widget.chrome.showNavigation)
                           _ordered(
                             1,
                             // The expanded sidebar draws its own right border.
@@ -94,24 +94,24 @@ class _AppShellState extends State<AppShell> {
                           key: const ValueKey('shell-content'),
                           child: Column(
                             children: [
-                              _ordered(
-                                2,
-                                ShellHeader(
-                                  layout: layout,
-                                  destination: AppShellDestination
-                                      .values[widget.selectedIndex],
-                                  onNotifications: widget.onNotifications,
+                              if (widget.chrome.showHeader)
+                                _ordered(
+                                  2,
+                                  ShellHeader(
+                                    layout: layout,
+                                    destination: AppShellDestination
+                                        .values[widget.selectedIndex],
+                                    onNotifications: widget.onNotifications,
+                                    backLabel: widget.chrome.back?.label,
+                                    onBack: widget.onBack,
+                                  ),
                                 ),
-                              ),
                               Expanded(
                                 child: _ordered(
                                   3,
                                   Focus(
                                     focusNode: _contentFocus,
-                                    child: Padding(
-                                      padding: EdgeInsets.all(margin),
-                                      child: widget.child,
-                                    ),
+                                    child: widget.child,
                                   ),
                                 ),
                               ),
@@ -121,7 +121,8 @@ class _AppShellState extends State<AppShell> {
                       ],
                     ),
                   ),
-                  if (compact) _ordered(1, _navigation(layout)),
+                  if (compact && widget.chrome.showNavigation)
+                    _ordered(1, _navigation(layout)),
                 ],
               ),
               PositionedDirectional(

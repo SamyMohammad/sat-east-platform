@@ -159,7 +159,7 @@ void main() {
           expect(_path(router), AppRoutes.licenses);
           expect(find.byType(LicensePage), findsOneWidget);
 
-          await tester.tap(find.byType(BackButton));
+          await tester.tap(find.byTooltip('Back to Profile'));
           await _settle(tester);
 
           expect(_path(router), AppRoutes.profile);

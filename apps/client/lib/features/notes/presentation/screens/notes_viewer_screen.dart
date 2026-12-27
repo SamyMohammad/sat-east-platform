@@ -14,6 +14,7 @@ import 'package:sat_east_client/features/notes/presentation/cubit/notes_viewer_s
 import 'package:sat_east_client/features/notes/presentation/notes_copy.dart';
 import 'package:sat_east_client/features/notes/presentation/widgets/notes_document.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/protected_content.dart';
@@ -73,7 +74,10 @@ class _NotesViewerScreenState extends State<NotesViewerScreen> {
             child: AppSkeleton(),
           ),
           NotesViewerFailed(:final error) => SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpace.s4),
+            primary: true,
+            padding:
+                pageGutters(context, horizontalOnly: true) +
+                const EdgeInsets.all(AppSpace.s4),
             child: ErrorRetry(
               title: notesErrorCopy(error.code),
               message: '',
@@ -118,11 +122,15 @@ class _ReadyNotes extends StatelessWidget {
       ),
       Expanded(
         child: ProtectedContent(
-          child: BlocSelector<NotesViewerCubit, NotesViewerState, Uint8List?>(
-            selector: (state) => state is NotesViewerReady ? state.bytes : null,
-            builder: (context, bytes) => bytes == null
-                ? const SizedBox.shrink()
-                : documentBuilder(context, bytes),
+          child: Padding(
+            padding: pageGutters(context, horizontalOnly: true),
+            child: BlocSelector<NotesViewerCubit, NotesViewerState, Uint8List?>(
+              selector: (state) =>
+                  state is NotesViewerReady ? state.bytes : null,
+              builder: (context, bytes) => bytes == null
+                  ? const SizedBox.shrink()
+                  : documentBuilder(context, bytes),
+            ),
           ),
         ),
       ),

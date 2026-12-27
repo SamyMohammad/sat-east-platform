@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:sat_east_client/core/router/student_page.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:sat_east_client/shared/widgets/question_view/answer_state.dart';
@@ -92,7 +94,13 @@ class QuestionView extends StatelessWidget {
       watermark: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final layout = AppLayout.forWidth(constraints.maxWidth);
+          final gutters = StudentPage.isInScope(context)
+              ? pageGutters(context, horizontalOnly: true)
+              : EdgeInsets.zero;
+          final layout = AppLayout.forWidth(
+            constraints.maxWidth - gutters.horizontal,
+          );
+          Widget fixed(Widget child) => Padding(padding: gutters, child: child);
           return QuestionShortcuts(
             labels: switch (question.kind) {
               McqKind(:final choices) => [for (final c in choices) c.label],
@@ -106,17 +114,17 @@ class QuestionView extends StatelessWidget {
             onNext: mode.forwardAction(onNext),
             child: Column(
               children: [
-                if (showNavigation) _header(context, layout),
+                if (showNavigation) fixed(_header(context, layout)),
                 if (mode is PracticeMode && showNavigation)
                   Expanded(
                     child: PracticeQuestionLayout(
-                      body: _animatedBody(context, layout),
-                      dock: _footer(context, layout),
+                      body: _animatedBody(context, layout, gutters),
+                      dock: fixed(_footer(context, layout)),
                     ),
                   )
                 else ...[
-                  Expanded(child: _animatedBody(context, layout)),
-                  if (showNavigation) _footer(context, layout),
+                  Expanded(child: _animatedBody(context, layout, gutters)),
+                  if (showNavigation) fixed(_footer(context, layout)),
                 ],
               ],
             ),
@@ -129,27 +137,18 @@ class QuestionView extends StatelessWidget {
   Widget _animatedBody(
     BuildContext context,
     AppLayout layout,
-  ) => AnimatedSwitcher(
+    EdgeInsets gutters,
+  ) => _QuestionBodyTransition(
+    questionId: question.id,
     duration: AppMotion.resolve(context, AppMotion.enter),
-    switchInCurve: AppMotion.emphasized,
-    switchOutCurve: AppMotion.standard,
-    layoutBuilder: (current, previous) => current ?? const SizedBox.shrink(),
-    transitionBuilder: (child, animation) => FadeTransition(
-      opacity: animation,
-      child: SlideTransition(
-        position: animation.drive(
-          Tween(begin: const Offset(0.06, 0), end: Offset.zero),
-        ),
-        child: child,
-      ),
-    ),
     child: KeyedSubtree(
       key: ValueKey(question.id),
-      child: _bodyWithPanel(layout),
+      child: _bodyWithPanel(layout, gutters),
     ),
   );
 
-  Widget _bodyWithPanel(AppLayout layout) {
+  Widget _bodyWithPanel(AppLayout layout, EdgeInsets gutters) {
+    final hasPanel = mode is HomeworkMode && layout != AppLayout.compact;
     final body = _withReport(
       QuestionBody(
         question: question,
@@ -163,8 +162,10 @@ class QuestionView extends StatelessWidget {
         onMark: onMark,
         figureBuilder: figureBuilder,
         showInlineFeedback: !showNavigation,
+        gutters: hasPanel ? EdgeInsets.only(left: gutters.left) : gutters,
       ),
       layout,
+      gutters,
     );
     if (mode case HomeworkMode(
       :final title,
@@ -177,14 +178,17 @@ class QuestionView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: body),
-          HomeworkNavigatorPanel(
-            title: title,
-            total: total,
-            index: index,
-            answered: answered,
-            marked: marked,
-            onJumpTo: onJumpTo,
-            onSubmit: onSubmit,
+          Padding(
+            padding: EdgeInsets.only(right: gutters.right),
+            child: HomeworkNavigatorPanel(
+              title: title,
+              total: total,
+              index: index,
+              answered: answered,
+              marked: marked,
+              onJumpTo: onJumpTo,
+              onSubmit: onSubmit,
+            ),
           ),
         ],
       );
@@ -192,7 +196,7 @@ class QuestionView extends StatelessWidget {
     return body;
   }
 
-  Widget _withReport(Widget body, AppLayout layout) {
+  Widget _withReport(Widget body, AppLayout layout, EdgeInsets gutters) {
     final report = onReport;
     if (report == null) return body;
     return Builder(
@@ -200,12 +204,14 @@ class QuestionView extends StatelessWidget {
         children: [
           Expanded(child: body),
           Padding(
-            padding: EdgeInsets.fromLTRB(
-              layout == AppLayout.compact ? AppSpace.s4 : AppSpace.s8,
-              0,
-              layout == AppLayout.compact ? AppSpace.s4 : AppSpace.s8,
-              PracticeQuestionLayout.bottomInsetOf(context),
-            ),
+            padding:
+                gutters +
+                EdgeInsets.fromLTRB(
+                  layout == AppLayout.compact ? AppSpace.s4 : AppSpace.s8,
+                  0,
+                  layout == AppLayout.compact ? AppSpace.s4 : AppSpace.s8,
+                  PracticeQuestionLayout.bottomInsetOf(context),
+                ),
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
@@ -537,4 +543,58 @@ class _NavigatorFooterButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Keeps only the current question mounted while its body animates in.
+class _QuestionBodyTransition extends StatefulWidget {
+  const _QuestionBodyTransition({
+    required this.questionId,
+    required this.duration,
+    required this.child,
+  });
+
+  final String questionId;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  State<_QuestionBodyTransition> createState() =>
+      _QuestionBodyTransitionState();
+}
+
+class _QuestionBodyTransitionState extends State<_QuestionBodyTransition>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: 1,
+  );
+  late final Animation<double> _opacity = _controller.drive(
+    CurveTween(curve: AppMotion.emphasized),
+  );
+  late final Animation<Offset> _offset = _opacity.drive(
+    Tween(begin: const Offset(0.06, 0), end: Offset.zero),
+  );
+
+  @override
+  void didUpdateWidget(_QuestionBodyTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+    if (widget.duration == Duration.zero) {
+      _controller.value = 1;
+    } else if (oldWidget.questionId != widget.questionId) {
+      unawaited(_controller.forward(from: 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _opacity,
+    child: SlideTransition(position: _offset, child: widget.child),
+  );
 }

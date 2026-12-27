@@ -51,15 +51,23 @@ class MockHubView extends StatelessWidget {
             AppSkeleton(label: 'Loading mock exams'),
           ],
         ),
-        MockHubNoCourse() => const EmptyState(
-          title: MockCopy.noCourseTitle,
-          message: MockCopy.noCourseMessage,
-          icon: AppIcons.mockExams,
+        MockHubNoCourse() => const MockPageColumn(
+          children: [
+            EmptyState(
+              title: MockCopy.noCourseTitle,
+              message: MockCopy.noCourseMessage,
+              icon: AppIcons.mockExams,
+            ),
+          ],
         ),
-        MockHubFailed(:final error) => ErrorRetry(
-          title: MockCopy.errorTitle(error.code),
-          message: MockCopy.errorBody(error.code),
-          onRetry: () => unawaited(context.read<MockHubCubit>().retry()),
+        MockHubFailed(:final error) => MockPageColumn(
+          children: [
+            ErrorRetry(
+              title: MockCopy.errorTitle(error.code),
+              message: MockCopy.errorBody(error.code),
+              onRetry: () => unawaited(context.read<MockHubCubit>().retry()),
+            ),
+          ],
         ),
         MockHubLoaded() => _Loaded(state: state),
       },

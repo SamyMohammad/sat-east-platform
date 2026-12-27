@@ -9,6 +9,8 @@ import 'package:sat_east_client/core/presentation/learning_copy.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/shell_reading_scroll.dart';
 import 'package:sat_east_client/shared/widgets/loading_button.dart';
 import 'package:sat_east_client/shared/widgets/skill_breakdown.dart';
 
@@ -17,7 +19,6 @@ import '../quiz_copy.dart';
 import '../widgets/quiz_pass_band.dart';
 import '../widgets/quiz_result_score.dart';
 import '../widgets/quiz_skill_tip.dart';
-import '../widgets/quiz_status_content.dart';
 
 class QuizResultScreen extends StatelessWidget {
   const QuizResultScreen({
@@ -43,8 +44,9 @@ class QuizResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!report.passed) {
       return SafeArea(
-        child: QuizStatusContent(
+        child: ShellReadingScroll(
           maxWidth: 560,
+          horizontalOnly: false,
           alignment: Alignment.center,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,6 +65,8 @@ class QuizResultScreen extends StatelessWidget {
     }
     return SafeArea(
       child: SingleChildScrollView(
+        primary: true,
+        padding: pageGutters(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

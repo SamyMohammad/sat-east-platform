@@ -1,12 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/app_shell_destination.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/shell_bottom_navigation.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/shell_header.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/shell_navigation_metrics.dart';
+import 'package:sat_east_client/shared/widgets/focus_ring.dart';
 
 class ShellNavigation extends StatelessWidget {
   const ShellNavigation({
@@ -69,11 +71,29 @@ class ShellNavigation extends StatelessWidget {
         destinations: [
           for (final destination in AppShellDestination.values)
             NavigationRailDestination(
-              icon: Icon(destination.icon),
-              selectedIcon: Icon(destination.selectedIcon),
-              label: SizedBox(
-                width: width - AppSpace.s4,
-                child: Text(destination.label, textAlign: TextAlign.center),
+              icon: _DestinationTooltip(
+                destination: destination,
+                child: Icon(destination.icon),
+              ),
+              selectedIcon: _DestinationTooltip(
+                destination: destination,
+                child: Icon(destination.selectedIcon),
+              ),
+              label: Builder(
+                builder: (context) => _DestinationTooltip(
+                  destination: destination,
+                  child: FocusRing(
+                    visible: Focus.maybeOf(context)?.hasFocus ?? false,
+                    borderRadius: AppRadius.control,
+                    child: SizedBox(
+                      width: width - AppSpace.s4,
+                      child: Text(
+                        destination.label,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
@@ -128,7 +148,7 @@ class ShellNavigation extends StatelessWidget {
             onDestinationSelected: onDestinationSelected,
             backgroundColor: context.appColors.surface,
             elevation: 0,
-            indicatorColor: context.appColors.raised,
+            indicatorColor: context.appColors.brandWash,
             // No border: the M3 indicator scales in from the centre, and a
             // border makes that frame read as a stray box.
             indicatorShape: _indicator,
@@ -137,7 +157,8 @@ class ShellNavigation extends StatelessWidget {
               const Divider(),
               const SizedBox(height: AppSpace.s3),
               for (final destination in AppShellDestination.values)
-                NavigationDrawerDestination(
+                _ShellDrawerDestination(
+                  destination: destination,
                   icon: Icon(
                     destination.icon,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -157,4 +178,41 @@ class ShellNavigation extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ShellDrawerDestination extends NavigationDrawerDestination {
+  const _ShellDrawerDestination({
+    required this.destination,
+    required super.icon,
+    required super.selectedIcon,
+    required super.label,
+  });
+
+  final AppShellDestination destination;
+
+  @override
+  Widget build(BuildContext context) => _DestinationTooltip(
+    destination: destination,
+    child: FocusRingScope(
+      // Keep the ring within the drawer's clipped scroll viewport.
+      inset: AppSpace.s2,
+      child: super.build(context),
+    ),
+  );
+}
+
+class _DestinationTooltip extends StatelessWidget {
+  const _DestinationTooltip({required this.destination, required this.child});
+
+  final AppShellDestination destination;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Env.isNativeDesktop
+      ? Tooltip(
+          message: destination.shortcutTooltip,
+          excludeFromSemantics: true,
+          child: child,
+        )
+      : child;
 }

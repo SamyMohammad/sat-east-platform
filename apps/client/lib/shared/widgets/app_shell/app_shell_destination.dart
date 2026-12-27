@@ -28,6 +28,8 @@ enum AppShellDestination {
   /// Short label for the bottom bar, so every item stays on a single line
   /// and the icons line up.
   final String compactLabel;
+  String get shortcutTooltip => '$label (Ctrl+${index + 1})';
+
   final IconData icon;
   final IconData selectedIcon;
 }

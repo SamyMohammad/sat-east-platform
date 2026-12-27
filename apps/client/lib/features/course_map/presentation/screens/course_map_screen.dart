@@ -23,6 +23,7 @@ import 'package:sat_east_client/features/course_map/presentation/widgets/unit_se
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -69,9 +70,8 @@ class CourseMapView extends StatelessWidget {
               step: step,
               accessApp: isAccessApp,
             ),
-          CourseMapFailed(:final error) => _Failed(
-            error: error,
-            accessApp: isAccessApp,
+          CourseMapFailed(:final error) => _Padded(
+            child: _Failed(error: error, accessApp: isAccessApp),
           ),
         };
       },
@@ -85,11 +85,18 @@ class _Padded extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
-      child: Padding(padding: const EdgeInsets.all(AppSpace.s4), child: child),
+  Widget build(BuildContext context) => SingleChildScrollView(
+    primary: true,
+    padding: pageGutters(context),
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppSize.readingColumn),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.s4),
+          child: child,
+        ),
+      ),
     ),
   );
 }
@@ -110,10 +117,12 @@ class _Loaded extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (map.units.isEmpty) {
-      return const EmptyState(
-        illustration: AppIllustrationName.emptyCourses,
-        title: CourseMapCopy.emptyTitle,
-        message: CourseMapCopy.emptyBody,
+      return const _Padded(
+        child: EmptyState(
+          illustration: AppIllustrationName.emptyCourses,
+          title: CourseMapCopy.emptyTitle,
+          message: CourseMapCopy.emptyBody,
+        ),
       );
     }
     void onUnlockComplete() {
@@ -126,7 +135,9 @@ class _Loaded extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpace.s8),
+      primary: true,
+      padding:
+          pageGutters(context) + const EdgeInsets.only(bottom: AppSpace.s8),
       children: [
         CourseMapHead(
           title: map.title,

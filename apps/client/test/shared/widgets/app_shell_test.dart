@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,28 @@ import 'package:sat_east_client/shared/widgets/app_shell/shell_branch_stack.dart
 import 'package:sat_east_client/shared/widgets/app_shell/shell_header.dart';
 
 void main() {
+  for (final width in [360.0, 768.0, 1280.0]) {
+    testWidgets(
+      'F-4: shortcut tooltips appear only on desktop at $width',
+      (
+        tester,
+      ) async {
+        _viewport(tester, Size(width, 800));
+        await _pumpShell(tester);
+        expect(
+          find.byTooltip('Home (Ctrl+1)'),
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+              ? findsWidgets
+              : findsNothing,
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.windows,
+      }),
+    );
+  }
+
   for (final reduced in [false, true]) {
     testWidgets(
       'branch fade preserves state and respects reduced motion: $reduced',
@@ -64,7 +87,7 @@ void main() {
     );
   }
 
-  testWidgets('desktop sidebar uses surface and raised bordered selection', (
+  testWidgets('F-4: desktop sidebar uses a borderless brand-wash selection', (
     tester,
   ) async {
     _viewport(tester, const Size(1280, 800));
@@ -74,7 +97,7 @@ void main() {
     );
     final context = tester.element(find.byType(NavigationDrawer));
     expect(drawer.backgroundColor, context.appColors.surface);
-    expect(drawer.indicatorColor, context.appColors.raised);
+    expect(drawer.indicatorColor, context.appColors.brandWash);
     final shape = drawer.indicatorShape! as RoundedRectangleBorder;
     expect(shape.side, BorderSide.none);
   });

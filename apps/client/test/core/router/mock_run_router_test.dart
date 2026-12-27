@@ -1,5 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -143,6 +145,26 @@ void main() {
     expect(find.byType(MockExamScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'MCK-01: Alt+Left on a mock run asks before leaving',
+    (
+      tester,
+    ) async {
+      _registerExamCubit(_module);
+      final router = await _pumpRun(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.text(MockCopy.leaveTitle), findsOneWidget);
+      await tester.tap(find.text(MockCopy.keepGoing));
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, AppRoutes.mockRun(fakeGroupId));
+    },
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('MCK-01: back from the question view asks first', (
     tester,

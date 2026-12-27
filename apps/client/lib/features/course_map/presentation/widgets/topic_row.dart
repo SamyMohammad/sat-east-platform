@@ -12,6 +12,7 @@ import 'package:sat_east_client/features/course_map/presentation/widgets/current
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_unlock.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_chip.dart';
+import 'package:sat_east_client/shared/widgets/focus_ring.dart';
 import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
 /// Space above a row's disc; the unit rail starts from the first disc centre.
@@ -175,7 +176,11 @@ class TopicRow extends StatelessWidget {
               enabled: actionable,
               excludeSemantics: true,
               onTap: actionable ? onTap : null,
-              child: actionable ? InkWell(onTap: onTap, child: row) : row,
+              child: actionable
+                  ? FocusRingScope(
+                      child: InkWell(onTap: onTap, child: row),
+                    )
+                  : row,
             ),
     );
   }

@@ -41,6 +41,7 @@ abstract final class AppStroke {
 abstract final class AppOpacity {
   /// Text of a crossed-out choice.
   static const double eliminated = 0.6;
+  static const double focusWash = 0.12;
 }
 
 abstract final class AppSize {
@@ -165,6 +166,12 @@ enum AppLayout {
   /// Content width from which a master-detail screen shows both panes; below
   /// it the detail opens as its own page.
   static const double splitPane = 840;
+
+  double get gutter => switch (this) {
+    compact => AppSpace.s4,
+    medium => AppSpace.s6,
+    expanded => AppSpace.s8,
+  };
 
   static AppLayout forWidth(double width) {
     if (width <= 600) return compact;

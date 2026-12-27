@@ -31,6 +31,16 @@ abstract final class Env {
   static bool get isWindowsApp =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
+  /// Native desktop platforms with student keyboard and mouse shortcuts.
+  static bool get isNativeDesktop =>
+      !kIsWeb &&
+      switch (defaultTargetPlatform) {
+        TargetPlatform.windows ||
+        TargetPlatform.macOS ||
+        TargetPlatform.linux => true,
+        _ => false,
+      };
+
   /// Purchase UI is web-only (ADR-006); the flag lets the web build opt in.
   static const bool enablePurchase = bool.fromEnvironment('ENABLE_PURCHASE');
 

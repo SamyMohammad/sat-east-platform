@@ -471,7 +471,7 @@ Spacing is a 4px scale (`AppSpace` s1-s16: 4, 8, 12, 16, 20, 24, 32, 48, 64). Us
 
 Breakpoints (`AppLayout.forWidth`): **compact** at 600px and below, **medium** from 601 to 1023px, **expanded** at 1024px and up. Verify every screen at 360px and 1280px.
 
-- **Shell:** expanded shows a 232px `surface` sidebar with a 1px right line and the current destination as a `raised` pill with a `line` border. Medium shows an 80px rail. Compact shows bottom navigation. Headers are 56px (compact) or 64px. The wordmark is the `BrandMark` followed by an 8px gap and the two-line name ("Abdelrahman Elmenshawy" / "SAT & EST Math").
+- **Shell:** expanded shows a 232px `surface` sidebar with a 1px right line and the current destination as a borderless `brand-wash` pill. Medium shows an 80px rail. Compact shows bottom navigation. Headers are 56px (compact) or 64px. Pages apply the 16/24/32px gutters inside their scrollable area. Pages with fixed controls use the horizontal gutters. The wordmark is the `BrandMark` followed by an 8px gap and the two-line name ("Abdelrahman Elmenshawy" / "SAT & EST Math").
 - **Content column:** reading content max 680px (`readingColumn`); QuestionView max 720px (`questionColumn`), centred.
 - **Cards:** 24px padding, 16px internal gap. Dialogs use 24px sides.
 - **Touch:** every interactive target is at least 48px (`AppSize.touchTarget`). Choices, SPR fields and keypad keys are 56px (`largeControl`).
@@ -543,7 +543,7 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 - `AppSkeleton`: `line` bars at card/control radii with a 500ms shimmer sweep. Use it in place of a spinner when the layout is known.
 
 ### Navigation (`app_shell/`)
-- `surface` sidebar/rail/bottom bar. The selected item is a `raised` pill with a `line` border, a brand icon and an ink label at weight 700. Unselected items use `ink-secondary`.
+- `surface` sidebar/rail/bottom bar. The selected sidebar item uses a borderless `brand-wash` pill. The rail and bottom bar use a `raised` pill with a `line` border. All use a brand icon and an ink label at weight 700. Unselected items use `ink-secondary`. Keyboard focus uses the 3px `brand-line` ring and a 12% `brand-line` wash.
 - Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`).
 
 ### Band surface (`BandSurface`)

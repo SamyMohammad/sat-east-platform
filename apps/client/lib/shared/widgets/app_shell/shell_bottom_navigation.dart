@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sat_east_client/core/env/env.dart';
 import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_motion.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
@@ -92,6 +93,9 @@ class ShellBottomNavigation extends StatelessWidget {
                       color: theme.colorScheme.primary,
                     ),
                     label: destination.compactLabel,
+                    tooltip: Env.isNativeDesktop
+                        ? destination.shortcutTooltip
+                        : null,
                   ),
               ],
             ),

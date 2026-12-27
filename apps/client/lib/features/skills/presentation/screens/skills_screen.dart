@@ -29,6 +29,7 @@ import 'package:sat_east_client/features/skills/presentation/widgets/skills_head
 import 'package:sat_east_client/features/skills/presentation/widgets/skills_section.dart';
 import 'package:sat_east_client/features/skills/presentation/widgets/topic_level_row.dart';
 import 'package:sat_east_client/shared/widgets/app_illustration.dart';
+import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/empty_state.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -98,15 +99,22 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= SkillsLayout.twoColumnWidth;
+      final gutters = pageGutters(context);
+      final wide =
+          constraints.maxWidth - gutters.horizontal >=
+          SkillsLayout.twoColumnWidth;
       final side = this.side(wide: wide);
       final split = wide && side.isNotEmpty;
       return SingleChildScrollView(
-        padding: EdgeInsets.only(
-          left: wide ? AppSpace.s8 : AppSpace.s4,
-          right: wide ? AppSpace.s8 : AppSpace.s4,
-          bottom: AppSpace.s8,
-        ),
+        primary: true,
+        padding:
+            gutters +
+            EdgeInsets.fromLTRB(
+              wide ? AppSpace.s8 : AppSpace.s4,
+              0,
+              wide ? AppSpace.s8 : AppSpace.s4,
+              AppSpace.s8,
+            ),
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(

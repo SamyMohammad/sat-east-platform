@@ -7,6 +7,7 @@ import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_theme.dart';
+import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_copy.dart';
 import 'package:sat_east_client/features/course_map/presentation/course_map_marks.dart';
@@ -16,6 +17,8 @@ import 'package:sat_east_client/features/course_map/presentation/screens/course_
 import 'package:sat_east_client/features/course_map/presentation/widgets/topic_row.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
+import 'package:sat_east_client/shared/widgets/empty_state.dart';
+import 'package:sat_east_client/shared/widgets/error_retry.dart';
 import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
 import '../course_map_fixtures.dart';
@@ -605,6 +608,25 @@ void main() {
     await _pump(tester, CourseMapLoaded(courseMapFixture(units: const [])));
     expect(find.text('This course has no topics yet.'), findsOneWidget);
   });
+
+  for (final (code, panel) in [
+    (ErrorCodes.notEnrolled, EmptyState),
+    (ErrorCodes.network, ErrorRetry),
+  ]) {
+    testWidgets('L-1: wide course map keeps the $code panel in its column', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        CourseMapFailed(AppError(code)),
+        size: const Size(1280, 800),
+      );
+      expect(
+        tester.getSize(find.byType(panel)).width,
+        lessThanOrEqualTo(AppSize.readingColumn),
+      );
+    });
+  }
 
   final failures = <(String, String, String, String)>[
     (
