@@ -404,6 +404,127 @@ void main() {
       expect(find.text('practice:t2'), findsOneWidget);
     });
 
+    WeakSkill weakSkill(String code, String name, String topicId) => WeakSkill(
+      code: code,
+      name: name,
+      mastery: 40,
+      topicId: topicId,
+      topicTitle: 'Topic $topicId',
+    );
+
+    testWidgets('ANL-01: a locked topic hides the practise actions', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          skillsOverviewFixture,
+          'c1',
+          lockedTopics: const {'t2'},
+        ),
+      );
+
+      final costly = find.byKey(const ValueKey('skills-costly'));
+      expect(
+        _in(costly, find.textContaining('Costs you the most')),
+        findsOneWidget,
+      );
+      expect(find.text('Practise this skill'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('skills-costly-weakest')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('ANL-01: practise picks the open topic of a skill', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            weak: [
+              weakSkill('ALG.SYS', 'Systems of equations', 't2'),
+              weakSkill('ALG.SYS', 'Systems of equations', 't3'),
+            ],
+          ),
+          'c1',
+          lockedTopics: const {'t2'},
+        ),
+      );
+
+      await tester.tap(find.text('Practise this skill'));
+      await tester.pumpAndSettle();
+      expect(find.text('topic:t3'), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: the weakest link skips a locked topic', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          _overview(
+            weak: [
+              weakSkill('ALG.SYS', 'Systems of equations', 't2'),
+              weakSkill('ALG.LIN', 'Linear equations', 't1'),
+            ],
+          ),
+          'c1',
+          lockedTopics: const {'t2'},
+        ),
+      );
+
+      final weakest = find.text('Practise Linear equations');
+      await tester.ensureVisible(weakest);
+      await tester.tap(weakest);
+      await tester.pumpAndSettle();
+      expect(find.text('topic:t1'), findsOneWidget);
+    });
+
+    testWidgets('ANL-01: focus next does not open a locked topic', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SkillsLoaded(
+          SkillsOverview(
+            summary: skillsOverviewFixture.summary,
+            skills: skillsOverviewFixture.skills,
+            weak: skillsOverviewFixture.weak,
+            trend: skillsOverviewFixture.trend,
+            topics: skillsOverviewFixture.topics,
+            domains: const [
+              DomainMastery(
+                domain: 'Algebra',
+                mean: 41,
+                band: MasteryBand.weak,
+                practised: 2,
+                total: 2,
+              ),
+              DomainMastery(
+                domain: 'Geometry',
+                mean: 90,
+                band: MasteryBand.strong,
+                practised: 1,
+                total: 1,
+              ),
+            ],
+          ),
+          'c1',
+          lockedTopics: const {'t2'},
+        ),
+      );
+
+      final focus = find.text('Focus next: Algebra');
+      await tester.ensureVisible(focus);
+      await tester.tap(focus);
+      await tester.pumpAndSettle();
+      expect(find.text('topic:t2'), findsNothing);
+      expect(find.text('practice:t2'), findsNothing);
+      expect(find.text('All skills'), findsOneWidget);
+    });
+
     testWidgets('ANL-01: costly_with_topic_has_no_weakest_link', (
       tester,
     ) async {

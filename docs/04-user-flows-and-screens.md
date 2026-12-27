@@ -72,7 +72,7 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-21 | Result report (homework/quiz) | Score, per-skill, time per Q, review answers |
 | S-22 | Quiz player | Timer, no feedback, spiral questions. The quiz route hides section navigation and shows Back to topic. |
 | S-23 | Quiz failed → review set | Opened from the topic's Quiz step (Start / Continue review): the practice question flow on the missed skills, resumes at the first unanswered question, ends with a link back to the topic, which shows when the retake opens |
-| S-24 | Skills / analytics | Weekly mastery out of 100 with a labelled quiz pass mark, and missed answers as a share of attempts. Topic rows and skills with a known topic open that topic; locked topics are not links. Practice actions open practice when progress confirms access. On wide pages, Weekly mastery and All skills sit beside the main content, with Topics in two columns below. |
+| S-24 | Skills / analytics | Weekly mastery out of 100 with a labelled quiz pass mark, and missed answers as a share of attempts. Topic rows and skills with a known topic open that topic; locked topics are never linked or offered for practice. Practice actions open practice when progress confirms access. On wide pages, Weekly mastery and All skills sit beside the main content, with Topics in two columns below. |
 | S-25 | Mistake notebook | Filter by topic/skill, re-attempt |
 | S-26 | AI tutor panel | Chat bound to one question; escalate button |
 | S-27 | Mock hub | Mock list, plan, score history, log official score. A finished form shows "View report" (opens S-31) |

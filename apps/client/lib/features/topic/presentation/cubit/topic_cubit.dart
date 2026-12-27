@@ -19,7 +19,7 @@ class TopicCubit extends Cubit<TopicState> {
   static const _resumeRefreshAfter = Duration(minutes: 3);
 
   /// Failures that trying again cannot fix: they replace the topic.
-  static const _terminalErrors = {
+  static const Set<String> _terminalErrors = {
     ErrorCodes.accessExpired,
     ErrorCodes.notEnrolled,
     ErrorCodes.topicLocked,

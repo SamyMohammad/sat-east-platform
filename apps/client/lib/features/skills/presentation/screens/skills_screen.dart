@@ -214,15 +214,17 @@ class _LoadedState extends State<_Loaded> {
     );
   }
 
-  /// "Focus next": practise the domain's weak skill when there is one,
-  /// otherwise show the domain's skills.
+  /// "Focus next": practise the domain's weak skill when one has an open
+  /// topic, otherwise show the domain's skills.
   void _focus(String domain) {
     final overview = widget.overview;
     final inDomain = {
       for (final s in overview.skills)
         if (s.domain == domain) s.code,
     };
-    final weak = overview.weak.where((w) => inDomain.contains(w.code));
+    final weak = overview
+        .openWeak(widget.lockedTopics)
+        .where((w) => inDomain.contains(w.code));
     if (weak.isEmpty) {
       _scrollTo(domain);
     } else {
@@ -234,11 +236,9 @@ class _LoadedState extends State<_Loaded> {
       ? AppRoutes.practice(topicId)
       : AppRoutes.topic(topicId);
 
-  /// The topic a skill row links to; null when unknown or locked.
-  String? _linkedTopic(String code) {
-    final id = widget.overview.practiseTopicFor(code);
-    return widget.lockedTopics.contains(id) ? null : id;
-  }
+  /// The open topic a skill leads to; null when none is known.
+  String? _linkedTopic(String code) =>
+      widget.overview.practiseTopicFor(code, locked: widget.lockedTopics);
 
   @override
   Widget build(BuildContext context) {
@@ -251,10 +251,10 @@ class _LoadedState extends State<_Loaded> {
           CostlySkillBlock(
             key: const ValueKey('skills-costly'),
             skill: costly,
-            topicId: overview.practiseTopicFor(costly.code),
+            topicId: _linkedTopic(costly.code),
             routeForPractice: _practiceRoute,
             // The server lists weak skills weakest first.
-            weakest: overview.weak.firstOrNull,
+            weakest: overview.openWeak(widget.lockedTopics).firstOrNull,
           ),
         MissedAnswersSection(
           skills: overview.skills,

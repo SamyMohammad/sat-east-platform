@@ -283,12 +283,16 @@ class SkillsOverview extends Equatable {
 
   /// Topic to practise skill [code] in, when the server named one (only weak
   /// skills carry a topic).
-  String? practiseTopicFor(String code) {
-    for (final w in weak) {
+  String? practiseTopicFor(String code, {Set<String> locked = const {}}) {
+    for (final w in openWeak(locked)) {
       if (w.code == code) return w.topicId;
     }
     return null;
   }
+
+  /// [weak] without the skills whose topic is [locked], in the same order.
+  Iterable<WeakSkill> openWeak(Set<String> locked) =>
+      weak.where((w) => !locked.contains(w.topicId));
 
   @override
   List<Object?> get props => [summary, skills, weak, trend, topics, domains];

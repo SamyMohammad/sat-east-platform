@@ -168,6 +168,14 @@ void main() {
   });
 
   group('ANL-01: SkillsOverview.practiseTopicFor', () {
+    test('ANL-01: a locked topic is not offered', () {
+      expect(
+        skillsOverviewFixture.practiseTopicFor('ALG.SYS', locked: {'t2'}),
+        isNull,
+      );
+      expect(skillsOverviewFixture.openWeak({'t2'}), isEmpty);
+    });
+
     test('ANL-01: weak_skill_has_its_topic', () {
       expect(skillsOverviewFixture.practiseTopicFor('ALG.SYS'), 't2');
     });

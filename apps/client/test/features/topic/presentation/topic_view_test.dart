@@ -63,9 +63,7 @@ Future<void> _lifecycle(
   WidgetTester tester,
   List<AppLifecycleState> states,
 ) async {
-  for (final state in states) {
-    tester.binding.handleAppLifecycleStateChanged(state);
-  }
+  states.forEach(tester.binding.handleAppLifecycleStateChanged);
   await tester.pump();
 }
 
