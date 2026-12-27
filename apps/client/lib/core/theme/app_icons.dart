@@ -49,6 +49,7 @@ abstract final class AppIcons {
   static const IconData unanswered = LucideIcons.circleMinus;
   static const IconData collapse = LucideIcons.chevronUp;
   static const IconData backspace = LucideIcons.deleteDir;
+  static const IconData keyboard = LucideIcons.keyboard;
   static const IconData hideKeyboard = LucideIcons.keyboardOff;
   static const IconData more = LucideIcons.ellipsisVertical;
   static const IconData editNote = LucideIcons.notebookPen;
