@@ -413,7 +413,7 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
 
   Widget _controls({ValueChanged<bool>? onMenuChanged}) {
     final cubit = context.read<VideoPlayerCubit>();
-    return BlocBuilder<VideoPlayerCubit, VideoPlayerState>(
+    final controls = BlocBuilder<VideoPlayerCubit, VideoPlayerState>(
       builder: (context, state) => state is! VideoPlayerReady
           ? const SizedBox.shrink()
           : VideoControls(
@@ -437,7 +437,11 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
               },
             ),
     );
+    return ProtectedControls(child: controls);
   }
+
+  bool get _covered =>
+      SecureScreenScope.maybeOf(context)?.state.contentBlocked ?? false;
 
   Widget _player(BuildContext context, {required bool fullscreen}) {
     final cubit = context.read<VideoPlayerCubit>();
@@ -548,12 +552,18 @@ class _VideoPlayerViewState extends State<VideoPlayerView> {
       focusNode: _playerFocus,
       onTogglePlay: () => unawaited(cubit.togglePlay()),
       onSeekBy: (delta) {
+        if (_covered) return;
         if (cubit.state case final VideoPlayerReady ready) {
           cubit.seek(ready.positionS + delta);
         }
       },
-      onToggleFullscreen: () => unawaited(cubit.toggleFullscreen()),
-      onToggleMute: cubit.toggleMute,
+      // Under the cover, full screen can only be left.
+      onToggleFullscreen: () {
+        if (!_covered || fullscreen) unawaited(cubit.toggleFullscreen());
+      },
+      onToggleMute: () {
+        if (!_covered) cubit.toggleMute();
+      },
       child: body,
     );
     // Full screen covers the app bar: Tab stays inside the player.

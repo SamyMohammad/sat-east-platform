@@ -353,3 +353,28 @@ class _HiddenOverlay extends StatelessWidget {
     );
   }
 }
+
+/// Controls that act on protected content but sit outside it (a video's bar):
+/// no pointer, focus or semantics while the cover is up.
+class ProtectedControls extends StatelessWidget {
+  const ProtectedControls({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = SecureScreenScope.maybeOf(context);
+    if (cubit == null) return child;
+    return BlocSelector<SecureScreenCubit, SecureScreenState, bool>(
+      bloc: cubit,
+      selector: (state) => state.contentBlocked,
+      builder: (context, blocked) => ExcludeFocus(
+        excluding: blocked,
+        child: IgnorePointer(
+          ignoring: blocked,
+          child: ExcludeSemantics(excluding: blocked, child: child),
+        ),
+      ),
+    );
+  }
+}

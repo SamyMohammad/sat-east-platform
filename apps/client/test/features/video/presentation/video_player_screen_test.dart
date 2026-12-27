@@ -25,8 +25,10 @@ import 'package:sat_east_client/features/video/presentation/cubit/video_lesson_c
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_cubit.dart';
 import 'package:sat_east_client/features/video/presentation/cubit/video_player_state.dart';
 import 'package:sat_east_client/features/video/presentation/screens/video_player_screen.dart';
+import 'package:sat_east_client/features/video/presentation/video_copy.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/moving_watermark.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/native_video_surface.dart';
+import 'package:sat_east_client/features/video/presentation/widgets/player_keys.dart';
 import 'package:sat_east_client/features/video/presentation/widgets/video_controls.dart';
 import 'package:sat_east_client/shared/widgets/protected_content.dart';
 import 'package:video_player/video_player.dart';
@@ -491,6 +493,73 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await secureStates.close();
   });
+  for (final blocked in [true, false]) {
+    testWidgets(
+      'SEC-13: controls and keys ${blocked ? 'stop' : 'work'} when '
+      'protection is ${blocked ? 'unconfirmed' : 'confirmed'}',
+      (tester) async {
+        final cubit = _Cubit();
+        final secure = _SecureCubit();
+        whenListen(
+          cubit,
+          const Stream<VideoPlayerState>.empty(),
+          initialState: _ready(),
+        );
+        when(cubit.toggleFullscreen).thenAnswer((_) async {});
+        whenListen(
+          secure,
+          const Stream<SecureScreenState>.empty(),
+          initialState: SecureScreenState(
+            enabled: true,
+            protection: blocked
+                ? ProtectionStatus.failed
+                : ProtectionStatus.confirmed,
+          ),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light(),
+            home: SecureScreenScope(
+              cubit: secure,
+              child: BlocProvider<VideoPlayerCubit>.value(
+                value: cubit,
+                child: VideoPlayerView(
+                  topicId: 't',
+                  random: Random(1),
+                  surfaceBuilder: (_, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(
+          find.byTooltip(VideoCopy.mute),
+          warnIfMissed: false,
+        );
+        tester
+            .widget<PlayerKeys>(find.byType(PlayerKeys))
+            .focusNode
+            .requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+
+        if (blocked) {
+          verifyNever(cubit.toggleMute);
+          verifyNever(() => cubit.seek(any()));
+          verifyNever(cubit.toggleFullscreen);
+        } else {
+          verify(cubit.toggleMute).called(2);
+          verify(() => cubit.seek(any())).called(1);
+          verify(cubit.toggleFullscreen).called(1);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
   group('LRN-02: the player page', () {
     late _Cubit cubit;
     late StreamController<VideoPlayerState> states;
