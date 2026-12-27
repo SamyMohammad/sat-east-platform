@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/errors/result.dart';
 import 'package:sat_east_client/features/auth/domain/repositories/account_deletion_repository.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_deletion_state.dart';
@@ -22,6 +23,22 @@ class AccountDeletionCubit extends Cubit<AccountDeletionState> {
     });
   }
 
+  /// Drops the last request's error before the dialog opens again.
+  void dismissError() {
+    final current = state;
+    if (current is! AccountDeletionLoaded ||
+        current.busy ||
+        current.error == null) {
+      return;
+    }
+    emit(
+      AccountDeletionLoaded(
+        graceDays: current.graceDays,
+        scheduledFor: current.scheduledFor,
+      ),
+    );
+  }
+
   /// Schedules the deletion; an empty password is ignored.
   Future<void> request(String password) async {
     final current = state;
@@ -35,16 +52,15 @@ class AccountDeletionCubit extends Cubit<AccountDeletionState> {
     emit(AccountDeletionLoaded(graceDays: days, busy: true));
     final result = await _repository.request(password);
     if (isClosed) return;
-    emit(switch (result) {
-      Success(:final value) => AccountDeletionLoaded(
-        graceDays: days,
-        scheduledFor: value,
-      ),
-      Failure(:final error) => AccountDeletionLoaded(
-        graceDays: days,
-        error: error,
-      ),
-    });
+    switch (result) {
+      case Success(:final value):
+        emit(AccountDeletionLoaded(graceDays: days, scheduledFor: value));
+      case Failure(:final error):
+        await _settle(
+          AccountDeletionLoaded(graceDays: days, error: error),
+          wantScheduled: true,
+        );
+    }
   }
 
   Future<void> cancel() async {
@@ -64,13 +80,40 @@ class AccountDeletionCubit extends Cubit<AccountDeletionState> {
     );
     final result = await _repository.cancel();
     if (isClosed) return;
-    emit(switch (result) {
-      Success() => AccountDeletionLoaded(graceDays: days),
-      Failure(:final error) => AccountDeletionLoaded(
-        graceDays: days,
-        scheduledFor: current.scheduledFor,
-        error: error,
-      ),
-    });
+    switch (result) {
+      case Success():
+        emit(AccountDeletionLoaded(graceDays: days));
+      case Failure(:final error):
+        await _settle(
+          AccountDeletionLoaded(
+            graceDays: days,
+            scheduledFor: current.scheduledFor,
+            error: error,
+          ),
+          wantScheduled: false,
+        );
+    }
+  }
+
+  /// A lost response may hide a change the server made: after a network
+  /// error, ask once what the account's status is now.
+  Future<void> _settle(
+    AccountDeletionLoaded failed, {
+    required bool wantScheduled,
+  }) async {
+    var next = failed;
+    if (failed.error?.code == ErrorCodes.network) {
+      final status = await _repository.status();
+      if (isClosed) return;
+      if (status case Success(:final value)) {
+        final done = (value.scheduledFor != null) == wantScheduled;
+        next = AccountDeletionLoaded(
+          graceDays: value.graceDays,
+          scheduledFor: value.scheduledFor,
+          error: done ? null : failed.error,
+        );
+      }
+    }
+    emit(next);
   }
 }

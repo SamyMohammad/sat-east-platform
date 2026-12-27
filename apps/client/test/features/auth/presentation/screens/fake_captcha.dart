@@ -28,15 +28,17 @@ class _FakeCaptchaView extends StatefulWidget {
 }
 
 class _FakeCaptchaViewState extends State<_FakeCaptchaView> {
+  late final VoidCallback _reset = widget.onReset;
+
   @override
   void initState() {
     super.initState();
-    widget.controller.bindView(widget.onReset);
+    widget.controller.bindView(_reset);
   }
 
   @override
   void dispose() {
-    widget.controller.unbindView();
+    widget.controller.unbindView(_reset);
     super.dispose();
   }
 

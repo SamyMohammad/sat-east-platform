@@ -14,6 +14,11 @@ abstract interface class AuthRepository {
     String email, {
     String? captchaToken,
   });
+  Future<Result<void>> resendConfirmation(
+    String email, {
+    String? captchaToken,
+    String? returnTo,
+  });
   Future<Result<void>> updatePassword(String password);
   Future<Result<MyProfile>> getMyProfile();
   Future<Result<List<MyEnrollment>>> listMyEnrollments();

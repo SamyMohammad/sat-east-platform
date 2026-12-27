@@ -16,6 +16,7 @@ class AuthTextField extends StatefulWidget {
     this.textInputAction,
     this.autofillHints,
     this.onSubmitted,
+    this.autofocus = false,
   });
 
   final String label;
@@ -29,6 +30,7 @@ class AuthTextField extends StatefulWidget {
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onSubmitted;
+  final bool autofocus;
 
   @override
   State<AuthTextField> createState() => _AuthTextFieldState();
@@ -52,6 +54,7 @@ class _AuthTextFieldState extends State<AuthTextField> {
           child: TextField(
             controller: widget.controller,
             focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
             obscureText: widget.isPassword && _obscured,
             enableSuggestions: !widget.isPassword,
             autocorrect: !widget.isPassword,

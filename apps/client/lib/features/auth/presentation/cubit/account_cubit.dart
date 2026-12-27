@@ -85,7 +85,7 @@ class AccountCubit extends Cubit<AccountState> {
         case Failure(:final error):
           _emitLoaded(
             current,
-            error: error,
+            deviceError: error,
             changesLeft: error.code == ErrorCodes.deviceLimit
                 ? 0
                 : current.changesLeft,
@@ -105,7 +105,7 @@ class AccountCubit extends Cubit<AccountState> {
                 current,
                 devices: current.devices.where((d) => d.id != id).toList(),
                 changesLeft: allowance,
-                error: error,
+                deviceError: error,
               );
           }
       }
@@ -118,6 +118,7 @@ class AccountCubit extends Cubit<AccountState> {
     int? changesLeft,
     bool busy = false,
     AppError? error,
+    AppError? deviceError,
     bool passwordSaved = false,
   }) {
     if (isClosed) return;
@@ -129,6 +130,7 @@ class AccountCubit extends Cubit<AccountState> {
         enrollments: current.enrollments,
         busy: busy,
         error: error,
+        deviceError: deviceError,
         passwordSaved: passwordSaved,
       ),
     );

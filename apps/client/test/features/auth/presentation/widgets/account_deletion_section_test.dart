@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -19,6 +21,9 @@ import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/account_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/account_deletion_section.dart';
+import 'package:sat_east_client/shared/widgets/app_banner.dart';
+import 'package:sat_east_client/shared/widgets/app_dialog.dart';
+import 'package:sat_east_client/shared/widgets/loading_button.dart';
 
 import '../screens/auth_screen_harness.dart';
 
@@ -36,14 +41,17 @@ void main() {
     when(() => deletion.request(any())).thenAnswer((_) async {});
     when(deletion.cancel).thenAnswer((_) async {});
     when(deletion.load).thenAnswer((_) async {});
+    when(deletion.dismissError).thenAnswer((_) {});
   });
 
-  Future<void> pump(WidgetTester tester, AccountDeletionState state) async {
-    whenListen(
-      deletion,
-      const Stream<AccountDeletionState>.empty(),
-      initialState: state,
-    );
+  Future<void> pump(
+    WidgetTester tester,
+    AccountDeletionState state, {
+    Stream<AccountDeletionState> states =
+        const Stream<AccountDeletionState>.empty(),
+    Widget? child,
+  }) async {
+    whenListen(deletion, states, initialState: state);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -51,7 +59,9 @@ void main() {
           body: SingleChildScrollView(
             child: BlocProvider<AccountDeletionCubit>.value(
               value: deletion,
-              child: const AccountDeletionView(),
+              child:
+                  child ??
+                  AccountDeletionView(now: () => DateTime(2026, 12, 23, 12)),
             ),
           ),
         ),
@@ -59,28 +69,64 @@ void main() {
     );
   }
 
+  Future<void> openDialog(WidgetTester tester) async {
+    await tester.tap(find.text(AccountDeletionCopy.open));
+    await tester.pumpAndSettle();
+  }
+
+  Finder confirm() => find.descendant(
+    of: find.byType(AppDialog),
+    matching: loadingButton(AccountDeletionCopy.request),
+  );
+
+  testWidgets('ENT-11: the section is collapsed until asked for', (
+    tester,
+  ) async {
+    await pump(tester, const AccountDeletionLoaded(graceDays: 7));
+
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text(AccountDeletionCopy.request), findsNothing);
+  });
+
   testWidgets('A5: explains the grace period from settings', (tester) async {
     await pump(tester, const AccountDeletionLoaded(graceDays: 10));
+    await openDialog(tester);
 
     expect(
       find.textContaining('deleted 10 days after you ask'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('it will be deleted on 2 January 2027'),
       findsOneWidget,
     );
   });
 
   testWidgets('A5: the delete button waits for a password', (tester) async {
     await pump(tester, const AccountDeletionLoaded(graceDays: 7));
+    await openDialog(tester);
 
-    await tester.tap(find.text(AccountDeletionCopy.request));
-    await tester.pump();
-    verifyNever(() => deletion.request(any()));
+    expect(tester.widget<LoadingButton>(confirm()).onPressed, isNull);
 
     await tester.enterText(find.byType(TextField), 'Secret-1');
     await tester.pump();
-    await tester.tap(find.text(AccountDeletionCopy.request));
+    await tester.tap(confirm());
     await tester.pump();
 
     verify(() => deletion.request('Secret-1')).called(1);
+  });
+
+  testWidgets('ENT-11: Enter in the password field does not delete', (
+    tester,
+  ) async {
+    await pump(tester, const AccountDeletionLoaded(graceDays: 7));
+    await openDialog(tester);
+    await tester.enterText(find.byType(TextField), 'Secret-1');
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+
+    verifyNever(() => deletion.request(any()));
   });
 
   testWidgets('A5: a wrong password shows English copy', (tester) async {
@@ -91,8 +137,83 @@ void main() {
         error: AppError(ErrorCodes.wrongPassword),
       ),
     );
+    await openDialog(tester);
 
     expect(find.text("That password isn't right. Try again."), findsOneWidget);
+  });
+
+  testWidgets('ENT-11: the dialog closes once the deletion is scheduled', (
+    tester,
+  ) async {
+    final states = StreamController<AccountDeletionState>();
+    addTearDown(states.close);
+    await pump(
+      tester,
+      const AccountDeletionLoaded(graceDays: 7),
+      states: states.stream,
+    );
+    await openDialog(tester);
+
+    states.add(
+      AccountDeletionLoaded(graceDays: 7, scheduledFor: DateTime(2027)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AppDialog), findsNothing);
+  });
+
+  testWidgets('ENT-11: the dialog cannot be left while deleting', (
+    tester,
+  ) async {
+    final states = StreamController<AccountDeletionState>();
+    addTearDown(states.close);
+    await pump(
+      tester,
+      const AccountDeletionLoaded(graceDays: 7),
+      states: states.stream,
+    );
+    await openDialog(tester);
+    states.add(const AccountDeletionLoaded(graceDays: 7, busy: true));
+    await tester.pump();
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(AppDialog), findsOneWidget);
+    expect(
+      tester.widget<LoadingButton>(loadingButton('Cancel')).onPressed,
+      isNull,
+    );
+  });
+
+  testWidgets('ENT-11: the top notice shows a scheduled deletion', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      AccountDeletionLoaded(
+        graceDays: 7,
+        scheduledFor: DateTime(2026, 12, 23, 12),
+      ),
+      child: const AccountDeletionNotice(),
+    );
+
+    expect(find.textContaining('deleted on 23 December 2026'), findsOneWidget);
+    await tester.tap(find.text(AccountDeletionCopy.cancel));
+    await tester.pump();
+
+    verify(deletion.cancel).called(1);
+  });
+
+  testWidgets('ENT-11: no notice when nothing is scheduled', (tester) async {
+    await pump(
+      tester,
+      const AccountDeletionLoaded(graceDays: 7),
+      child: const AccountDeletionNotice(),
+    );
+
+    expect(find.byType(AppBanner), findsNothing);
   });
 
   testWidgets('A5: a scheduled deletion shows its date and cancels', (

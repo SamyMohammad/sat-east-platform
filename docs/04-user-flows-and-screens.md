@@ -49,7 +49,7 @@ Dashboard (alerts: stuck, inactive, reports, escalations)
 |---|--------|-------|
 | S-01 | Landing page | Hero, courses, teacher bio, results/testimonials (real only), FAQ |
 | S-02 | Course page | Syllabus by unit/topic, free topic CTA, price in local currency. Main button follows the student's order (web, PAY-02): Buy (no open order) / Continue payment (`awaiting_payment`) / View request (`under_review` or `rejected`) / Go to course (enrolled). Expired or cancelled orders show Buy again. |
-| S-03 | Sign up / Sign in / Reset password | Email + Google |
+| S-03 | Sign up / Sign in / Reset password | Email + Google. App builds: password reset is done on the website (the screen links there); check-inbox and the unconfirmed-email banner offer 'Send it again' (60 s cooldown); sign-up pins the security check above the button. A stored session with no connection at launch shows the offline page (`/offline`, Retry / Sign out) with nothing else reachable. |
 | S-04 | Legal: Terms, Privacy, Refund policy | Required by payment gateway |
 
 ### Student
@@ -59,7 +59,7 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | # | Screen | Notes |
 |---|--------|-------|
 | S-10 | Onboarding: profile + target test + test date | Sets access window |
-| S-11 | Device limit screen | List devices, remove one |
+| S-11 | Device limit screen | List devices (last used, short device code), remove one; one sign-out button |
 | S-12 | Home | Continue card, next deadline-free step, streak, upcoming live session. Beta (LRN-07, 2026-11-02): greeting, continue card, course progress, expiry banner; no streak or live session yet |
 | S-13 | My courses | SAT / EST cards, access expiry |
 | S-14 | Course map | Units → topics, lock states, progress rings. Empty and error cards share the map reading column. |
@@ -83,7 +83,7 @@ Section navigation uses the visible page. On native desktop, Back shortcuts work
 | S-32 | Live sessions | Upcoming (local time) + recordings |
 | S-33 | Checkout / order history / receipts | Order history at `/orders` (web, PAY-10): all my orders, newest first, each with course, amount, method, status, dates and the reject reason; a row opens its checkout. Receipts by email come later (lane F story 5). The checkout itself is the screen below. |
 | S-33a | Checkout (new id: a sub-screen of S-33, the S-number list has no gap) | Route `/catalogue/:slug/buy`, web only (`ENABLE_PURCHASE`), sign-in required; follows the order state from `get_my_orders`. States: (1) choose method (InstaPay / wallet), target test date, optional coupon; (2) awaiting payment: locked amount, receiver details with copy buttons, expiry countdown, Cancel request; (3) proof form: transaction reference, sender phone/account, receipt screenshot (JPEG/PNG/WebP); (4) under review; (5) rejected: reason and resubmit proof on the same order; (6) approved: go to course; (7) expired: start a new request; (8) cancelled; (9) transfer details not set up yet (receiver empty): no proof form. |
-| S-34 | Profile & settings | Devices, test date, password |
+| S-34 | Profile & settings | Devices (platform, first used, short code; removal names the device and the monthly change it uses), test date, password. A scheduled account deletion shows at the top with Cancel; deleting is behind 'Delete account…' and a dialog. |
 | S-35 | Notifications center | |
 
 ### Teacher (admin area of the same app, best on laptop)

@@ -24,6 +24,7 @@ import 'package:sat_east_client/features/auth/presentation/screens/account_scree
 import 'package:sat_east_client/features/auth/presentation/screens/check_inbox_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/device_gate_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/forgot_password_screen.dart';
+import 'package:sat_east_client/features/auth/presentation/screens/offline_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/set_new_password_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/sign_up_screen.dart';
@@ -115,6 +116,7 @@ abstract final class AppRoutes {
       '$teacherMockExams/$setNo/$formNo';
   static const resetPassword = '/reset-password';
   static const webOnly = '/web-only';
+  static const offline = '/offline';
 }
 
 /// [refresh] is owned (and disposed) by the caller; when omitted with [auth],
@@ -454,7 +456,8 @@ GoRouter createRouter({
           // and reset the branch stacks.
           return BlocSelector<AuthCubit, AuthState, bool>(
             bloc: auth,
-            selector: (s) => s is AuthUnknown || s is AuthBusy,
+            selector: (s) =>
+                s is AuthUnknown || s is AuthBusy || s is AuthOffline,
             builder: (_, busy) => busy ? const AppSplash() : appShell,
           );
         },
@@ -656,6 +659,14 @@ GoRouter createRouter({
           ),
         ),
       GoRoute(
+        path: AppRoutes.offline,
+        pageBuilder: (context, state) => fadeThroughPage(
+          context,
+          key: state.pageKey,
+          child: const OfflineScreen(),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.signIn,
         pageBuilder: (context, state) => fadeThroughPage(
           context,
@@ -843,7 +854,16 @@ String? authRedirect(
   if (state is AuthRecovery) {
     return path == AppRoutes.resetPassword ? null : AppRoutes.resetPassword;
   }
-  if (state is AuthSignedOut && state.error?.code == ErrorCodes.linkExpired) {
+  // Nothing else is reachable until the device could be registered.
+  if (state is AuthOffline) {
+    // A checkout path waits here, to be resumed once registered.
+    return path == AppRoutes.offline
+        ? null
+        : withReturnTo(AppRoutes.offline, safeReturnPath(path) ?? from);
+  }
+  if (state is AuthSignedOut &&
+      (state.error?.code == ErrorCodes.linkExpired ||
+          state.error?.code == ErrorCodes.linkOtherDevice)) {
     return path == AppRoutes.forgotPassword ? null : AppRoutes.forgotPassword;
   }
   if (accessApp && state is AuthSignedIn) {
@@ -872,18 +892,22 @@ String? authRedirect(
   }
   return switch (state) {
     AuthUnknown() || AuthBusy() => null,
-    AuthRecovery() => null,
+    AuthRecovery() || AuthOffline() => null,
     AuthSignedOut() =>
       _signedOutPaths.contains(path)
           ? null
-          : withReturnTo(AppRoutes.signIn, safeReturnPath(path)),
+          : withReturnTo(
+              AppRoutes.signIn,
+              safeReturnPath(path == AppRoutes.offline ? from : path),
+            ),
     AuthConfirmationSent() || AuthResetLinkSent() =>
       path == AppRoutes.checkInbox ? null : AppRoutes.checkInbox,
     AuthDeviceGate() => path == AppRoutes.devices ? null : AppRoutes.devices,
     AuthSignedIn(:final user) =>
       _signedOutPaths.contains(path) ||
               path == AppRoutes.checkInbox ||
-              path == AppRoutes.devices
+              path == AppRoutes.devices ||
+              path == AppRoutes.offline
           ? (user.isTeacher
                 ? AppRoutes.teacher
                 : _studentReturn(path, from, purchaseEnabled && !accessApp))
@@ -891,11 +915,14 @@ String? authRedirect(
   };
 }
 
-/// A student leaving sign-in or sign-up returns to the checkout they came
-/// from (PAY-02) when purchase is on; otherwise home.
+/// A student leaving sign-in, sign-up or the retry screen returns to the
+/// checkout they came from (PAY-02) when purchase is on; otherwise home.
 String _studentReturn(String path, String? from, bool purchaseOn) {
   final target =
-      purchaseOn && (path == AppRoutes.signIn || path == AppRoutes.signUp)
+      purchaseOn &&
+          (path == AppRoutes.signIn ||
+              path == AppRoutes.signUp ||
+              path == AppRoutes.offline)
       ? safeReturnPath(from)
       : null;
   return target ?? AppRoutes.home;

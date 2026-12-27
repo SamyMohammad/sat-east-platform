@@ -69,6 +69,9 @@ abstract final class AppSize {
 
   /// Max width of the sign-in / sign-up / device-gate card.
   static const double authCard = 400;
+
+  /// From this width the auth screens show the welcome pane beside the form.
+  static const double authWide = 960;
   static const double skeletonLabel = 12;
   static const double skeletonBody = 20;
   static const double skeletonLabelFraction = 0.3;

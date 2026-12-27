@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sat_east_client/core/di/injection.dart';
 import 'package:sat_east_client/core/env/env.dart';
-import 'package:sat_east_client/core/errors/error_codes.dart';
 import 'package:sat_east_client/core/router/app_router.dart';
 import 'package:sat_east_client/core/router/route_refresh_listener.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
@@ -14,6 +13,7 @@ import 'package:sat_east_client/core/theme/theme_mode_cubit.dart';
 import 'package:sat_east_client/features/auth/domain/entities/user_role.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_cubit.dart';
+import 'package:sat_east_client/features/auth/presentation/cubit/account_deletion_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/account_state.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
@@ -32,13 +32,28 @@ class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) {
-      final cubit = getIt<AccountCubit>();
-      unawaited(cubit.load());
-      return cubit;
-    },
-    child: const AccountView(deletion: AccountDeletionSection()),
+  Widget build(BuildContext context) => MultiBlocProvider(
+    providers: [
+      BlocProvider(
+        create: (_) {
+          final cubit = getIt<AccountCubit>();
+          unawaited(cubit.load());
+          return cubit;
+        },
+      ),
+      // Lazy: only the student widgets below read it.
+      BlocProvider(
+        create: (_) {
+          final cubit = getIt<AccountDeletionCubit>();
+          unawaited(cubit.load());
+          return cubit;
+        },
+      ),
+    ],
+    child: const AccountView(
+      deletion: AccountDeletionView(hideScheduled: true),
+      deletionNotice: AccountDeletionNotice(),
+    ),
   );
 }
 
@@ -50,10 +65,14 @@ class AccountView extends StatelessWidget {
     this.accessApp,
     this.windowsApp,
     this.deletion,
+    this.deletionNotice,
   });
 
   /// The "Delete account" section, shown to students only (A5).
   final Widget? deletion;
+
+  /// The scheduled-deletion warning above everything else (students only).
+  final Widget? deletionNotice;
 
   final DateTime Function()? now;
 
@@ -136,6 +155,15 @@ class AccountView extends StatelessWidget {
 
   Widget _loaded(BuildContext context, AccountLoaded state) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // Outside the spacing: it takes no room until there is a notice.
+      if (deletionNotice case final notice?) _studentOnly(notice),
+      _sections(context, state),
+    ],
+  );
+
+  Widget _sections(BuildContext context, AccountLoaded state) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: AppSpace.s5,
     children: [
       Text(
@@ -176,9 +204,7 @@ class AccountView extends StatelessWidget {
         AccountCourses(enrollments: state.enrollments),
       if (state.error case final error?)
         AppBanner(
-          message: error.code == ErrorCodes.deviceLimit
-              ? 'No changes left this month'
-              : authErrorCopy(error.code),
+          message: authErrorCopy(error.code),
           kind: AppBannerKind.error,
         ),
       const AccountPasswordForm(key: ValueKey('account-password')),
@@ -186,6 +212,7 @@ class AccountView extends StatelessWidget {
         devices: state.devices,
         changesLeft: state.changesLeft,
         busy: state.busy,
+        error: state.deviceError,
         now: (now ?? DateTime.now)(),
       ),
       if (windowsApp ?? Env.isWindowsApp)
@@ -195,15 +222,17 @@ class AccountView extends StatelessWidget {
           trailing: const Icon(AppIcons.next),
           onTap: () => context.go(AppRoutes.licenses),
         ),
-      if (deletion case final section?)
-        BlocSelector<AuthCubit, AuthState, bool>(
-          selector: (state) =>
-              state is AuthSignedIn && state.user.role == UserRole.student,
-          builder: (context, isStudent) =>
-              isStudent ? section : const SizedBox.shrink(),
-        ),
+      if (deletion case final section?) _studentOnly(section),
     ],
   );
+
+  static Widget _studentOnly(Widget child) =>
+      BlocSelector<AuthCubit, AuthState, bool>(
+        selector: (state) =>
+            state is AuthSignedIn && state.user.role == UserRole.student,
+        builder: (context, isStudent) =>
+            isStudent ? child : const SizedBox.shrink(),
+      );
 }
 
 class _AppearanceControl extends StatelessWidget {

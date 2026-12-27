@@ -65,6 +65,10 @@ class AuthRemoteDataSource {
           AuthPKCEGrantCodeExchangeError() => const AppError(
             ErrorCodes.linkExpired,
           ),
+          // gotrue gives this one no code.
+          AuthException(:final message)
+              when message.startsWith('Code verifier could not be found') =>
+            const AppError(ErrorCodes.linkOtherDevice),
           AuthException(
             code: 'otp_expired' ||
                 'access_denied' ||
@@ -93,6 +97,33 @@ class AuthRemoteDataSource {
       return const Success(null);
     } on AuthException catch (e) {
       if (e.code == 'user_not_found') return const Success(null);
+      return Failure(mapAuthException(e));
+    } on Object catch (e) {
+      return Failure(mapUnknownError(e));
+    }
+  }
+
+  /// Sends the sign-up confirmation again. The answer never says whether the
+  /// email has an account.
+  Future<Result<void>> resendConfirmation(
+    String email, {
+    String? captchaToken,
+    String? returnTo,
+  }) async {
+    try {
+      await _auth.resend(
+        type: OtpType.signup,
+        email: email,
+        captchaToken: captchaToken,
+        emailRedirectTo: _confirmRedirectTo(returnTo),
+      );
+      return const Success(null);
+    } on AuthException catch (e) {
+      // Both only happen for one address, so they would reveal it.
+      if (e.code == 'user_not_found' ||
+          e.code == 'over_email_send_rate_limit') {
+        return const Success(null);
+      }
       return Failure(mapAuthException(e));
     } on Object catch (e) {
       return Failure(mapUnknownError(e));

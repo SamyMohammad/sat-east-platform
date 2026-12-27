@@ -5,6 +5,7 @@ import 'package:sat_east_client/features/auth/domain/entities/device.dart';
 import 'package:sat_east_client/features/auth/presentation/auth_copy.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
+import 'package:sat_east_client/features/auth/presentation/device_text.dart';
 import 'package:sat_east_client/features/auth/presentation/last_used.dart';
 import 'package:sat_east_client/features/auth/presentation/widgets/auth_card.dart';
 import 'package:sat_east_client/shared/widgets/app_banner.dart';
@@ -29,12 +30,12 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
 
   Future<void> _confirmRemove(Device device) async {
     final cubit = context.read<AuthCubit>();
-    final name = _nameOf(device);
+    final name = deviceName(device);
     final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (dialogContext) => AppDialog(
         title: 'Remove $name?',
-        content: const Text('It will be signed out there.'),
+        content: Text('It will be signed out there.\n${deviceCode(device)}'),
         actions: [
           LoadingButton(
             label: 'Cancel',
@@ -55,27 +56,26 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
   Widget build(BuildContext context) => BlocBuilder<AuthCubit, AuthState>(
     buildWhen: (_, next) => next is AuthDeviceGate,
     builder: (context, state) {
-      final signOut = Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: LoadingButton(
-          label: 'Sign out',
-          variant: AppButtonVariant.tertiary,
-          onPressed: state is AuthDeviceGate && state.removing
-              ? null
-              : context.read<AuthCubit>().signOut,
-        ),
-      );
       if (state is! AuthDeviceGate) {
         return AuthCard(
           illustration: AppIllustrationName.deviceLimit,
-          children: [signOut],
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: LoadingButton(
+                label: 'Sign out',
+                variant: AppButtonVariant.tertiary,
+                onPressed: context.read<AuthCubit>().signOut,
+              ),
+            ),
+          ],
         );
       }
-      return _gate(context, state, signOut);
+      return _gate(context, state);
     },
   );
 
-  Widget _gate(BuildContext context, AuthDeviceGate gate, Widget signOut) {
+  Widget _gate(BuildContext context, AuthDeviceGate gate) {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
@@ -84,7 +84,6 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
     final exhausted = gate.changesLeft == 0;
     final selected = gate.devices.where((d) => d.id == _selectedId).firstOrNull;
     final now = (widget.now ?? DateTime.now)();
-    final changes = gate.changesLeft == 1 ? 'change' : 'changes';
     return AuthCard(
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -93,7 +92,7 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
           LoadingButton(
             label: selected == null
                 ? 'Remove and continue'
-                : 'Remove ${_nameOf(selected)} and continue',
+                : 'Remove ${deviceName(selected)} and continue',
             isLoading: gate.removing,
             expanded: true,
             onPressed: exhausted || selected == null
@@ -109,10 +108,9 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
         ],
       ),
       children: [
-        signOut,
         Text(
           exhausted
-              ? 'No changes left this month.'
+              ? '${changesLeftText(0)}.'
               : "You're already using $n devices",
           style: theme.textTheme.headlineSmall,
         ),
@@ -133,17 +131,24 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
                   value: device.id,
                   enabled: !gate.removing,
                   contentPadding: EdgeInsets.zero,
-                  title: Text(_nameOf(device)),
-                  subtitle: device.lastSeenAt == null
-                      ? null
-                      : Text(lastUsedText(device.lastSeenAt!, now)),
+                  title: Text(deviceName(device)),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (device.lastSeenAt case final seen?)
+                        Text(lastUsedText(seen, now)),
+                      if (deviceFirstUsed(device) case final first?)
+                        Text(first),
+                      Text(deviceCode(device)),
+                    ],
+                  ),
                 ),
             ],
           ),
         ),
         Text(
           exhausted
-              ? 'Keep using one of your current devices, '
+              ? '$changesComeBack Keep using one of your current devices, '
                     'or contact your teacher.'
               : 'You can use $n devices. '
                     'To continue on this device, remove one of them.',
@@ -152,14 +157,11 @@ class _DeviceGateScreenState extends State<DeviceGateScreen> {
         if (!exhausted)
           Text(
             'Removing a device signs it out and uses 1 change. '
-            'You have ${gate.changesLeft} $changes left this month.',
+            'You have ${changesLeftText(gate.changesLeft)}. $changesComeBack',
             style: muted,
           ),
         const AppIllustration(AppIllustrationName.deviceLimit),
       ],
     );
   }
-
-  static String _nameOf(Device device) =>
-      device.label ?? device.platform ?? 'Unknown device';
 }

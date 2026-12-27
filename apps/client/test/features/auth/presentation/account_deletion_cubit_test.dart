@@ -115,9 +115,12 @@ void main() {
 
     blocTest<AccountDeletionCubit, AccountDeletionState>(
       'A5: a failed cancel keeps the date and shows the error',
-      setUp: () => when(
-        repo.cancel,
-      ).thenAnswer((_) async => const Failure<void>(_network)),
+      setUp: () {
+        when(
+          repo.cancel,
+        ).thenAnswer((_) async => const Failure<void>(_network));
+        when(repo.status).thenAnswer((_) async => const Failure(_network));
+      },
       build: build,
       seed: () => _scheduled,
       act: (cubit) => cubit.cancel(),
@@ -140,4 +143,86 @@ void main() {
       verify: (_) => verifyNever(repo.cancel),
     );
   });
+
+  group('A5: a lost response', () {
+    void lostRequest(DateTime? server) {
+      when(
+        () => repo.request('Secret-1'),
+      ).thenAnswer((_) async => const Failure(_network));
+      when(repo.status).thenAnswer(
+        (_) async => Success(
+          AccountDeletionStatus(graceDays: 7, scheduledFor: server),
+        ),
+      );
+    }
+
+    void lostCancel(DateTime? server) {
+      when(
+        repo.cancel,
+      ).thenAnswer((_) async => const Failure<void>(_network));
+      when(repo.status).thenAnswer(
+        (_) async => Success(
+          AccountDeletionStatus(graceDays: 7, scheduledFor: server),
+        ),
+      );
+    }
+
+    const busy = AccountDeletionLoaded(graceDays: 7, busy: true);
+    const failed = AccountDeletionLoaded(graceDays: 7, error: _network);
+
+    blocTest<AccountDeletionCubit, AccountDeletionState>(
+      'A5: a request the server did take shows as scheduled',
+      setUp: () => lostRequest(_when),
+      build: build,
+      seed: () => _idle,
+      act: (cubit) => cubit.request('Secret-1'),
+      expect: () => [busy, _scheduled],
+      verify: (_) => verify(repo.status).called(1),
+    );
+
+    blocTest<AccountDeletionCubit, AccountDeletionState>(
+      'A5: a request the server did not take keeps the error',
+      setUp: () => lostRequest(null),
+      build: build,
+      seed: () => _idle,
+      act: (cubit) => cubit.request('Secret-1'),
+      expect: () => [busy, failed],
+    );
+
+    blocTest<AccountDeletionCubit, AccountDeletionState>(
+      'A5: an unreadable status keeps the error',
+      setUp: () {
+        lostRequest(null);
+        when(repo.status).thenAnswer((_) async => const Failure(_network));
+      },
+      build: build,
+      seed: () => _idle,
+      act: (cubit) => cubit.request('Secret-1'),
+      expect: () => [busy, failed],
+      verify: (_) => verify(repo.status).called(1),
+    );
+
+    blocTest<AccountDeletionCubit, AccountDeletionState>(
+      'A5: a cancel the server did take shows as unscheduled',
+      setUp: () => lostCancel(null),
+      build: build,
+      seed: () => _scheduled,
+      act: (cubit) => cubit.cancel(),
+      expect: () => [
+        AccountDeletionLoaded(graceDays: 7, scheduledFor: _when, busy: true),
+        _idle,
+      ],
+    );
+  });
+
+  blocTest<AccountDeletionCubit, AccountDeletionState>(
+    'ENT-11: a reopened dialog starts without the old error',
+    build: () => AccountDeletionCubit(repo),
+    seed: () => const AccountDeletionLoaded(
+      graceDays: 7,
+      error: AppError(ErrorCodes.wrongPassword),
+    ),
+    act: (c) => c.dismissError(),
+    expect: () => [const AccountDeletionLoaded(graceDays: 7)],
+  );
 }

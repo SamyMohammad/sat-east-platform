@@ -71,19 +71,29 @@ class _TurnstileViewState extends State<_TurnstileView> {
   @override
   void initState() {
     super.initState();
-    widget.controller.bindView(_reset);
+    widget.controller
+      ..bindView(_reset)
+      ..initStatus(CaptchaStatus.loading);
     unawaited(_loadScript());
   }
 
   Future<void> _loadScript() async {
     setState(() => _load = _Load.loading);
+    widget.controller.setStatus(CaptchaStatus.loading);
     try {
       await loadScript(_scriptUrl);
       if (_turnstile == null) throw StateError('Turnstile unavailable');
-      if (mounted) setState(() => _load = _Load.ready);
+      if (!mounted) return;
+      setState(() => _load = _Load.ready);
+      widget.controller.setStatus(CaptchaStatus.idle);
     } on Object {
-      if (mounted) setState(() => _load = _Load.failed);
+      if (mounted) _failed();
     }
+  }
+
+  void _failed() {
+    setState(() => _load = _Load.failed);
+    widget.controller.setStatus(CaptchaStatus.failed);
   }
 
   void _reset() {
@@ -119,14 +129,16 @@ class _TurnstileViewState extends State<_TurnstileView> {
           controller.setToken(null);
         }).toJS
         ..['error-callback'] = ((JSAny? _) {
-          controller.setToken(null);
+          controller
+            ..setToken(null)
+            ..setStatus(CaptchaStatus.failed);
           // Handled: stops Turnstile logging a console error.
           return true.toJS;
         }).toJS;
       try {
         _widgetId = api.render(element as web.HTMLElement, options);
       } on Object {
-        if (mounted) setState(() => _load = _Load.failed);
+        if (mounted) _failed();
       }
     });
   }
@@ -134,7 +146,7 @@ class _TurnstileViewState extends State<_TurnstileView> {
   @override
   void dispose() {
     _renderTimer?.cancel();
-    widget.controller.unbindView();
+    widget.controller.unbindView(_reset);
     final id = _widgetId;
     final api = _turnstile;
     if (id != null && api != null) {

@@ -21,7 +21,10 @@ import 'package:sat_east_client/features/auth/presentation/cubit/account_cubit.d
 import 'package:sat_east_client/features/auth/presentation/cubit/account_state.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:sat_east_client/features/auth/presentation/cubit/auth_state.dart';
+import 'package:sat_east_client/features/auth/presentation/device_text.dart';
 import 'package:sat_east_client/features/auth/presentation/screens/account_screen.dart';
+import 'package:sat_east_client/features/auth/presentation/widgets/account_devices.dart';
+import 'package:sat_east_client/shared/widgets/app_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_dialog.dart';
 
 import 'auth_screen_harness.dart';
@@ -446,7 +449,7 @@ void main() {
       final remove = find.byKey(const ValueKey('remove-device-other'));
       await tester.ensureVisible(remove);
       expect(buttonOf(tester, remove).onPressed, isNotNull);
-      expect(find.text('2 changes left this month'), findsOneWidget);
+      expect(find.text('2 changes left. $changesComeBack'), findsOneWidget);
       expect(find.text('Last used today 09:00'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -457,7 +460,7 @@ void main() {
       final remove = find.byKey(const ValueKey('remove-device-other'));
       await tester.ensureVisible(remove);
       expect(buttonOf(tester, remove).onPressed, isNull);
-      expect(find.text('No changes left this month'), findsOneWidget);
+      expect(find.text('No changes left. $changesComeBack'), findsOneWidget);
       verifyNever(() => account.removeDevice(any()));
     });
     for (final confirm in [false, true]) {
@@ -469,7 +472,14 @@ void main() {
         await tester.ensureVisible(remove);
         await tester.tap(remove);
         await tester.pumpAndSettle();
-        expect(find.text('Remove this device?'), findsOneWidget);
+        expect(find.text('Remove Phone?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'It will be signed out. This uses 1 of your 2 changes left. '
+            '$changesComeBack',
+          ),
+          findsOneWidget,
+        );
         verifyNever(() => account.removeDevice(any()));
         await tester.tap(
           find.descendant(
@@ -485,6 +495,45 @@ void main() {
         }
       });
     }
+    testWidgets('ENT-08: a device shows its platform, code and first use at '
+        '$name', (tester) async {
+      final device = Device(
+        id: '3f9a2c11-aaaa',
+        label: 'Windows app',
+        platform: 'windows',
+        createdAt: DateTime(2026, 9, 2, 12),
+      );
+      await pump(tester, size, AccountLoaded(_profile, [device], 1));
+
+      expect(find.text('Windows'), findsOneWidget);
+      expect(find.text('Code 3F9A2C'), findsOneWidget);
+      expect(find.text('First used 2 September 2026'), findsOneWidget);
+      expect(find.text('1 change left. $changesComeBack'), findsOneWidget);
+      expect(find.textContaining('windows'), findsNothing);
+    });
+    testWidgets('ENT-08: a removal error shows inside Devices at $name', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        size,
+        AccountLoaded(
+          _profile,
+          [_other],
+          2,
+          deviceError: const AppError(ErrorCodes.network),
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(AccountDevices),
+          matching: find.byType(AppBanner),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(AppBanner), findsOneWidget);
+    });
     testWidgets('S-34: password validation and submission at $name', (
       tester,
     ) async {
@@ -607,4 +656,42 @@ void main() {
       }
     });
   }
+
+  testWidgets('ENT-11: a scheduled deletion tops Profile at 360 with 2x text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    whenListen(
+      account,
+      const Stream<AccountState>.empty(),
+      initialState: AccountLoaded(_profile, const [_current], 2),
+    );
+    final student = mockCubit(
+      const AuthSignedIn(AppUser(id: 'u1', email: 'a@b.co')),
+    );
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<AccountCubit>.value(value: account),
+          BlocProvider<AuthCubit>.value(value: student),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const Scaffold(
+            body: AccountView(deletionNotice: Text('scheduled notice')),
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      tester.getTopLeft(find.text('scheduled notice')).dy,
+      lessThan(tester.getTopLeft(find.text('My account')).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

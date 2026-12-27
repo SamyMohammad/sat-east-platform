@@ -520,7 +520,7 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 ### Brand mark (`BrandMark`)
 - The AE monogram as SVG (`flutter_svg`), 32px tall by default (about 1.21:1). Light theme renders `assets/brand/logo-mark.svg` (navy A and swoosh, Steel Blue `#6A98C2` E and lower swoosh); dark renders `logo-mark-reverse.svg` (white A and swoosh, Baby Blue E and lower swoosh). The files are copies of `apps/landing/assets/`, which is the source of truth.
 - Excluded from semantics unless a `semanticLabel` is passed; the name beside it carries the meaning.
-- Used only through `ShellWordmark`: in the shell header and on the auth card. It renders the supplied SVGs unmodified.
+- Used only through `ShellWordmark`: in the shell header and on the auth card (dropped there when under 400 px of height is left, e.g. a phone keyboard). It renders the supplied SVGs unmodified.
 
 ### Chips (`AppChip`)
 - Pill (32px visual), `surface` fill, 1px `line` border, `labelLarge` ink text, padded to a 48px target. Kinds: `difficulty`, `skill`, `filter`.

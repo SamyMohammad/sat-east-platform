@@ -34,6 +34,17 @@ class AuthRepositoryImpl implements AuthRepository {
   }) => _remote.requestPasswordReset(email, captchaToken: captchaToken);
 
   @override
+  Future<Result<void>> resendConfirmation(
+    String email, {
+    String? captchaToken,
+    String? returnTo,
+  }) => _remote.resendConfirmation(
+    email,
+    captchaToken: captchaToken,
+    returnTo: returnTo,
+  );
+
+  @override
   Future<Result<void>> updatePassword(String password) =>
       _remote.updatePassword(password);
 

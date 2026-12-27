@@ -99,6 +99,7 @@ void main() {
 
         await tester.enterText(find.byType(TextField).at(0), 'a@b.co');
         await tester.enterText(find.byType(TextField).at(1), 'Password1');
+        await tester.pump();
         await tester.tap(loadingButton('Sign in'));
         await tester.pump();
 
@@ -246,12 +247,13 @@ void main() {
         );
       });
 
-      testWidgets('P1-2: calls clearError once after the first frame', (
+      testWidgets("ENT-02: drops only the other form's error on entry", (
         tester,
       ) async {
         final cubit = await pump(tester, const AuthSignedOut());
 
-        verify(cubit.clearError).called(1);
+        verify(() => cubit.clearFormError(AuthForm.signIn)).called(1);
+        verifyNever(cubit.clearError);
       });
 
       testWidgets('P1-2: shows no banner by default', (tester) async {
