@@ -263,8 +263,9 @@ void main() {
         getIt.registerFactory<VideoPlayerCubit>(() => player);
         addTearDown(() async {
           await getIt.unregister<VideoPlayerCubit>();
-          await player.close();
-          await window.disposeStreams();
+          // Their futures belong to the test's fake clock, which has stopped.
+          unawaited(player.close());
+          unawaited(window.disposeStreams());
           window.surface.dispose();
         });
         final router = createRouter(
