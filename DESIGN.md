@@ -544,7 +544,7 @@ One shared `QuestionView` renders practice, homework, quiz and mock (`QuestionVi
 
 ### Navigation (`app_shell/`)
 - `surface` sidebar/rail/bottom bar. The selected sidebar item uses a borderless `brand-wash` pill. The rail and bottom bar use a `raised` pill with a `line` border. All use a brand icon and an ink label at weight 700. Unselected items use `ink-secondary`. Keyboard focus uses the 3px `brand-line` ring and a 12% `brand-line` wash.
-- Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`).
+- Theme mode: System / Light / Dark on the account screen, default System, persisted on the device (`ThemeModeCubit`). The Windows title bar follows this choice. System uses the Windows app theme.
 
 ### Band surface (`BandSurface`)
 The navy band: `band` ground, a 48px graph-paper grid in `bandGrid` (1px lines, offset -1px) and a soft radial glow (`bandGlow`, 560px, centred 100px in from the right edge and 20px down). Text on it uses `bandInk` / `bandInk2`, accents use `bandAccent`. Graph-paper appears only inside the band, plus a faint `tintGrid` on page heads (course map, skills). Never on cards, lists or the question area.

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// The runner did not say whether the window is in full screen.
@@ -20,6 +21,21 @@ final class WindowsWindow {
     : _channel = channel ?? const MethodChannel('sat/window');
 
   final MethodChannel _channel;
+
+  static bool get isSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  /// Uses the Windows theme when [dark] is null.
+  Future<void> setTitleBarDark({required bool? dark}) async {
+    if (!isSupported) return;
+    await _channel.invokeMethod<void>('setTitleBarDark', dark);
+  }
+
+  /// Keeps the display and system awake on Windows while [enabled] is true.
+  Future<void> setKeepAwake({required bool enabled}) async {
+    if (!isSupported) return;
+    await _channel.invokeMethod<void>('setKeepAwake', enabled);
+  }
 
   /// Asks the runner for full screen on or off and returns the state the
   /// window is really in afterwards. It can differ from [enabled] when the
