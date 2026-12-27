@@ -27,6 +27,8 @@ class TopicCubit extends Cubit<TopicState> {
   DateTime? _awaySince;
   bool Function()? _isVisible;
 
+  /// Tells the cubit whether its page is on screen; null means always.
+  // A callback the page hands over, not a property anyone reads back.
   // ignore: use_setters_to_change_properties
   void setRefreshVisibility(bool Function()? isVisible) {
     _isVisible = isVisible;
