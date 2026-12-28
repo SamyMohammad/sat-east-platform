@@ -74,6 +74,18 @@ HomeworkMode _homeworkAt(int index) => HomeworkMode(
   saveStatus: SaveStatus.saved,
 );
 
+QuizMode _quizAt(
+  int index, {
+  Duration remaining = const Duration(minutes: 9),
+}) => QuizMode(
+  title: 'Quiz 4.2',
+  index: index,
+  total: 20,
+  remaining: remaining,
+  timeBudget: const Duration(minutes: 20),
+  warnAt: const Duration(minutes: 5),
+);
+
 Widget _app(Widget child) => MaterialApp(
   theme: AppTheme.light(),
   home: Scaffold(body: child),
@@ -438,6 +450,102 @@ void main() {
       feedback.value = const FirstMiss(missed: '1');
       await t.pumpAndSettle();
       expect(field.hasFocus, isTrue);
+    },
+  );
+
+  // The last question has no Next, so nothing takes over from the box.
+  for (final (name, mode) in <(String, QuestionViewMode)>[
+    ('homework', _homeworkAt(19)),
+    ('quiz and mock', _quizAt(19)),
+  ]) {
+    testWidgets(
+      'PRC-03: submitting the last $name typed answer keeps the box typing',
+      skip: kIsWeb,
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      (t) async {
+        t.view.physicalSize = _wide;
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final typed = <String>[];
+        await t.pumpWidget(
+          _app(
+            QuestionView(
+              title: 'Linear equations',
+              question: _spr,
+              mode: mode,
+              answer: const AnswerState(),
+              onSprChanged: typed.add,
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.testTextInput.receiveAction(TextInputAction.done);
+        await t.pumpAndSettle();
+        final field = t.widget<TextField>(find.byType(TextField));
+        expect(field.focusNode!.hasPrimaryFocus, isTrue);
+        expect(t.testTextInput.hasAnyClients, isTrue);
+        t.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: '5',
+            selection: TextSelection.collapsed(offset: 1),
+          ),
+        );
+        await t.pump();
+        expect(typed, ['5']);
+      },
+    );
+  }
+
+  testWidgets(
+    'PRC-03: at time-up the typed answer box is still disabled',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      await _pump(
+        t,
+        mode: _quizAt(19, remaining: Duration.zero),
+        question: _spr,
+      );
+      expect(t.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+    },
+  );
+
+  testWidgets(
+    'PRC-03: the input action moves on and the next typed answer has focus',
+    skip: kIsWeb,
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (t) async {
+      final index = ValueNotifier(0);
+      addTearDown(index.dispose);
+      await t.pumpWidget(
+        _app(
+          ValueListenableBuilder(
+            valueListenable: index,
+            builder: (_, value, _) => QuestionView(
+              title: 'Homework',
+              question: QuestionData(
+                id: 'q$value',
+                label: 'Exercise',
+                stemMd: 'Solve.',
+                kind: const SprKind(),
+              ),
+              mode: _homeworkAt(value),
+              answer: const AnswerState(),
+              onSprChanged: (_) {},
+              onNext: () => index.value++,
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(index.value, 1);
+      expect(
+        t.widget<TextField>(find.byType(TextField)).focusNode!.hasPrimaryFocus,
+        isTrue,
+      );
+      expect(t.testTextInput.hasAnyClients, isTrue);
     },
   );
 

@@ -20,6 +20,7 @@ class SprAnswerArea extends StatefulWidget {
     this.onSubmitted,
     this.autofocus = false,
     this.keepFocus = false,
+    this.readOnlyWhileDisabled = false,
   });
 
   final String text;
@@ -34,6 +35,9 @@ class SprAnswerArea extends StatefulWidget {
 
   /// See [SprInput.keepFocus].
   final bool keepFocus;
+
+  /// See [SprInput.readOnlyWhileDisabled].
+  final bool readOnlyWhileDisabled;
 
   @override
   State<SprAnswerArea> createState() => _SprAnswerAreaState();
@@ -129,6 +133,7 @@ class _SprAnswerAreaState extends State<SprAnswerArea> {
                 : null,
             useKeypad: widget.useKeypad,
             keepFocus: widget.keepFocus,
+            readOnlyWhileDisabled: widget.readOnlyWhileDisabled,
           ),
         ),
         if (showKeypad)

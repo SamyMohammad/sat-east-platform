@@ -466,7 +466,9 @@ class QuestionView extends StatelessWidget {
               ),
             if (blockedByMiss && layout != AppLayout.compact)
               Text(
-                'Pick another answer',
+                question.kind is SprKind
+                    ? 'Type another answer'
+                    : 'Pick another answer',
                 textAlign: TextAlign.end,
                 style: style,
               ),

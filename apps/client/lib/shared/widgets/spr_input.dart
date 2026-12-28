@@ -28,6 +28,7 @@ class SprInput extends StatefulWidget {
     this.focusNode,
     this.onSubmitted,
     this.keepFocus = false,
+    this.readOnlyWhileDisabled = false,
   });
 
   final String value;
@@ -45,10 +46,14 @@ class SprInput extends StatefulWidget {
   final FocusNode? focusNode;
   final VoidCallback? onSubmitted;
 
-  /// Keyboard UI while an answer is checked and may be retried: submitting
-  /// keeps focus, and [SprInputState.disabled] makes the box read-only rather
-  /// than disabled. A disabled field drops focus to whatever had it before.
+  /// Keyboard UI: submitting does not unfocus the box. When nothing moves on
+  /// (a repeated answer, the last question) typing would otherwise stop.
   final bool keepFocus;
+
+  /// Keyboard UI while an answer is checked and may be retried:
+  /// [SprInputState.disabled] makes the box read-only rather than disabled. A
+  /// disabled field drops focus to whatever had it before.
+  final bool readOnlyWhileDisabled;
 
   @override
   State<SprInput> createState() => _SprInputState();
@@ -192,7 +197,7 @@ class _SprInputState extends State<SprInput> {
       child: TextField(
         controller: _controller,
         focusNode: _focus,
-        enabled: !disabled || widget.keepFocus,
+        enabled: !disabled || widget.readOnlyWhileDisabled,
         readOnly: disabled,
         textDirection: TextDirection.ltr,
         textInputAction: TextInputAction.done,

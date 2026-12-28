@@ -128,6 +128,50 @@ void main() {
     );
   }
 
+  // Windows sends the key to the framework and, when nothing handles it, the
+  // "done" action to the box. A repeated answer is never checked again.
+  for (final (name, again) in [
+    (
+      'Enter',
+      (WidgetTester t) async {
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
+        await t.testTextInput.receiveAction(TextInputAction.done);
+      },
+    ),
+    (
+      'the input action',
+      (WidgetTester t) => t.testTextInput.receiveAction(TextInputAction.done),
+    ),
+  ]) {
+    testWidgets(
+      'PRC-03: the box takes typing after $name repeats a missed answer',
+      skip: kIsWeb,
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      (t) async {
+        final reply = await pumpPractice(t, const Size(1280, 800));
+        await t.sendKeyEvent(LogicalKeyboardKey.enter);
+        await t.pump(const Duration(milliseconds: 500));
+        reply.complete(const Success(CheckMiss()));
+        await t.pumpAndSettle();
+
+        await again(t);
+        await t.pumpAndSettle();
+
+        final field = t.widget<TextField>(find.byType(TextField));
+        expect(field.focusNode!.hasPrimaryFocus, isTrue);
+        expect(t.testTextInput.hasAnyClients, isTrue);
+        t.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: '5',
+            selection: TextSelection.collapsed(offset: 1),
+          ),
+        );
+        await t.pump();
+        expect(field.controller!.text, '5');
+      },
+    );
+  }
+
   testWidgets(
     'PRC-03: Enter still moves on after a right typed answer',
     skip: kIsWeb,

@@ -738,6 +738,21 @@ void main() {
   });
 
   group('QuestionView SPR', () {
+    testWidgets('PRC-03: a repeated typed answer asks to type another', (
+      t,
+    ) async {
+      await _pump(
+        t,
+        size: _wide,
+        question: _spr('q1'),
+        feedback: const FirstMiss(missed: '5', noteMd: 'n'),
+        answer: const AnswerState(sprText: '5'),
+        onCheck: () {},
+      );
+      expect(find.text('Type another answer'), findsOneWidget);
+      expect(find.text('Pick another answer'), findsNothing);
+    });
+
     testWidgets('F-4: SPR FirstMiss gives SprInput no correctAnswer', (
       t,
     ) async {
