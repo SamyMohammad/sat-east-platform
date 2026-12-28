@@ -3,16 +3,18 @@ import 'package:sat_east_client/core/theme/app_colors.dart';
 import 'package:sat_east_client/core/theme/app_icons.dart';
 import 'package:sat_east_client/core/theme/app_tokens.dart';
 import 'package:sat_east_client/features/home/presentation/home_copy.dart';
+import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
 import 'package:sat_east_client/shared/widgets/path_rail.dart';
 
 const double _disc = 36;
 
-/// The five topic steps on a rail that fills to the current step, drawn on
-/// the band. [current] is 1-based (Video 1 ... Quiz 5).
+/// The topic's steps on a rail that fills to the current [step], drawn on
+/// the band.
 class HomeStepper extends StatelessWidget {
-  const HomeStepper({required this.current, super.key});
-  final int current;
+  const HomeStepper({required this.step, super.key});
+  final CurrentStep step;
 
+  /// In `TopicStepKind` order, like [HomeCopy.stepNames].
   static const List<IconData> _icons = [
     AppIcons.video,
     AppIcons.notes,
@@ -23,9 +25,14 @@ class HomeStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final steps = HomeCopy.stepNames.length;
+    final steps = step.total;
+    final current = step.index;
     return Semantics(
-      label: HomeCopy.step(current, HomeCopy.stepNames[current - 1]),
+      label: HomeCopy.step(
+        current,
+        steps,
+        HomeCopy.stepNames[step.kind.index],
+      ),
       child: ExcludeSemantics(
         child: Stack(
           children: [
@@ -38,18 +45,20 @@ class HomeStepper extends StatelessWidget {
                 child: PathRailLine(
                   axis: Axis.horizontal,
                   ground: PathRailGround.onBand,
-                  fraction: (current - 1) / (steps - 1),
+                  fraction: steps > 1 ? (current - 1) / (steps - 1) : 0,
                 ),
               ),
             ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (var i = 1; i <= steps; i++)
+                for (final (i, kind) in step.steps.indexed.map(
+                  (e) => (e.$1 + 1, e.$2),
+                ))
                   Expanded(
                     child: _Step(
-                      name: HomeCopy.stepNames[i - 1],
-                      icon: _icons[i - 1],
+                      name: HomeCopy.stepNames[kind.index],
+                      icon: _icons[kind.index],
                       state: i < current
                           ? _StepState.done
                           : i == current

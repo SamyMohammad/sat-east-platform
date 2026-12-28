@@ -193,6 +193,26 @@ void main() {
     expect(find.text('9 of 40 topics passed'), findsOneWidget);
     expect(find.textContaining('Next unlock'), findsNothing);
   });
+  testWidgets('LRN-01: stepper leaves out a step the topic does not have', (
+    tester,
+  ) async {
+    final step = currentStepOf(
+      const topic_detail.TopicDetail(
+        id: 'topic-id',
+        title: 'Linear equations',
+        sortLabel: '1.2',
+        status: topic_detail.TopicStatus.open,
+        practiceCount: 0,
+        practiceMin: 5,
+        quiz: QuizPracticeNeeded(count: 0, min: 5),
+        homework: TopicHomework(state: HomeworkState.lockedByPractice),
+      ),
+    );
+    await _pump(tester, HomeLoaded(_ready(step: step)));
+    expect(find.bySemanticsLabel('Step 1 of 3 \u00b7 Practice'), findsWidgets);
+    expect(find.text('Video'), findsNothing);
+    expect(find.text('Notes'), findsNothing);
+  });
   testWidgets('LRN-07: first run welcomes and starts topic', (tester) async {
     await _pump(tester, HomeLoaded(_ready(step: _video, firstRun: true)));
     expect(find.text('Welcome, Abdelrahman'), findsOneWidget);
@@ -427,7 +447,17 @@ void main() {
         videoDone: false,
       ),
     );
-    expect(step, const VideoStep(unwatched));
+    expect(
+      step,
+      const VideoStep(
+        unwatched,
+        steps: [
+          TopicStepKind.video,
+          TopicStepKind.practice,
+          TopicStepKind.quiz,
+        ],
+      ),
+    );
     await _pump(tester, HomeLoaded(_ready(step: step)));
     await tester.tap(find.text('Continue video'));
     await tester.pumpAndSettle();

@@ -65,7 +65,16 @@ void main() {
 
     expect(
       result,
-      _success(CourseMapOverview(map: map, step: const PracticeStep(6, 10))),
+      _success(
+        CourseMapOverview(
+          map: map,
+          step: const PracticeStep(
+            6,
+            10,
+            steps: [TopicStepKind.practice, TopicStepKind.quiz],
+          ),
+        ),
+      ),
     );
   });
 

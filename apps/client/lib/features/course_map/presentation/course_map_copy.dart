@@ -51,9 +51,9 @@ abstract final class CourseMapCopy {
       ? statusPassed
       : '$statusPassed \u00b7 $bestScorePct%';
 
-  static String inProgress(CurrentStep? step) => step == null
+  static String inProgress(CurrentStep? step) => step == null || step.index == 0
       ? statusInProgress
-      : '$statusInProgress \u00b7 step ${step.index} of ${CurrentStep.total}';
+      : '$statusInProgress \u00b7 step ${step.index} of ${step.total}';
 
   static String stepLine(CurrentStep step) => switch (step) {
     VideoStep() => videoStep,

@@ -619,7 +619,7 @@ void main() {
     expect(find.text('In progress · step 3 of 5'), findsOneWidget);
     expect(find.text('Practice · 6 of 10 done'), findsOneWidget);
     final filled = [
-      for (var i = 0; i < CurrentStep.total; i++)
+      for (var i = 0; i < 5; i++)
         tester.widget<Container>(find.byKey(ValueKey('mini-step-$i'))),
     ].where((s) => (s.decoration! as BoxDecoration).color!.a == 1).length;
     expect(filled, 3);

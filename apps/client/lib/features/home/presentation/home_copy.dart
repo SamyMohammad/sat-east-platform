@@ -59,7 +59,8 @@ abstract final class HomeCopy {
   static String progressTail(int total) => 'of $total topics passed';
   static String nextUnlock(String next, String current) =>
       'Next unlock: $next, after the $current quiz.';
-  static String step(int index, String name) => 'Step $index of 5 \u00b7 $name';
+  static String step(int index, int total, String name) =>
+      'Step $index of $total \u00b7 $name';
   static String startTopic(String sortLabel) => 'Start topic $sortLabel';
   static String practiceCount(int count, int min) =>
       '$count of $min practice questions';

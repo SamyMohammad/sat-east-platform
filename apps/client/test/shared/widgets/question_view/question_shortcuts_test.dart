@@ -407,7 +407,7 @@ void main() {
   });
 
   testWidgets(
-    'F-4: desktop SPR regains focus after checking returns to editable',
+    'PRC-03: desktop SPR keeps focus while an answer is checked',
     skip: kIsWeb,
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
     (t) async {
@@ -433,7 +433,8 @@ void main() {
       feedback.value = const Checking();
       await t.pump();
       await t.pump(const Duration(milliseconds: 16));
-      expect(field.hasFocus, isFalse);
+      expect(field.hasPrimaryFocus, isTrue);
+      expect(t.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
       feedback.value = const FirstMiss(missed: '1');
       await t.pumpAndSettle();
       expect(field.hasFocus, isTrue);

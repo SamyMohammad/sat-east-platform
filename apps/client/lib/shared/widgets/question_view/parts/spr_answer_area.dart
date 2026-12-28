@@ -19,6 +19,7 @@ class SprAnswerArea extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.autofocus = false,
+    this.keepFocus = false,
   });
 
   final String text;
@@ -30,6 +31,9 @@ class SprAnswerArea extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
   final bool autofocus;
+
+  /// See [SprInput.keepFocus].
+  final bool keepFocus;
 
   @override
   State<SprAnswerArea> createState() => _SprAnswerAreaState();
@@ -124,6 +128,7 @@ class _SprAnswerAreaState extends State<SprAnswerArea> {
                 ? widget.correctAnswer
                 : null,
             useKeypad: widget.useKeypad,
+            keepFocus: widget.keepFocus,
           ),
         ),
         if (showKeypad)

@@ -43,7 +43,7 @@ void main() {
   test('LRN-01: in-progress line names the step out of the total', () {
     expect(
       CourseMapCopy.inProgress(const PracticeStep(6, 10)),
-      'In progress · step 3 of ${CurrentStep.total}',
+      'In progress · step 3 of 5',
     );
     expect(CourseMapCopy.inProgress(null), 'In progress');
   });

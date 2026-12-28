@@ -62,6 +62,12 @@ void main() {
       expect(normalizeSprDigits('−3'), '-3');
     });
 
+    test('PRC-03: the slash and dot keys of the Arabic layout are kept', () {
+      // What "17/7" and "3.5" type with the Arabic keyboard layout on.
+      expect(normalizeSprDigits('17${String.fromCharCode(0x0638)}7'), '17/7');
+      expect(normalizeSprDigits('3${String.fromCharCode(0x0632)}5'), '3.5');
+    });
+
     test('F-4: ASCII input is unchanged', () {
       expect(normalizeSprDigits('-12.5 x'), '-12.5 x');
     });

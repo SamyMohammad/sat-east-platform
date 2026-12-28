@@ -328,7 +328,14 @@ void main() {
       act: (c) => c.load(),
       expect: () => [
         const CourseMapLoading(),
-        const CourseMapLoaded(map, step: PracticeStep(6, 10)),
+        const CourseMapLoaded(
+          map,
+          step: PracticeStep(
+            6,
+            10,
+            steps: [TopicStepKind.practice, TopicStepKind.quiz],
+          ),
+        ),
       ],
     );
 
@@ -384,7 +391,14 @@ void main() {
       cubit.acknowledgeUnlock();
       expect(
         cubit.state,
-        CourseMapLoaded(current, step: const PracticeStep(6, 10)),
+        CourseMapLoaded(
+          current,
+          step: const PracticeStep(
+            6,
+            10,
+            steps: [TopicStepKind.practice, TopicStepKind.quiz],
+          ),
+        ),
       );
     });
   });

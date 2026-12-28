@@ -67,6 +67,21 @@ void main() {
     expect(formatted.selection, edit.selection);
   });
 
+  testWidgets('PRC-03: the box keeps a slash and dot typed in Arabic layout', (
+    t,
+  ) async {
+    final changes = await pumpSpr(t);
+    await t.enterText(
+      find.byType(TextField),
+      '17${String.fromCharCode(0x0638)}7',
+    );
+    await t.enterText(
+      find.byType(TextField),
+      '3${String.fromCharCode(0x0632)}5',
+    );
+    expect(changes, ['17/7', '3.5']);
+  });
+
   test('F-4: formatter caps committed input above the grading limit', () {
     final formatted = formatEdit(
       const TextEditingValue(

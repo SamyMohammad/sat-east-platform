@@ -65,8 +65,10 @@ SprEdit applySprKey(String text, SprKey key) {
 }
 
 /// Maps keyboard digits from Arabic-Indic / Persian layouts, their decimal
-/// separator and
-/// U+2212 minus to ASCII. One UTF-16 unit in, one out (keeps selections valid).
+/// separator and U+2212 minus to ASCII. Also maps the letters the Arabic
+/// layout types on the "/" key (U+0638) and the "." key (U+0632), so "17/7"
+/// and "3.5" survive with that layout on.
+/// One UTF-16 unit in, one out (keeps selections valid).
 String normalizeSprDigits(String input) {
   final out = StringBuffer();
   for (final unit in input.codeUnits) {
@@ -74,7 +76,9 @@ String normalizeSprDigits(String input) {
       out.writeCharCode(0x30 + unit - 0x0660);
     } else if (unit >= 0x06F0 && unit <= 0x06F9) {
       out.writeCharCode(0x30 + unit - 0x06F0);
-    } else if (unit == 0x066B) {
+    } else if (unit == 0x0638) {
+      out.write('/');
+    } else if (unit == 0x066B || unit == 0x0632) {
       out.write('.');
     } else if (unit == 0x2212) {
       out.write('-');
