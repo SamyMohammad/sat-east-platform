@@ -217,6 +217,8 @@ class QuestionBody extends StatelessWidget {
         state: _sprState,
         useKeypad: layout == AppLayout.compact && !autofocusSpr,
         autofocus: autofocusSpr,
+        keepFocus: autofocusSpr,
+        readOnlyWhileDisabled: autofocusSpr && mode is PracticeMode,
         onSubmitted: onSprSubmitted,
         correctAnswer: _sprKey,
         onChanged: mode.choicesInteractive ? onSprChanged : null,

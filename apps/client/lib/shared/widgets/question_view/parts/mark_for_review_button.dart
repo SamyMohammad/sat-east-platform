@@ -17,28 +17,31 @@ class MarkForReviewButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = context.appColors;
-    return Semantics(
-      toggled: marked,
-      button: true,
-      child: OutlinedButton.icon(
-        onPressed: onMark,
-        icon: Icon(
-          marked ? AppIcons.bookmarked : AppIcons.bookmark,
-          size: AppSize.iconSmall,
-        ),
-        label: Text(
-          marked ? 'Marked for review' : 'Mark for review',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: marked ? colors.ink : scheme.onSurface,
-          backgroundColor: marked ? colors.brandWash : null,
-          minimumSize: const Size(0, AppSize.examToggleHeight),
-          tapTargetSize: MaterialTapTargetSize.padded,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.s2,
-            vertical: (AppSize.examToggleHeight - AppSize.iconSmall) / 2,
+    // Merged, or the toggle state sits on an extra button with no name.
+    return MergeSemantics(
+      child: Semantics(
+        toggled: marked,
+        button: true,
+        child: OutlinedButton.icon(
+          onPressed: onMark,
+          icon: Icon(
+            marked ? AppIcons.bookmarked : AppIcons.bookmark,
+            size: AppSize.iconSmall,
+          ),
+          label: Text(
+            marked ? 'Marked for review' : 'Mark for review',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: marked ? colors.ink : scheme.onSurface,
+            backgroundColor: marked ? colors.brandWash : null,
+            minimumSize: const Size(0, AppSize.examToggleHeight),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.s2,
+              vertical: (AppSize.examToggleHeight - AppSize.iconSmall) / 2,
+            ),
           ),
         ),
       ),

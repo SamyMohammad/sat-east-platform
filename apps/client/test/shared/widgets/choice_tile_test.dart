@@ -226,6 +226,23 @@ void main() {
     expect(find.text('Incorrect'), findsOneWidget);
   });
 
+  testWidgets('F-4: a crossed-out choice says so to a screen reader', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await pumpTile(t, tile(ChoiceTileState.eliminated, onRestore: () {}));
+    expect(
+      t.getSemantics(find.byType(ChoiceTile)).label,
+      contains('Crossed out'),
+    );
+    await pumpTile(t, tile(ChoiceTileState.idle, onSelect: () {}));
+    expect(
+      t.getSemantics(find.byType(ChoiceTile)).label,
+      isNot(contains('Crossed out')),
+    );
+    handle.dispose();
+  });
+
   testWidgets('F-4: selected tile is a checked radio', (t) async {
     final handle = t.ensureSemantics();
     await pumpTile(t, tile(ChoiceTileState.selected, onSelect: () {}));

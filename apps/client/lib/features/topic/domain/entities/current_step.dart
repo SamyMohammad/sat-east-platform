@@ -2,84 +2,117 @@ import 'package:equatable/equatable.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_note.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_step_kinds.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_video.dart';
+
+export 'package:sat_east_client/features/topic/domain/entities/topic_step_kinds.dart';
 
 /// The step a student is on inside a topic: video, notes, practice,
 /// homework, then quiz.
 sealed class CurrentStep extends Equatable {
-  const CurrentStep();
+  const CurrentStep(this.steps);
 
-  /// How many steps a topic has; [index] runs from 1 to [total].
-  static const int total = 5;
+  /// The steps this topic has (`topicStepKindsOf`).
+  final List<TopicStepKind> steps;
 
-  int get index;
+  TopicStepKind get kind;
+
+  /// Position among [steps], from 1; 0 when the topic does not show this
+  /// step (a staff preview).
+  int get index => steps.indexOf(kind) + 1;
+
+  int get total => steps.length;
+
+  @override
+  List<Object?> get props => [steps];
 }
 
 final class VideoStep extends CurrentStep {
-  const VideoStep(this.video);
+  const VideoStep(
+    this.video, {
+    List<TopicStepKind> steps = TopicStepKind.values,
+  }) : super(steps);
   final TopicVideo video;
   @override
-  int get index => 1;
+  TopicStepKind get kind => TopicStepKind.video;
   @override
-  List<Object?> get props => [video];
+  List<Object?> get props => [...super.props, video];
 }
 
 final class NotesStep extends CurrentStep {
-  const NotesStep(this.note);
+  const NotesStep(this.note, {List<TopicStepKind> steps = TopicStepKind.values})
+    : super(steps);
   final TopicNote note;
   @override
-  int get index => 2;
+  TopicStepKind get kind => TopicStepKind.notes;
   @override
-  List<Object?> get props => [note];
+  List<Object?> get props => [...super.props, note];
 }
 
 final class PracticeStep extends CurrentStep {
-  const PracticeStep(this.count, this.min);
+  const PracticeStep(
+    this.count,
+    this.min, {
+    List<TopicStepKind> steps = TopicStepKind.values,
+  }) : super(steps);
   final int count;
   final int min;
   @override
-  int get index => 3;
+  TopicStepKind get kind => TopicStepKind.practice;
   @override
-  List<Object?> get props => [count, min];
+  List<Object?> get props => [...super.props, count, min];
 }
 
 final class HomeworkStep extends CurrentStep {
-  const HomeworkStep(this.homework);
+  const HomeworkStep(
+    this.homework, {
+    List<TopicStepKind> steps = TopicStepKind.values,
+  }) : super(steps);
   final TopicHomework homework;
   @override
-  int get index => 4;
+  TopicStepKind get kind => TopicStepKind.homework;
   @override
-  List<Object?> get props => [homework];
+  List<Object?> get props => [...super.props, homework];
 }
 
 final class QuizStep extends CurrentStep {
-  const QuizStep(this.quiz);
+  const QuizStep(this.quiz, {List<TopicStepKind> steps = TopicStepKind.values})
+    : super(steps);
   final QuizStatus quiz;
   @override
-  int get index => 5;
+  TopicStepKind get kind => TopicStepKind.quiz;
   @override
-  List<Object?> get props => [quiz];
+  List<Object?> get props => [...super.props, quiz];
 }
 
 CurrentStep currentStepOf(TopicDetail topic) {
+  final steps = topicStepKindsOf(topic);
   if (!topic.videoDone && topic.videos.isNotEmpty) {
     return VideoStep(
       topic.videos.firstWhere(
         (video) => !video.done && video.pct < 100,
         orElse: () => topic.videos.first,
       ),
+      steps: steps,
     );
   }
   if (!topic.notesDone && topic.notes.isNotEmpty) {
-    return NotesStep(topic.notes.first);
+    return NotesStep(topic.notes.first, steps: steps);
   }
   if (topic.practiceCount < topic.practiceMin) {
-    return PracticeStep(topic.practiceCount, topic.practiceMin);
+    return PracticeStep(
+      topic.practiceCount,
+      topic.practiceMin,
+      steps: steps,
+    );
   }
   return switch (topic.homework.state) {
-    HomeworkState.submitted || HomeworkState.skipped => QuizStep(topic.quiz),
+    HomeworkState.submitted || HomeworkState.skipped => QuizStep(
+      topic.quiz,
+      steps: steps,
+    ),
     HomeworkState.lockedByPractice ||
     HomeworkState.available ||
-    HomeworkState.inProgress => HomeworkStep(topic.homework),
+    HomeworkState.inProgress => HomeworkStep(topic.homework, steps: steps),
   };
 }

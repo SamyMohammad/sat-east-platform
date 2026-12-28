@@ -38,11 +38,8 @@ class CurrentTopicCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (step != null) ...[
-              StepSegments(
-                done: step.index,
-                total: CurrentStep.total,
-              ),
+            if (step != null && step.index > 0) ...[
+              StepSegments(done: step.index, total: step.total),
               const SizedBox(height: AppSpace.s3),
             ],
             Wrap(

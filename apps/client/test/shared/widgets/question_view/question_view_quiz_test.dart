@@ -14,6 +14,7 @@ import 'package:sat_east_client/shared/widgets/question_view/parts/exam_bar.dart
 import 'package:sat_east_client/shared/widgets/question_view/parts/exercise_header.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/hint_panel.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/margin_note.dart';
+import 'package:sat_east_client/shared/widgets/question_view/parts/mark_for_review_button.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/question_navigator.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/quiz_question_header.dart';
 import 'package:sat_east_client/shared/widgets/question_view/parts/worked_example.dart';
@@ -598,6 +599,37 @@ void main() {
       });
     }
   });
+
+  for (final marked in [false, true]) {
+    testWidgets('F-4: the mark toggle is one named button, marked: $marked', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      var marks = 0;
+      await t.pumpWidget(
+        _app(MarkForReviewButton(marked: marked, onMark: () => marks++)),
+      );
+      final buttons = find.semantics.byPredicate(
+        (node) =>
+            !node.isMergedIntoParent &&
+            node.getSemanticsData().flagsCollection.isButton,
+      );
+      expect(buttons, findsOne);
+      expect(
+        buttons,
+        isSemantics(
+          label: marked ? 'Marked for review' : 'Mark for review',
+          isButton: true,
+          hasToggledState: true,
+          isToggled: marked,
+          hasTapAction: true,
+        ),
+      );
+      t.semantics.tap(buttons);
+      expect(marks, 1);
+      handle.dispose();
+    });
+  }
 
   group('QuestionView quiz wide bar', () {
     testWidgets('F-4: hidden timer shows "Timer hidden" and Show', (t) async {

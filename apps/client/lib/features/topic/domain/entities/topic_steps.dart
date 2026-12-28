@@ -3,8 +3,7 @@ import 'package:sat_east_client/features/topic/domain/entities/current_step.dart
 import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart';
 import 'package:sat_east_client/features/topic/domain/entities/topic_homework.dart';
 
-/// The five steps of a topic, in order.
-enum TopicStepKind { video, notes, practice, homework, quiz }
+export 'package:sat_east_client/features/topic/domain/entities/topic_step_kinds.dart';
 
 /// Where a student stands on one step.
 ///
@@ -61,27 +60,29 @@ List<TopicStepEntry> topicStepsOf(TopicDetail topic) {
   );
 
   return [
-    if (topic.videos.isNotEmpty)
-      entry(TopicStepKind.video, done: topic.videoDone),
-    if (topic.notes.isNotEmpty)
-      entry(
-        TopicStepKind.notes,
-        done: topic.notesDone,
-        locked: topic.notesLockedByVideo,
-      ),
-    if (!topic.staffPreview) ...[
-      entry(
-        TopicStepKind.practice,
-        done: topic.practiceComplete,
-        locked: topic.practiceLockedByVideo || topic.practiceLockedByNotes,
-      ),
-      if (topic.homework.state != HomeworkState.skipped)
-        entry(
-          TopicStepKind.homework,
+    for (final kind in topicStepKindsOf(topic))
+      switch (kind) {
+        TopicStepKind.video => entry(kind, done: topic.videoDone),
+        TopicStepKind.notes => entry(
+          kind,
+          done: topic.notesDone,
+          locked: topic.notesLockedByVideo,
+        ),
+        TopicStepKind.practice => entry(
+          kind,
+          done: topic.practiceComplete,
+          locked: topic.practiceLockedByVideo || topic.practiceLockedByNotes,
+        ),
+        TopicStepKind.homework => entry(
+          kind,
           done: topic.homework.state == HomeworkState.submitted,
           locked: topic.homework.state == HomeworkState.lockedByPractice,
         ),
-      entry(TopicStepKind.quiz, done: quiz.passed, locked: quizLocked),
-    ],
+        TopicStepKind.quiz => entry(
+          kind,
+          done: quiz.passed,
+          locked: quizLocked,
+        ),
+      },
   ];
 }

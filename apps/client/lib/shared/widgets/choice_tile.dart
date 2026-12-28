@@ -228,7 +228,9 @@ class _ChoiceTileState extends State<ChoiceTile> {
       inMutuallyExclusiveGroup: true,
       checked: _chosen,
       enabled: _interactive,
-      label: 'Choice ${widget.letter}',
+      label: eliminated
+          ? 'Choice ${widget.letter}, Crossed out'
+          : 'Choice ${widget.letter}',
       child: FocusableActionDetector(
         enabled: _interactive,
         mouseCursor: _interactive

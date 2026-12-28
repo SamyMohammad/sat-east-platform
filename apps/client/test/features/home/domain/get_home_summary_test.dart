@@ -187,7 +187,14 @@ void main() {
     expect(summary.unitTitle, 'Algebra');
     expect(summary.topic, _continue);
     expect(summary.topicSortLabel, '1.2');
-    expect(summary.step, const PracticeStep(3, 5));
+    expect(
+      summary.step,
+      const PracticeStep(
+        3,
+        5,
+        steps: [TopicStepKind.practice, TopicStepKind.quiz],
+      ),
+    );
     expect(summary.passed, 1);
     expect(summary.total, 2);
     expect(summary.firstRun, false);
@@ -385,7 +392,14 @@ void main() {
       final summary = await ready();
       expect(summary.recent, isNull);
       expect(summary.focus, isNull);
-      expect(summary.step, const PracticeStep(3, 5));
+      expect(
+        summary.step,
+        const PracticeStep(
+          3,
+          5,
+          steps: [TopicStepKind.practice, TopicStepKind.quiz],
+        ),
+      );
       expect(summary.expiry, isNotNull);
     });
     test('next topic is the one locked behind the current quiz', () async {

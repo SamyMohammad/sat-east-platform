@@ -189,7 +189,7 @@ class _NextStep extends StatelessWidget {
               ),
             ],
           ),
-          HomeStepper(current: summary.step.index),
+          if (summary.step.index > 0) HomeStepper(step: summary.step),
           Text.rich(
             TextSpan(
               children: [

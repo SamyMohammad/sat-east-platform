@@ -27,6 +27,8 @@ class SprInput extends StatefulWidget {
     this.useKeypad = false,
     this.focusNode,
     this.onSubmitted,
+    this.keepFocus = false,
+    this.readOnlyWhileDisabled = false,
   });
 
   final String value;
@@ -43,6 +45,15 @@ class SprInput extends StatefulWidget {
   final bool useKeypad;
   final FocusNode? focusNode;
   final VoidCallback? onSubmitted;
+
+  /// Keyboard UI: submitting does not unfocus the box. When nothing moves on
+  /// (a repeated answer, the last question) typing would otherwise stop.
+  final bool keepFocus;
+
+  /// Keyboard UI while an answer is checked and may be retried:
+  /// [SprInputState.disabled] makes the box read-only rather than disabled. A
+  /// disabled field drops focus to whatever had it before.
+  final bool readOnlyWhileDisabled;
 
   @override
   State<SprInput> createState() => _SprInputState();
@@ -186,7 +197,8 @@ class _SprInputState extends State<SprInput> {
       child: TextField(
         controller: _controller,
         focusNode: _focus,
-        enabled: !disabled,
+        enabled: !disabled || widget.readOnlyWhileDisabled,
+        readOnly: disabled,
         textDirection: TextDirection.ltr,
         textInputAction: TextInputAction.done,
         textAlignVertical: TextAlignVertical.center,
@@ -200,6 +212,8 @@ class _SprInputState extends State<SprInput> {
           color: disabled ? scheme.inkTertiary : scheme.ink,
         ),
         onChanged: widget.onChanged,
+        // The default unfocuses on submit.
+        onEditingComplete: widget.keepFocus ? _controller.clearComposing : null,
         onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
         decoration: InputDecoration(
           constraints: BoxConstraints.tightFor(height: height),
@@ -218,8 +232,16 @@ class _SprInputState extends State<SprInput> {
           ),
           filled: disabled,
           fillColor: scheme.surface,
-          enabledBorder: hinted ? border(scheme.brand, AppStroke.thin) : null,
-          focusedBorder: hinted ? border(scheme.brand, AppStroke.strong) : null,
+          enabledBorder: disabled
+              ? border(scheme.line, AppStroke.thin)
+              : hinted
+              ? border(scheme.brand, AppStroke.thin)
+              : null,
+          focusedBorder: disabled
+              ? border(scheme.line, AppStroke.thin)
+              : hinted
+              ? border(scheme.brand, AppStroke.strong)
+              : null,
           disabledBorder: border(scheme.line, AppStroke.thin),
         ),
       ),
