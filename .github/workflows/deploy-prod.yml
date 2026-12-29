@@ -89,11 +89,11 @@ jobs:
           POSTHOG_KEY: ${{ vars.PROD_POSTHOG_KEY }}
           TURNSTILE_SITE_KEY: ${{ vars.PROD_TURNSTILE_SITE_KEY }}
         run: |
-          # Closed beta has no Paymob setup yet; keep purchase UI disabled (ADR-006).
+          # Web build is the purchase surface (ADR-006): manual transfer checkout and the Sales area are on.
           jq -n --arg url "$SUPABASE_URL" --arg key "$PUBLISHABLE_KEY" \
             --arg sentry "$SENTRY_DSN" --arg posthog "$POSTHOG_KEY" --arg turnstile "$TURNSTILE_SITE_KEY" \
             --arg release "$GITHUB_SHA" \
-            '{FLAVOR:"prod",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:false,
+            '{FLAVOR:"prod",SUPABASE_URL:$url,SUPABASE_PUBLISHABLE_KEY:$key,ENABLE_PURCHASE:true,
               SENTRY_DSN:$sentry,SENTRY_RELEASE:$release,POSTHOG_KEY:$posthog,POSTHOG_HOST:"https://eu.i.posthog.com",TURNSTILE_SITE_KEY:$turnstile}' > env/prod.json
           flutter pub get
           flutter build web --wasm --release --source-maps --dart-define-from-file=env/prod.json

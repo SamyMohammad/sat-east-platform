@@ -3,7 +3,7 @@
 This runbook is the closed-beta exception to the Pro + PITR target in
 [architecture §6](../05-system-architecture.md#6-environments) and
 [playbook §7](../16-supabase-playbook.md#7-free-projects-pause--three-environments).
-Use `sat-prod` on Free, with purchases disabled and our own encrypted backups.
+Use `sat-prod` on Free, with purchases on in the web build (manual transfer) and our own encrypted backups.
 Free has no downloadable daily Supabase backups/PITR; Supabase recommends off-site
 exports for Free projects ([backup documentation](https://supabase.com/docs/guides/platform/backups)).
 The repository, Actions logs and artifacts are **public**. Never paste credentials,
@@ -206,7 +206,7 @@ database rows, dumps or activation codes into logs, issues or artifacts.
    paths/globs. Never run `supabase/seeds/demo` on production.
 4. Open Pages' production URL and check at phone and desktop widths:
 
-   - HTTPS loads; no purchase/payment UI is shown.
+   - HTTPS loads; the catalogue shows prices and **Buy** (web build, `ENABLE_PURCHASE` on).
    - Create a test student, sign out and sign back in. The email is unverified
      during this exception. No confirmation redirect goes to localhost.
    - Courses initially contain no staging demo. Empty states render normally.
