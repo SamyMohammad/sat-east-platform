@@ -6,6 +6,7 @@ import 'package:sat_east_client/features/auth/domain/repositories/auth_repositor
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
+import 'package:sat_east_client/features/home/domain/repositories/home_mock_repository.dart';
 import 'package:sat_east_client/features/home/domain/repositories/home_settings_repository.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
@@ -21,6 +22,7 @@ class GetHomeSummary {
     this._auth,
     this._settings,
     this._skills,
+    this._mocks,
     this._now,
   );
 
@@ -29,6 +31,7 @@ class GetHomeSummary {
   final AuthRepository _auth;
   final HomeSettingsRepository _settings;
   final SkillsRepository _skills;
+  final HomeMockRepository _mocks;
   final DateTime Function() _now;
 
   Future<Result<HomeSummary>> call() async {
@@ -48,10 +51,19 @@ class GetHomeSummary {
     if (map.access == CourseAccess.preview) {
       return Success(HomeNotEnrolled(firstName));
     }
+    // Started here so it runs alongside the calls below.
+    final runningMock = _runningMock(map.courseId);
     final allTopics = map.units.expand((unit) => unit.topics).toList();
     final next = map.continueTopic;
     if (next == null) {
-      return Success(HomeFinished(firstName, map.title, allTopics.length));
+      return Success(
+        HomeFinished(
+          firstName,
+          map.title,
+          allTopics.length,
+          runningMockGroupId: await runningMock,
+        ),
+      );
     }
     final topicResult = await _topics.getTopic(next.topicId);
     if (topicResult case Failure(:final error)) return Failure(error);
@@ -82,8 +94,18 @@ class GetHomeSummary {
         recent: overview == null ? null : _recent(overview.summary),
         focus: overview == null ? null : _focus(overview),
         nextTopicTitle: _nextTopicTitle(allTopics, next.title),
+        runningMockGroupId: await runningMock,
       ),
     );
+  }
+
+  /// An extra too: a failure (also a course without a mock) hides the banner.
+  Future<String?> _runningMock(String courseId) async {
+    final result = await _mocks.activeGroup(courseId);
+    return switch (result) {
+      Success(:final value) => value,
+      Failure() => null,
+    };
   }
 
   /// Skills are an extra on Home: a failure hides them instead of failing.

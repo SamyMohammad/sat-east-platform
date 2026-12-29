@@ -19,6 +19,7 @@ import 'package:sat_east_client/features/home/presentation/widgets/home_greeting
 import 'package:sat_east_client/features/home/presentation/widgets/home_hero.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_ledger.dart';
 import 'package:sat_east_client/features/home/presentation/widgets/home_message_card.dart';
+import 'package:sat_east_client/features/home/presentation/widgets/home_mock_banner.dart';
 import 'package:sat_east_client/shared/widgets/app_shell/page_gutters.dart';
 import 'package:sat_east_client/shared/widgets/app_skeleton.dart';
 import 'package:sat_east_client/shared/widgets/error_retry.dart';
@@ -80,6 +81,10 @@ class HomeView extends StatelessWidget {
                 spacing: AppSpace.s6,
                 children: [
                   HomeGreeting(firstName: summary.firstName),
+                  if (summary case HomeFinished(
+                    runningMockGroupId: final groupId?,
+                  ))
+                    HomeMockBanner(groupId: groupId),
                   HomeMessageCard(summary: summary, accessApp: accessApp),
                 ],
               ),
@@ -140,6 +145,16 @@ class _ReadyBody extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (summary.runningMockGroupId case final groupId?)
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: homeMaxWidth),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.s4),
+                  child: HomeMockBanner(groupId: groupId),
+                ),
+              ),
+            ),
           HomeHero(summary: summary, wide: wide),
           Center(
             child: ConstrainedBox(
