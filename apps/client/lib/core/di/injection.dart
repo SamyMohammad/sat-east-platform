@@ -65,8 +65,11 @@ import 'package:sat_east_client/features/course_map/data/repositories/course_map
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
 import 'package:sat_east_client/features/course_map/domain/usecases/get_course_map_overview.dart';
 import 'package:sat_east_client/features/course_map/presentation/cubit/course_map_cubit.dart';
+import 'package:sat_east_client/features/home/data/datasources/home_mock_remote_data_source.dart';
 import 'package:sat_east_client/features/home/data/datasources/home_settings_remote_data_source.dart';
+import 'package:sat_east_client/features/home/data/repositories/home_mock_repository_impl.dart';
 import 'package:sat_east_client/features/home/data/repositories/home_settings_repository_impl.dart';
+import 'package:sat_east_client/features/home/domain/repositories/home_mock_repository.dart';
 import 'package:sat_east_client/features/home/domain/repositories/home_settings_repository.dart';
 import 'package:sat_east_client/features/home/domain/usecases/get_home_summary.dart';
 import 'package:sat_east_client/features/home/presentation/cubit/home_cubit.dart';
@@ -347,6 +350,12 @@ void configureDependencies({
     ..registerLazySingleton<HomeSettingsRepository>(
       () => HomeSettingsRepositoryImpl(getIt<HomeSettingsRemoteDataSource>()),
     )
+    ..registerLazySingleton<HomeMockRemoteDataSource>(
+      () => HomeMockRemoteDataSource(getIt<RpcCaller>()),
+    )
+    ..registerLazySingleton<HomeMockRepository>(
+      () => HomeMockRepositoryImpl(getIt<HomeMockRemoteDataSource>()),
+    )
     ..registerLazySingleton<GetHomeSummary>(
       () => GetHomeSummary(
         getIt<CourseMapRepository>(),
@@ -354,6 +363,7 @@ void configureDependencies({
         getIt<AuthRepository>(),
         getIt<HomeSettingsRepository>(),
         getIt<SkillsRepository>(),
+        getIt<HomeMockRepository>(),
         DateTime.now,
       ),
     )

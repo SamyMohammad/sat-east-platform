@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sat_east_client/core/errors/error_codes.dart';
@@ -8,11 +10,14 @@ import 'package:sat_east_client/features/auth/domain/repositories/auth_repositor
 import 'package:sat_east_client/features/course_map/domain/entities/course_map.dart';
 import 'package:sat_east_client/features/course_map/domain/repositories/course_map_repository.dart';
 import 'package:sat_east_client/features/home/domain/entities/home_summary.dart';
+import 'package:sat_east_client/features/home/domain/repositories/home_mock_repository.dart';
 import 'package:sat_east_client/features/home/domain/repositories/home_settings_repository.dart';
 import 'package:sat_east_client/features/home/domain/usecases/get_home_summary.dart';
 import 'package:sat_east_client/features/skills/domain/entities/skills_overview.dart';
 import 'package:sat_east_client/features/skills/domain/repositories/skills_repository.dart';
 import 'package:sat_east_client/features/topic/domain/entities/current_step.dart';
+import 'package:sat_east_client/features/topic/domain/entities/topic_detail.dart'
+    show TopicDetail;
 import 'package:sat_east_client/features/topic/domain/repositories/topic_repository.dart';
 
 import '../../topic/domain/current_step_test.dart' as fixtures;
@@ -26,6 +31,8 @@ class _AuthRepository extends Mock implements AuthRepository {}
 class _SettingsRepository extends Mock implements HomeSettingsRepository {}
 
 class _SkillsRepository extends Mock implements SkillsRepository {}
+
+class _MockRepository extends Mock implements HomeMockRepository {}
 
 SkillsOverview _overview({
   SkillsSummary summary = const SkillsSummary(
@@ -140,6 +147,7 @@ void main() {
   late _AuthRepository auth;
   late _SettingsRepository settings;
   late _SkillsRepository skills;
+  late _MockRepository mocks;
   late GetHomeSummary getSummary;
   setUp(() {
     maps = _MapRepository();
@@ -147,12 +155,17 @@ void main() {
     auth = _AuthRepository();
     settings = _SettingsRepository();
     skills = _SkillsRepository();
+    mocks = _MockRepository();
+    when(
+      () => mocks.activeGroup('sat-id'),
+    ).thenAnswer((_) async => const Success(null));
     getSummary = GetHomeSummary(
       maps,
       topics,
       auth,
       settings,
       skills,
+      mocks,
       () => _now,
     );
     when(
@@ -411,5 +424,64 @@ void main() {
     test('no next topic when nothing is locked behind this quiz', () async {
       expect((await ready()).nextTopicTitle, isNull);
     });
+  });
+  group('MCK-01: running mock', () {
+    void running() => when(
+      () => mocks.activeGroup('sat-id'),
+    ).thenAnswer((_) async => const Success('group-id'));
+    void finishedCourse() => when(
+      () => maps.getCourseMap(),
+    ).thenAnswer((_) async => Success(_map(next: null, topics: [_completed])));
+
+    test('ready carries the running group', () async {
+      running();
+      expect((await ready()).runningMockGroupId, 'group-id');
+    });
+    test('finished carries the running group', () async {
+      running();
+      finishedCourse();
+      expect(
+        (await load() as HomeFinished).runningMockGroupId,
+        'group-id',
+      );
+    });
+    test('nothing running means null', () async {
+      expect((await ready()).runningMockGroupId, isNull);
+    });
+    test('a failure is hidden on ready', () async {
+      when(
+        () => mocks.activeGroup('sat-id'),
+      ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.network)));
+      final summary = await ready();
+      expect(summary.runningMockGroupId, isNull);
+      expect(summary.expiry, isNotNull);
+    });
+    test('a failure is hidden on finished', () async {
+      finishedCourse();
+      when(
+        () => mocks.activeGroup('sat-id'),
+      ).thenAnswer((_) async => const Failure(AppError(ErrorCodes.internal)));
+      expect((await load() as HomeFinished).runningMockGroupId, isNull);
+    });
+    test('is asked without waiting for the other calls', () async {
+      final topic = Completer<Result<TopicDetail>>();
+      when(() => topics.getTopic('topic-id')).thenAnswer((_) => topic.future);
+      final result = getSummary();
+      await pumpEventQueue();
+      verify(() => mocks.activeGroup('sat-id')).called(1);
+      topic.complete(Success(fixtures.topic(count: 3)));
+      expect(await result, isA<Success<HomeSummary>>());
+    });
+    for (final (name, mapResult) in <(String, Result<CourseMap>)>[
+      ('preview', Success(_map(access: CourseAccess.preview))),
+      ('not enrolled', const Failure(AppError(ErrorCodes.notEnrolled))),
+      ('expired', const Failure(AppError(ErrorCodes.accessExpired))),
+    ]) {
+      test('is not asked for a $name student', () async {
+        when(() => maps.getCourseMap()).thenAnswer((_) async => mapResult);
+        await load();
+        verifyNever(() => mocks.activeGroup(any()));
+      });
+    }
   });
 }

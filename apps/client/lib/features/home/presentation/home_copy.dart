@@ -13,6 +13,9 @@ abstract final class HomeCopy {
   static const expired = 'Your access has ended. Your progress is saved.';
   static const notEnrolled = "You're not in a course yet";
   static const errorTitle = "Couldn't load your home";
+  static const mockRunning =
+      'Your mock exam is still in progress. Its clock keeps running.';
+  static const resumeMock = 'Resume';
   static const video = 'Video';
   static const notes = 'Notes';
   static const practice = 'Practice';

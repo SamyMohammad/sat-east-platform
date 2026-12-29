@@ -61,6 +61,7 @@ HomeReady _ready({
   HomeRecentStats? recent = _recent,
   HomeFocusSkill? focus = _focus,
   String? nextTopicTitle = 'Quadratics',
+  String? runningMock,
 }) => HomeReady(
   firstName: name,
   courseTitle: 'SAT Math',
@@ -80,6 +81,7 @@ HomeReady _ready({
   recent: recent,
   focus: focus,
   nextTopicTitle: nextTopicTitle,
+  runningMockGroupId: runningMock,
 );
 
 Future<({GoRouter router, _HomeCubit cubit})> _pump(
@@ -120,6 +122,7 @@ Future<({GoRouter router, _HomeCubit cubit})> _pump(
         '/courses/topics/topic-id/practice',
         '/courses/topics/topic-id/homework',
         '/courses/topics/topic-id/quiz',
+        '/mock-exams/run/group-id',
       ])
         GoRoute(
           path: path,
@@ -647,4 +650,88 @@ void main() {
       });
     }
   }
+  group('MCK-01: running mock banner', () {
+    const message =
+        'Your mock exam is still in progress. Its clock keeps running.';
+    HomeSummary finished(String? group) => HomeFinished(
+      'Student',
+      'SAT Math',
+      40,
+      runningMockGroupId: group,
+    );
+    final summaries = <String, HomeSummary Function(String?)>{
+      'ready': (group) => _ready(runningMock: group),
+      'finished': finished,
+    };
+    for (final MapEntry(key: name, value: summary) in summaries.entries) {
+      for (final accessApp in [false, true]) {
+        testWidgets('$name shows it and resumes, access app $accessApp', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            HomeLoaded(summary('group-id')),
+            accessApp: accessApp,
+          );
+          expect(find.text(message), findsOneWidget);
+          expect(
+            tester.widget<AppBanner>(find.byType(AppBanner)).kind,
+            AppBannerKind.warning,
+          );
+          await tester.tap(find.text('Resume'));
+          await tester.pumpAndSettle();
+          expect(find.text('route:/mock-exams/run/group-id'), findsOneWidget);
+        });
+      }
+      testWidgets('$name hides it when nothing runs', (tester) async {
+        await _pump(tester, HomeLoaded(summary(null)));
+        expect(find.text(message), findsNothing);
+        expect(find.text('Resume'), findsNothing);
+        expect(find.byType(AppBanner), findsNothing);
+      });
+      for (final width in [360.0, 1280.0]) {
+        testWidgets('$name has no overflow at $width', (tester) async {
+          await _pump(
+            tester,
+            HomeLoaded(summary('group-id')),
+            width: width,
+            textScale: 2,
+          );
+          expect(find.text(message), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+    for (final width in [360.0, 1280.0]) {
+      testWidgets('comes before the hero and expiry banner at $width', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          HomeLoaded(
+            _ready(
+              runningMock: 'group-id',
+              expiry: ExpiryWarning(9, DateTime(2026, 11, 11)),
+            ),
+          ),
+          width: width,
+        );
+        final mock = tester.getTopLeft(find.text(message)).dy;
+        final hero = tester.getTopLeft(find.byType(HomeHero)).dy;
+        final expiry = tester
+            .getTopLeft(find.textContaining('access ends in'))
+            .dy;
+        expect(mock, lessThan(hero));
+        expect(hero, lessThan(expiry));
+        expect(tester.takeException(), isNull);
+      });
+    }
+    testWidgets('comes above the finished card', (tester) async {
+      await _pump(tester, HomeLoaded(finished('group-id')));
+      expect(
+        tester.getTopLeft(find.text(message)).dy,
+        lessThan(tester.getTopLeft(find.text('You finished SAT Math')).dy),
+      );
+    });
+  });
 }

@@ -24,6 +24,7 @@ final class HomeReady extends HomeSummary {
     this.recent,
     this.focus,
     this.nextTopicTitle,
+    this.runningMockGroupId,
   }) : super(firstName);
 
   final String courseTitle;
@@ -46,6 +47,10 @@ final class HomeReady extends HomeSummary {
   /// Title of the topic that opens after the current topic's quiz, if any.
   final String? nextTopicTitle;
 
+  /// The mock whose clock is running. Null when there is none or it could
+  /// not be read.
+  final String? runningMockGroupId;
+
   @override
   List<Object?> get props => [
     ...super.props,
@@ -61,15 +66,29 @@ final class HomeReady extends HomeSummary {
     recent,
     focus,
     nextTopicTitle,
+    runningMockGroupId,
   ];
 }
 
 final class HomeFinished extends HomeSummary {
-  const HomeFinished(super.firstName, this.courseTitle, this.total);
+  const HomeFinished(
+    super.firstName,
+    this.courseTitle,
+    this.total, {
+    this.runningMockGroupId,
+  });
   final String courseTitle;
   final int total;
+
+  /// As [HomeReady.runningMockGroupId].
+  final String? runningMockGroupId;
   @override
-  List<Object?> get props => [...super.props, courseTitle, total];
+  List<Object?> get props => [
+    ...super.props,
+    courseTitle,
+    total,
+    runningMockGroupId,
+  ];
 }
 
 final class HomeExpired extends HomeSummary {
